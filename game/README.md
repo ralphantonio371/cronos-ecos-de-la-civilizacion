@@ -1,6 +1,6 @@
 # Juego CRONOS — Proyecto Godot
 
-Proyecto del juego correspondiente a la especificación de la raíz del repositorio. Actualmente cubre la **Fase 0** (proyecto y esqueleto), la **Fase 1** (núcleo de simulación determinista) y la **Fase 2** (mapa, pathfinding, movimiento con colisión y la primera capa jugable).
+Proyecto del juego correspondiente a la especificación de la raíz del repositorio. Actualmente cubre la **Fase 0** (proyecto y esqueleto), la **Fase 1** (núcleo de simulación determinista), la **Fase 2** (mapa, pathfinding, movimiento con colisión y la primera capa jugable) y la **Fase 3** (economía: recursos, recolección, población y producción de unidades).
 
 ## Requisitos
 

@@ -7,10 +7,22 @@ const MAP_SIZE: int = 96
 const MAP_SEED: int = 20261221
 const PLAYER_HUMAN: int = 1
 const PLAYER_RIVAL: int = 2
-const UNITS_PER_PLAYER: int = 16
-const UNIT_SPEED_RAW: int = 2600
-const UNIT_RADIUS_RAW: int = 300
+const VILLAGERS_PER_PLAYER: int = 6
 const COMMAND_DELAY_TICKS: int = 2
+const STARTING_FOOD: int = 300
+const STARTING_WOOD: int = 300
+const STARTING_STONE: int = 100
+const STARTING_GOLD: int = 50
+## Nodos de recursos que se reparten alrededor de cada punto de partida.
+const RESOURCE_PLAN := [
+	{&"kind": &"wood", &"amount": 400},
+	{&"kind": &"wood", &"amount": 400},
+	{&"kind": &"wood", &"amount": 400},
+	{&"kind": &"wood", &"amount": 400},
+	{&"kind": &"stone", &"amount": 300},
+	{&"kind": &"stone", &"amount": 300},
+	{&"kind": &"gold", &"amount": 200},
+]
 
 var map: MapDef
 var state: GameState
@@ -67,21 +79,55 @@ func _build_simulation() -> void:
 	add_child(game_loop)
 	game_loop.setup(state)
 	game_loop.add_system(MovementSystem.new())
+	game_loop.add_system(GatherSystem.new())
+	game_loop.add_system(ProductionSystem.new())
 
 
 func _spawn_company(owner_id: int, origin_cell: int) -> void:
-	var cells := _nearby_walkable_cells(origin_cell, UNITS_PER_PLAYER)
-	for cell: int in cells:
-		var center := map.world_center_raw(cell)
-		var entity := state.spawn_entity(
-			owner_id,
-			&"aldeano",
-			FixedVec2.from_raw(center.x, center.y),
-			FixedVec2.new(),
-			100
+	## Cada jugador empieza con su centro urbano, unos aldeanos y recursos
+	## alrededor, que es lo mínimo para que la economía arranque sola.
+	var player := state.get_player(owner_id)
+	if player != null:
+		player.set_resource(&"food", STARTING_FOOD)
+		player.set_resource(&"wood", STARTING_WOOD)
+		player.set_resource(&"stone", STARTING_STONE)
+		player.set_resource(&"gold", STARTING_GOLD)
+	var center := map.world_center_raw(origin_cell)
+	Spawner.spawn_building(state, owner_id, &"centro_urbano", FixedVec2.from_raw(center.x, center.y))
+	var cells := _nearby_walkable_cells(origin_cell, VILLAGERS_PER_PLAYER + 1)
+	for index: int in range(1, cells.size()):
+		var spawn_center := map.world_center_raw(cells[index])
+		Spawner.spawn_unit(state, owner_id, &"aldeano", FixedVec2.from_raw(spawn_center.x, spawn_center.y))
+	_spawn_resource_cluster(origin_cell)
+
+
+func _spawn_resource_cluster(origin_cell: int) -> void:
+	## Reparte los nodos en anillos alrededor del punto de partida para que
+	## queden cerca pero sin tapar el centro urbano.
+	var cells: Array = []
+	var radius := 5
+	while cells.size() < RESOURCE_PLAN.size() and radius <= 16:
+		for offset_y: int in range(-radius, radius + 1):
+			for offset_x: int in range(-radius, radius + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != radius:
+					continue
+				var x := map.cell_x(origin_cell) + offset_x
+				var y := map.cell_y(origin_cell) + offset_y
+				if not map.is_walkable_xy(x, y):
+					continue
+				cells.append(map.index(x, y))
+				if cells.size() >= RESOURCE_PLAN.size():
+					break
+		radius += 1
+	for index: int in range(mini(cells.size(), RESOURCE_PLAN.size())):
+		var plan: Dictionary = RESOURCE_PLAN[index]
+		var node_center := map.world_center_raw(cells[index])
+		Spawner.spawn_resource_node(
+			state,
+			plan[&"kind"],
+			FixedVec2.from_raw(node_center.x, node_center.y),
+			plan[&"amount"]
 		)
-		entity.speed_raw = UNIT_SPEED_RAW
-		entity.radius_raw = UNIT_RADIUS_RAW
 
 
 func _nearby_walkable_cells(center_cell: int, count: int) -> Array:
@@ -200,6 +246,38 @@ func _run_demo() -> void:
 		_sequence += 1
 		command.tick = state.tick + COMMAND_DELAY_TICKS
 		game_loop.command_queue.schedule(command, command.tick)
+	_demo_start_economy()
+
+
+func _demo_start_economy() -> void:
+	## En la demo también se manda a recolectar, para ver la economía en marcha.
+	var wood_node := _first_resource_node(&"wood")
+	if wood_node == null:
+		return
+	var assigned := 0
+	for entity_id: int in _selected:
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_building or entity.carry_capacity <= 0:
+			continue
+		var command := GatherCommand.new()
+		command.player_id = PLAYER_HUMAN
+		command.entity_id = entity_id
+		command.target_id = wood_node.id
+		command.sequence = _sequence
+		_sequence += 1
+		command.tick = state.tick + COMMAND_DELAY_TICKS
+		game_loop.command_queue.schedule(command, command.tick)
+		assigned += 1
+		if assigned >= 3:
+			return
+
+
+func _first_resource_node(kind: StringName) -> SimEntity:
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.resource_kind == kind and entity.resource_amount > 0:
+			return entity
+	return null
 
 
 func _capture_screenshot() -> void:
@@ -216,18 +294,32 @@ func _capture_screenshot() -> void:
 
 
 func _info_text() -> String:
-	return "CRONOS v%s — Fase 2: mapa y movimiento\ntick %d  |  entidades %d  |  seleccionadas %d\nsemilla %d  |  %d x %d celdas" % [
+	var player := state.get_player(PLAYER_HUMAN)
+	var resources := ""
+	if player != null:
+		resources = "madera %d  piedra %d  oro %d  comida %d  |  población %d/%d" % [
+			player.get_resource(&"wood"),
+			player.get_resource(&"stone"),
+			player.get_resource(&"gold"),
+			player.get_resource(&"food"),
+			player.population_used,
+			player.population_capacity,
+		]
+	return "CRONOS v%s — Fase 3: economía\ntick %d  |  entidades %d  |  seleccionadas %d\n%s" % [
 		AppConfig.VERSION,
 		state.tick,
 		state.alive_entity_count(),
 		_selected.size(),
-		MAP_SEED,
-		MAP_SIZE,
-		MAP_SIZE,
+		resources,
 	]
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key_event := event as InputEventKey
+		if key_event.pressed and not key_event.echo and key_event.keycode == KEY_A:
+			_train_villager()
+		return
 	if event is InputEventMouseButton:
 		_handle_mouse_button(event as InputEventMouseButton)
 	elif event is InputEventMouseMotion and _dragging:
@@ -252,7 +344,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 			else:
 				_select_in_box(Rect2(_drag_start, event.position - _drag_start).abs(), event.shift_pressed)
 	elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		_issue_move_order(event.position)
+		_issue_right_click(event.position)
 
 
 func _select_at(screen_position: Vector2, additive: bool) -> void:
@@ -287,6 +379,76 @@ func _select_in_box(rectangle: Rect2, additive: bool) -> void:
 			_selected.append(entity_id)
 	_selected.sort()
 	units_view.set_selection(_selected)
+
+
+func _issue_right_click(screen_position: Vector2) -> void:
+	## Clic derecho sobre un recurso manda recolectar; sobre el suelo, mover.
+	var ground := _ground_point(screen_position)
+	if ground.x >= 0.0:
+		var target := _entity_at_world(ground)
+		if target != null and target.resource_kind != &"" and target.resource_amount > 0:
+			_issue_gather_orders(target)
+			return
+	_issue_move_order(screen_position)
+
+
+func _entity_at_world(point: Vector3) -> SimEntity:
+	## Entidad más cercana al punto del mundo, con un margen según su tamaño.
+	var best: SimEntity = null
+	var best_distance := 0.0
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if not entity.is_alive():
+			continue
+		var reach := maxf(float(entity.radius_raw) / 1000.0, 0.9)
+		var distance := point.distance_to(_entity_world(entity))
+		if distance > reach:
+			continue
+		if best == null or distance < best_distance:
+			best = entity
+			best_distance = distance
+	return best
+
+
+func _issue_gather_orders(target: SimEntity) -> void:
+	if _selected.is_empty():
+		return
+	var issued := 0
+	for entity_id: int in _selected:
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_building or entity.carry_capacity <= 0:
+			continue
+		var command := GatherCommand.new()
+		command.player_id = PLAYER_HUMAN
+		command.entity_id = entity_id
+		command.target_id = target.id
+		command.sequence = _sequence
+		_sequence += 1
+		command.tick = state.tick + COMMAND_DELAY_TICKS
+		game_loop.command_queue.schedule(command, command.tick)
+		issued += 1
+	if issued == 0:
+		return
+
+
+func _train_villager() -> void:
+	## Entrena un aldeano en el primer edificio propio seleccionado.
+	for entity_id: int in _selected:
+		var entity: SimEntity = state.entities[entity_id]
+		if not entity.is_building or entity.owner_id != PLAYER_HUMAN:
+			continue
+		var definition: BuildingDef = GameData.building(entity.type_id)
+		if definition == null or not definition.trains.has(&"aldeano"):
+			continue
+		var command := TrainUnitCommand.new()
+		command.player_id = PLAYER_HUMAN
+		command.building_id = entity_id
+		command.unit_id = &"aldeano"
+		command.sequence = _sequence
+		_sequence += 1
+		command.tick = state.tick + COMMAND_DELAY_TICKS
+		game_loop.command_queue.schedule(command, command.tick)
+		return
 
 
 func _issue_move_order(screen_position: Vector2) -> void:

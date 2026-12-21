@@ -25,10 +25,59 @@ func setup(team_color: Color) -> void:
 	_mesh.position.y = 0.45
 	add_child(_mesh)
 
+	_add_selection_ring(0.36)
+
+
+func setup_building(team_color: Color, footprint: int) -> void:
+	## Los edificios se ven como bloques del tamaño de su huella en celdas.
+	var size := float(maxi(footprint, 1))
+	_mesh = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(size * 0.9, 1.4, size * 0.9)
+	_mesh.mesh = box
+	_material = StandardMaterial3D.new()
+	_material.albedo_color = team_color.darkened(0.25)
+	_material.roughness = 0.8
+	_mesh.material_override = _material
+	_mesh.position.y = 0.7
+	add_child(_mesh)
+	_add_selection_ring(size * 0.62)
+
+
+func setup_resource(kind: StringName) -> void:
+	## Los nodos de recursos son columnas de color según el recurso.
+	_mesh = MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.35
+	cylinder.bottom_radius = 0.45
+	cylinder.height = 1.3
+	_mesh.mesh = cylinder
+	_material = StandardMaterial3D.new()
+	_material.albedo_color = _resource_color(kind)
+	_material.roughness = 0.85
+	_mesh.material_override = _material
+	_mesh.position.y = 0.65
+	add_child(_mesh)
+	_add_selection_ring(0.55)
+
+
+func _resource_color(kind: StringName) -> Color:
+	match kind:
+		&"wood":
+			return Color(0.22, 0.45, 0.20)
+		&"stone":
+			return Color(0.55, 0.55, 0.58)
+		&"gold":
+			return Color(0.85, 0.70, 0.20)
+		_:
+			return Color(0.45, 0.45, 0.45)
+
+
+func _add_selection_ring(radius: float) -> void:
 	_selection_ring = MeshInstance3D.new()
 	var ring := TorusMesh.new()
-	ring.inner_radius = 0.36
-	ring.outer_radius = 0.46
+	ring.inner_radius = radius
+	ring.outer_radius = radius + 0.1
 	_selection_ring.mesh = ring
 	var ring_material := StandardMaterial3D.new()
 	ring_material.albedo_color = Color(0.95, 0.95, 0.35)

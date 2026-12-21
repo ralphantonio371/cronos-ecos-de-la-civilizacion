@@ -32,7 +32,7 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_hint.add_theme_constant_override("shadow_offset_x", 2)
 	_hint.add_theme_constant_override("shadow_offset_y", 2)
-	_hint.text = "Clic izquierdo: seleccionar  |  Arrastrar: caja de selección  |  Clic derecho: mover  |  WASD/flechas: cámara  |  Rueda: zoom  |  Botón central: girar"
+	_hint.text = "Clic izquierdo: seleccionar  |  Clic derecho: mover o recolectar  |  A: entrenar aldeano en el centro urbano  |  WASD: cámara  |  Rueda: zoom"
 	add_child(_hint)
 
 	_selection = Control.new()

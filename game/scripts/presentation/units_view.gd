@@ -25,6 +25,8 @@ func sync(state: GameState, delta: float) -> void:
 		var view: UnitView = _views.get(entity_id, null)
 		if view == null:
 			view = _create_view(entity)
+		if view == null:
+			continue
 		view.update_from(entity, delta)
 		view.set_selected(_selected.has(entity_id))
 	for entity_id: int in _views.keys():
@@ -38,7 +40,13 @@ func _create_view(entity: SimEntity) -> UnitView:
 	var view := UnitView.new()
 	view.entity_id = entity.id
 	var color: Color = TEAM_COLORS.get(entity.owner_id, Color.WHITE)
-	view.setup(color)
+	if entity.is_building:
+		var definition: BuildingDef = GameData.building(entity.type_id)
+		view.setup_building(color, definition.footprint if definition != null else 4)
+	elif entity.resource_kind != &"":
+		view.setup_resource(entity.resource_kind)
+	else:
+		view.setup(color)
 	view.position = Vector3(
 		float(entity.position.x.raw) / 1000.0,
 		0.0,
