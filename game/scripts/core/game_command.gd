@@ -1,0 +1,42 @@
+class_name GameCommand
+extends RefCounted
+
+## Comando serializable. Toda orden del jugador pasa por aquí.
+## Los comandos se ejecutan en un tick concreto, nunca de inmediato.
+
+enum Type {
+	NONE = 0,
+	MOVE_ENTITY = 1,
+	STOP_ENTITY = 2,
+}
+
+var type: int = Type.NONE
+var player_id: int = 0
+var tick: int = 0
+var sequence: int = 0
+
+
+func validate(_state: GameState) -> bool:
+	return false
+
+
+func apply(_state: GameState) -> void:
+	pass
+
+
+func serialize() -> PackedByteArray:
+	var buffer := StreamPeerBuffer.new()
+	buffer.put_8(type)
+	buffer.put_32(player_id)
+	buffer.put_32(tick)
+	buffer.put_32(sequence)
+	_serialize_payload(buffer)
+	return buffer.data_array
+
+
+func _serialize_payload(_buffer: StreamPeerBuffer) -> void:
+	pass
+
+
+func _deserialize_payload(_buffer: StreamPeerBuffer) -> void:
+	pass

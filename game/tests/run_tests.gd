@@ -1,0 +1,29 @@
+extends SceneTree
+
+## Ejecutor de pruebas headless. Uso:
+##   godot --headless --path game --script res://tests/run_tests.gd
+
+const TEST_SCRIPTS := [
+	preload("res://tests/test_fixed.gd"),
+	preload("res://tests/test_rng.gd"),
+	preload("res://tests/test_hash.gd"),
+	preload("res://tests/test_commands.gd"),
+	preload("res://tests/test_determinism.gd"),
+]
+
+
+func _initialize() -> void:
+	var started := Time.get_ticks_msec()
+	var context := TestContext.new()
+	print("== CRONOS — pruebas del núcleo ==")
+	for script: GDScript in TEST_SCRIPTS:
+		script.run(context)
+	var elapsed := Time.get_ticks_msec() - started
+	print("")
+	print("Comprobaciones: %d | Fallos: %d | Tiempo: %d ms" % [context.checks, context.failures, elapsed])
+	if context.failures == 0:
+		print("RESULTADO: OK")
+		quit(0)
+	else:
+		print("RESULTADO: FALLOS")
+		quit(1)

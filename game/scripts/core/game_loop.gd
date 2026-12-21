@@ -1,0 +1,66 @@
+class_name GameLoop
+extends Node
+
+## Bucle de simulación a 20 Hz con acumulador entero.
+## La presentación interpola; la simulación nunca depende del frame rate.
+
+signal tick_advanced(tick: int)
+
+const TICK_RATE: int = 20
+const TICK_DELTA_MS: int = 50
+
+var state: GameState
+var command_queue: CommandQueue
+
+var _accumulator_ms: int = 0
+var _systems: Array = []
+
+
+func _init() -> void:
+	state = GameState.new()
+	command_queue = CommandQueue.new()
+
+
+func _physics_process(delta: float) -> void:
+	advance_ms(int(delta * 1000.0))
+
+
+func setup(p_state: GameState) -> void:
+	state = p_state
+	_accumulator_ms = 0
+
+
+func add_system(system: RefCounted) -> void:
+	_systems.append(system)
+
+
+func advance_ms(delta_ms: int) -> void:
+	if delta_ms <= 0:
+		return
+	_accumulator_ms += delta_ms
+	while _accumulator_ms >= TICK_DELTA_MS:
+		_accumulator_ms -= TICK_DELTA_MS
+		_advance_tick()
+
+
+func advance_ticks(tick_count: int) -> void:
+	for _i: int in range(tick_count):
+		_advance_tick()
+
+
+func get_accumulator_ms() -> int:
+	return _accumulator_ms
+
+
+func _advance_tick() -> void:
+	var commands: Array = command_queue.pop_for_tick(state.tick)
+	for command: GameCommand in commands:
+		if command.validate(state):
+			command.apply(state)
+		else:
+			push_warning("Comando rechazado: tipo %d, jugador %d" % [command.type, command.player_id])
+	for system: RefCounted in _systems:
+		system.step(state)
+	state.tick += 1
+	state.maybe_update_hash()
+	tick_advanced.emit(state.tick)

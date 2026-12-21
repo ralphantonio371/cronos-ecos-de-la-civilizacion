@@ -21,6 +21,8 @@ Este repositorio no contiene todavía el código del juego: contiene el **prompt
 | [`docs/09_ia_y_balance.md`](docs/09_ia_y_balance.md) | Anexo H: IA de jugador, dificultades, balance, simulación de partidas. |
 | [`docs/10_pruebas_y_calidad.md`](docs/10_pruebas_y_calidad.md) | Anexo I: pruebas, rendimiento, CI, criterios de terminado. |
 | [`docs/11_apendices_tablas.md`](docs/11_apendices_tablas.md) | Anexo J: tablas de referencia rápida, glosario, decisiones abiertas. |
+| [`docs/decisiones/`](docs/decisiones/) | Registros de decisiones de arquitectura (ADR): motor, pruebas, y las que vengan. |
+| [`game/`](game/) | Proyecto de Godot 4.8 con el código del juego. Ver [`game/README.md`](game/README.md) para comandos. |
 
 ## Cómo empezar
 
@@ -30,4 +32,14 @@ Este repositorio no contiene todavía el código del juego: contiene el **prompt
 
 ## Estado
 
-Especificación v1.0 — sin código de juego todavía. La Fase 0 del plan describe cómo crear el proyecto de Godot y el primer commit jugable.
+Especificación v1.0 completa y Fases 0 y 1 ejecutadas: el proyecto de Godot 4.8 existe en `game/`, con el núcleo
+determinista (punto fijo, RNG, hash de estado, comandos y bucle de simulación) cubierto por pruebas que corren
+en CI. El siguiente hito es la Fase 2: economía, recursos y recolección.
+
+## Verificar el código
+
+```bash
+cd game
+godot --headless --import
+godot --headless --script res://tests/run_tests.gd
+```
