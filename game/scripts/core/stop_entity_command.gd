@@ -18,7 +18,8 @@ func validate(state: GameState) -> bool:
 func apply(state: GameState) -> void:
 	var entity := state.get_entity(entity_id)
 	if entity != null:
-		entity.velocity = FixedVec2.new()
+		entity.clear_path()
+		entity.clear_task()
 
 
 func _serialize_payload(buffer: StreamPeerBuffer) -> void:

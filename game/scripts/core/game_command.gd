@@ -9,6 +9,8 @@ enum Type {
 	MOVE_ENTITY = 1,
 	STOP_ENTITY = 2,
 	MOVE_TO_CELL = 3,
+	GATHER = 4,
+	TRAIN_UNIT = 5,
 }
 
 var type: int = Type.NONE

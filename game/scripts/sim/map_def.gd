@@ -107,6 +107,28 @@ func walkable_ratio() -> int:
 	return count_walkable() * 100 / cell_count()
 
 
+func occupy_square(center_x: int, center_y: int, footprint: int) -> void:
+	## Los edificios bloquean sus celdas: así el pathfinding los rodea en vez de
+	## mandar unidades a atravesarlos. Solo se ocupan celdas ya transitables.
+	var half := footprint / 2
+	for offset_y: int in range(-half, footprint - half):
+		for offset_x: int in range(-half, footprint - half):
+			var x := center_x + offset_x
+			var y := center_y + offset_y
+			if in_bounds(x, y):
+				walkable[index(x, y)] = 0
+
+
+func release_square(center_x: int, center_y: int, footprint: int) -> void:
+	var half := footprint / 2
+	for offset_y: int in range(-half, footprint - half):
+		for offset_x: int in range(-half, footprint - half):
+			var x := center_x + offset_x
+			var y := center_y + offset_y
+			if in_bounds(x, y):
+				walkable[index(x, y)] = 1
+
+
 func world_center_raw(index_value: int) -> Vector2i:
 	## Centro de la celda en unidades crudas del mundo.
 	var x := cell_x(index_value) * CELL_SIZE_RAW + CELL_SIZE_RAW / 2

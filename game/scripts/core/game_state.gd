@@ -71,6 +71,18 @@ func get_entity(entity_id: int) -> SimEntity:
 
 
 func despawn_entity(entity_id: int) -> void:
+	var entity: SimEntity = entities.get(entity_id, null)
+	if entity != null and entity.is_building and map != null:
+		var building_def := GameData.building(entity.type_id)
+		if building_def != null:
+			var cell := map.cell_at_raw(entity.position.x.raw, entity.position.y.raw)
+			if cell >= 0:
+				map.release_square(map.cell_x(cell), map.cell_y(cell), building_def.footprint)
+		var owner_player := get_player(entity.owner_id)
+		if owner_player != null and building_def != null:
+			owner_player.population_capacity = maxi(
+				0, owner_player.population_capacity - building_def.population_provided
+			)
 	entities.erase(entity_id)
 
 
@@ -108,6 +120,14 @@ func compute_hash() -> int:
 		buffer.put_32(player.id)
 		buffer.put_32(player.era)
 		buffer.put_8(1 if player.alive else 0)
+		buffer.put_32(player.population_used)
+		buffer.put_32(player.population_capacity)
+		buffer.put_32(player.production.size())
+		for entry: Array in player.production:
+			buffer.put_32(int(entry[0]))
+			buffer.put_utf8_string(String(entry[1]))
+			buffer.put_32(int(entry[2]))
+			buffer.put_32(int(entry[3]))
 		var resource_keys: Array = player.resources.keys()
 		resource_keys.sort()
 		for key: StringName in resource_keys:
@@ -136,6 +156,16 @@ func compute_hash() -> int:
 		buffer.put_32(entity.path.size())
 		buffer.put_32(entity.path_index)
 		buffer.put_32(entity.current_target_cell())
+		buffer.put_8(1 if entity.is_building else 0)
+		buffer.put_utf8_string(String(entity.resource_kind))
+		buffer.put_32(entity.resource_amount)
+		buffer.put_utf8_string(String(entity.carry_kind))
+		buffer.put_32(entity.carry_amount)
+		buffer.put_32(entity.carry_capacity)
+		buffer.put_32(entity.gather_target_id)
+		buffer.put_32(entity.gather_progress)
+		buffer.put_32(entity.gather_ticks_per_unit)
+		buffer.put_32(entity.task)
 
 	if map != null:
 		buffer.put_32(map.checksum)

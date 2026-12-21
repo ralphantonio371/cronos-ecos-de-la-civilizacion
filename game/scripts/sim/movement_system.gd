@@ -11,6 +11,10 @@ extends RefCounted
 const TICK_MS: int = 50
 const COLLISION_PASSES: int = 2
 const BUCKET_KEY_FACTOR: int = 100000
+## Unidad bloqueada: ticks sin avanzar antes de ignorar colisiones, y duración
+## de esa ventana de paso.
+const STUCK_TICKS: int = 12
+const GHOST_TICKS: int = 24
 
 
 func step(state: GameState) -> void:
@@ -19,6 +23,7 @@ func step(state: GameState) -> void:
 		return
 	_follow_paths(state)
 	_resolve_collisions(state)
+	_update_stuck(state)
 
 
 func _step_velocity_only(state: GameState) -> void:
@@ -123,6 +128,10 @@ func _bucket_key(entity: SimEntity) -> int:
 func _separate(state: GameState, first: SimEntity, second: SimEntity) -> void:
 	if first.immovable and second.immovable:
 		return
+	if first.ghost_ticks > 0 or second.ghost_ticks > 0:
+		# Una unidad en ventana anti-atasco atraviesa a las demás; los
+		# edificios siguen siendo sólidos porque son inamovibles.
+		return
 	var dx := second.position.x.raw - first.position.x.raw
 	var dy := second.position.y.raw - first.position.y.raw
 	var minimum_distance := first.radius_raw + second.radius_raw
@@ -172,3 +181,31 @@ func _push(state: GameState, entity: SimEntity, delta_x: int, delta_y: int) -> v
 			return
 	entity.position.x.raw = new_x
 	entity.position.y.raw = new_y
+
+
+func _update_stuck(state: GameState) -> void:
+	## Detecta unidades que tienen ruta pero no avanzan y les concede una
+	## ventana sin colisión entre unidades. Es determinista porque solo depende
+	## de posiciones y contadores enteros, procesados en orden de id.
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if not entity.is_alive():
+			continue
+		if entity.ghost_ticks > 0:
+			entity.ghost_ticks -= 1
+		var delta_x := entity.position.x.raw - entity.last_position_x_raw
+		var delta_y := entity.position.y.raw - entity.last_position_y_raw
+		entity.last_position_x_raw = entity.position.x.raw
+		entity.last_position_y_raw = entity.position.y.raw
+		if not entity.has_path() or entity.immovable:
+			entity.stuck_ticks = 0
+			continue
+		var threshold := (entity.speed_raw * TICK_MS) / 1000
+		threshold = threshold / 2
+		if delta_x * delta_x + delta_y * delta_y >= threshold * threshold:
+			entity.stuck_ticks = 0
+			continue
+		entity.stuck_ticks += 1
+		if entity.stuck_ticks >= STUCK_TICKS:
+			entity.stuck_ticks = 0
+			entity.ghost_ticks = GHOST_TICKS

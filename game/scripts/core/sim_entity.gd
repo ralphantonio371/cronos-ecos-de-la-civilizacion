@@ -3,6 +3,12 @@ extends RefCounted
 
 ## Entidad de simulación. Identificador estable y estado plano, sin nodos.
 
+enum Task {
+	IDLE = 0,
+	GATHER = 1,
+	RETURN = 2,
+}
+
 var id: int = 0
 var owner_id: int = 0
 var type_id: StringName = &""
@@ -18,6 +24,26 @@ var speed_raw: int = 2500
 var immovable: bool = false
 var path: PackedInt32Array = PackedInt32Array()
 var path_index: int = 0
+
+## Anti-atasco: dos unidades que se empujan en simetría pueden bloquearse
+## indefinidamente. Tras varios ticks sin avanzar se desactivan sus colisiones
+## unos instantes para que puedan rodear el atasco y seguir su ruta.
+var stuck_ticks: int = 0
+var ghost_ticks: int = 0
+var last_position_x_raw: int = 0
+var last_position_y_raw: int = 0
+
+## Economía (Fase 3).
+var is_building: bool = false
+var resource_kind: StringName = &""
+var resource_amount: int = 0
+var carry_kind: StringName = &""
+var carry_amount: int = 0
+var carry_capacity: int = 0
+var gather_ticks_per_unit: int = 20
+var gather_target_id: int = 0
+var gather_progress: int = 0
+var task: int = Task.IDLE
 
 
 func _init() -> void:
@@ -37,6 +63,16 @@ func clear_path() -> void:
 	path = PackedInt32Array()
 	path_index = 0
 	velocity = FixedVec2.new()
+
+
+func clear_task() -> void:
+	task = Task.IDLE
+	gather_target_id = 0
+	gather_progress = 0
+
+
+func is_carrying() -> bool:
+	return carry_amount > 0 and carry_kind != &""
 
 
 func current_target_cell() -> int:
