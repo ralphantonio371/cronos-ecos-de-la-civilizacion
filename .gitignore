@@ -1,0 +1,17 @@
+# Godot 4
+.godot/
+.import/
+export.cfg
+export_presets.cfg
+*.translation
+
+# Binarios y temporales
+*.tmp
+*.log
+build/
+dist/
+reports/tmp/
+
+# Sistema
+.DS_Store
+Thumbs.db

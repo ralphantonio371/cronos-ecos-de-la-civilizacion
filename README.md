@@ -1,0 +1,33 @@
+# CRONOS: Ecos de la Civilización — Documentación y Prompt Maestro
+
+Repositorio de especificación para un juego de estrategia en tiempo real (RTS) inspirado en **Age of Empires II**, desarrollado en **Godot 4.x**, con **15 eras** que van desde los cavernícolas hasta la actualidad, **más de 20 civilizaciones** con tropas y edificios propios, y **multijugador LAN y online**.
+
+Este repositorio no contiene todavía el código del juego: contiene el **prompt maestro** que se le entrega a un agente de IA (o a un equipo humano) para construir el juego **desde cero, paso a paso**, empezando por lo más básico y dejando los gráficos para el final.
+
+## Qué hay aquí
+
+| Archivo | Contenido |
+|---|---|
+| [`PROMPT_MAESTRO.md`](PROMPT_MAESTRO.md) | El prompt completo. Es el documento que se pega en el agente de IA. Contiene visión, alcance, eras, civilizaciones, mecánicas, arquitectura, multijugador, arte, plan por fases y criterios de aceptación. |
+| [`docs/00_como_usar_este_repo.md`](docs/00_como_usar_este_repo.md) | Cómo usar el prompt, en qué orden leer, cómo iterar con el agente. |
+| [`docs/01_vision_y_pilares.md`](docs/01_vision_y_pilares.md) | Visión de producto ampliada, pilares de diseño, referencias y anti-referencias. |
+| [`docs/02_las_15_eras.md`](docs/02_las_15_eras.md) | Anexo A: las 15 eras con sus edificios, unidades, tecnologías y recursos desbloqueados. |
+| [`docs/03_civilizaciones.md`](docs/03_civilizaciones.md) | Anexo B: las 24 civilizaciones con bonificaciones, unidades únicas, edificios únicos, árbol de tecnologías y regla de extinción. |
+| [`docs/04_mecanicas_nucleo.md`](docs/04_mecanicas_nucleo.md) | Anexo C: economía, combate, contra-sistema, asedios, niebla de guerra, formaciones. |
+| [`docs/05_arquitectura_godot.md`](docs/05_arquitectura_godot.md) | Anexo D: arquitectura técnica, estructura de carpetas, sistemas, datos, rendimiento. |
+| [`docs/06_multijugador.md`](docs/06_multijugador.md) | Anexo E: LAN, online, servidor dedicado, relé, NAT, sincronización, anti-desincronización. |
+| [`docs/07_plan_de_implementacion.md`](docs/07_plan_de_implementacion.md) | Anexo F: plan por fases con tareas, entregables y criterios de aceptación. |
+| [`docs/08_graficos_arte_audio.md`](docs/08_graficos_arte_audio.md) | Anexo G: pipeline gráfico, estilo visual, LOD, audio, interfaz. |
+| [`docs/09_ia_y_balance.md`](docs/09_ia_y_balance.md) | Anexo H: IA de jugador, dificultades, balance, simulación de partidas. |
+| [`docs/10_pruebas_y_calidad.md`](docs/10_pruebas_y_calidad.md) | Anexo I: pruebas, rendimiento, CI, criterios de terminado. |
+| [`docs/11_apendices_tablas.md`](docs/11_apendices_tablas.md) | Anexo J: tablas de referencia rápida, glosario, decisiones abiertas. |
+
+## Cómo empezar
+
+1. Lee [`docs/00_como_usar_este_repo.md`](docs/00_como_usar_este_repo.md).
+2. Pega el contenido completo de [`PROMPT_MAESTRO.md`](PROMPT_MAESTRO.md) en el agente de IA que vaya a programar el juego, adjuntando los anexos de `docs/`.
+3. Trabaja fase por fase. No se pasa a la siguiente fase hasta que la anterior cumpla sus criterios de aceptación.
+
+## Estado
+
+Especificación v1.0 — sin código de juego todavía. La Fase 0 del plan describe cómo crear el proyecto de Godot y el primer commit jugable.
