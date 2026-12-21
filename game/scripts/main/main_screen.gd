@@ -32,6 +32,8 @@ var fog_view: FogView
 var units_view: UnitsView
 var rts_camera: RtsCamera
 var hud: GameHud
+var era_panel: EraPanel
+var era_banner: EraBanner
 
 var _selected: Array = []
 var _dragging: bool = false
@@ -42,6 +44,7 @@ var _capture_path: String = ""
 var _elapsed: float = 0.0
 var _demo: bool = false
 var _demo_done: bool = false
+var _last_era: int = 0
 
 
 func _ready() -> void:
@@ -54,6 +57,17 @@ func _ready() -> void:
 	add_child(hud)
 	hud.update_info(_info_text())
 	hud.setup_minimap(map, state, PLAYER_HUMAN, rts_camera)
+	era_banner = EraBanner.new()
+	hud.add_child(era_banner)
+	era_panel = EraPanel.new()
+	hud.add_child(era_panel)
+	era_panel.setup(state, PLAYER_HUMAN)
+	era_panel.advance_requested.connect(_on_advance_era_requested)
+	era_panel.cancel_requested.connect(_on_cancel_era_requested)
+	era_panel.research_requested.connect(_on_research_requested)
+	var human := state.get_player(PLAYER_HUMAN)
+	if human != null:
+		_last_era = human.era
 
 
 func _parse_capture_argument() -> void:
@@ -85,6 +99,8 @@ func _build_simulation() -> void:
 	game_loop.add_system(ProductionSystem.new())
 	game_loop.add_system(CombatSystem.new())
 	game_loop.add_system(VisionSystem.new())
+	game_loop.add_system(EraSystem.new())
+	game_loop.add_system(ResearchSystem.new())
 
 
 func _spawn_company(owner_id: int, origin_cell: int) -> void:
@@ -219,12 +235,73 @@ func _process(delta: float) -> void:
 		fog_view.update_from(state)
 	if hud != null:
 		hud.update_info(_info_text())
+	if era_panel != null:
+		era_panel.update_from()
+	_announce_era_change()
 	_elapsed += delta
 	if _demo and not _demo_done and _elapsed >= 0.5:
 		_demo_done = true
 		_run_demo()
 	if _capture_path != "" and _elapsed >= (6.0 if _demo else 3.0):
 		_capture_screenshot()
+
+
+func _announce_era_change() -> void:
+	var human := state.get_player(PLAYER_HUMAN)
+	if human == null or era_banner == null:
+		return
+	if human.era == _last_era:
+		return
+	_last_era = human.era
+	var era_def := GameData.era(human.era)
+	var name := era_def.display_name if era_def != null else "Era %d" % human.era
+	era_banner.announce("Era %d — %s" % [human.era, name])
+
+
+func _find_power_building(player_id: int, required: StringName) -> int:
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.owner_id != player_id or not entity.is_building or not entity.is_alive():
+			continue
+		if entity.type_id == required:
+			return entity_id
+	return 0
+
+
+func _on_advance_era_requested() -> void:
+	var human := state.get_player(PLAYER_HUMAN)
+	if human == null:
+		return
+	var era_def := GameData.era(human.era)
+	if era_def == null:
+		return
+	var building_id := _find_power_building(PLAYER_HUMAN, era_def.required_building)
+	var command := AdvanceEraCommand.new()
+	command.player_id = PLAYER_HUMAN
+	command.building_id = building_id
+	command.sequence = _sequence
+	_sequence += 1
+	command.tick = state.tick + COMMAND_DELAY_TICKS
+	game_loop.command_queue.schedule(command, command.tick)
+
+
+func _on_cancel_era_requested() -> void:
+	var command := CancelEraCommand.new()
+	command.player_id = PLAYER_HUMAN
+	command.sequence = _sequence
+	_sequence += 1
+	command.tick = state.tick + COMMAND_DELAY_TICKS
+	game_loop.command_queue.schedule(command, command.tick)
+
+
+func _on_research_requested(tech_id: StringName) -> void:
+	var command := ResearchTechCommand.new()
+	command.player_id = PLAYER_HUMAN
+	command.tech_id = tech_id
+	command.sequence = _sequence
+	_sequence += 1
+	command.tick = state.tick + COMMAND_DELAY_TICKS
+	game_loop.command_queue.schedule(command, command.tick)
 
 
 func _run_demo() -> void:
@@ -258,6 +335,19 @@ func _run_demo() -> void:
 		command.tick = state.tick + COMMAND_DELAY_TICKS
 		game_loop.command_queue.schedule(command, command.tick)
 	_demo_start_economy()
+	_demo_start_era()
+
+
+func _demo_start_era() -> void:
+	## La demo también ejercita el panel de era: recursos de sobra, una
+	## investigación y el avance de era, para que la captura los muestre.
+	var human := state.get_player(PLAYER_HUMAN)
+	if human == null:
+		return
+	for key: StringName in PlayerState.RESOURCE_KEYS:
+		human.set_resource(key, 5000)
+	_on_research_requested(&"fuego_controlado")
+	_on_advance_era_requested()
 
 
 func _demo_start_economy() -> void:
@@ -316,7 +406,7 @@ func _info_text() -> String:
 			player.population_used,
 			player.population_capacity,
 		]
-	return "CRONOS v%s — Fase 4: combate y visión\ntick %d  |  entidades %d  |  seleccionadas %d\n%s" % [
+	return "CRONOS v%s — Fase 5: eras y tecnologías\ntick %d  |  entidades %d  |  seleccionadas %d\n%s" % [
 		AppConfig.VERSION,
 		state.tick,
 		state.alive_entity_count(),

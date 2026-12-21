@@ -1,6 +1,6 @@
 # Juego CRONOS — Proyecto Godot
 
-Proyecto del juego correspondiente a la especificación de la raíz del repositorio. Actualmente cubre la **Fase 0** (proyecto y esqueleto), la **Fase 1** (núcleo de simulación determinista), la **Fase 2** (mapa, pathfinding, movimiento con colisión y la primera capa jugable), la **Fase 3** (economía: recursos, recolección, población y producción de unidades) y la **Fase 4** (combate con bonificadores y veterania, muerte de entidades, niebla de guerra y minimapa).
+Proyecto del juego correspondiente a la especificación de la raíz del repositorio. Actualmente cubre la **Fase 0** (proyecto y esqueleto), la **Fase 1** (núcleo de simulación determinista), la **Fase 2** (mapa, pathfinding, movimiento con colisión y la primera capa jugable), la **Fase 3** (economía: recursos, recolección, población y producción de unidades) la **Fase 4** (combate con bonificadores y veterania, muerte de entidades, niebla de guerra y minimapa) y la **Fase 5** (quince eras, avance de era con coste y cancelación, y árbol de tecnologías con modificadores rastreables).
 
 ## Requisitos
 
@@ -26,6 +26,8 @@ aldeanos y siete nodos de recursos, y la cámara queda sobre el bando azul.
 
 La niebla de guerra cubre lo que el jugador no ha explorado y el minimapa de la esquina inferior
 derecha resume el mapa, las unidades propias, los rivales visibles y el encuadre de la cámara.
+El panel de la derecha muestra la era actual, el avance de era con su coste y su cuenta atrás, y
+las tecnologías investigables de la era. Los cambios de era se anuncian con un aviso en pantalla.
 
 Captura automática de una demostración:
 

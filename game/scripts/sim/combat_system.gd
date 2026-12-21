@@ -51,11 +51,22 @@ func _apply_hit(state: GameState, attacker: SimEntity, defender: SimEntity) -> v
 	var bonus := 0
 	if attacker_def != null:
 		bonus = CombatMath.bonus_percent(attacker_def.bonus_vs, defender.category)
-	var damage := CombatMath.damage_per_hit(
+	var attacker_modifiers := state.modifiers_for(attacker.owner_id)
+	var defender_modifiers := state.modifiers_for(defender.owner_id)
+	var effective := CombatMath.attack_with_modifiers(
 		attacker.attack,
 		CombatMath.veteran_bonus_percent(attacker.kills),
+		attacker_modifiers,
+		attacker.category
+	)
+	var defender_armor := CombatMath.armor_with_modifiers(
+		defender.armor, defender_modifiers, defender.category
+	)
+	var damage := CombatMath.damage_per_hit(
+		effective,
+		0,
 		bonus,
-		defender.armor
+		defender_armor
 	)
 	defender.hp -= damage
 	if defender.hp <= 0:

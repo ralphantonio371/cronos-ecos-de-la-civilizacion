@@ -19,6 +19,19 @@ var population_capacity: int = 0
 ## Cola de producción: cada entrada es [id_edificio, id_unidad, ticks_restantes, población].
 var production: Array = []
 
+## Era (Fase 5): avance en curso con su objetivo, ticks restantes y lo pagado,
+## para poder devolver la mitad si se cancela. Todo entero y serializable.
+var advance_target: int = 0
+var advance_remaining: int = 0
+var advance_paid: Dictionary = {}
+
+## Tecnologías aprendidas y la que se está investigando. `tech_version` sube con
+## cada tecnología nueva y sirve para invalidar la caché de modificadores.
+var techs: Array = []
+var tech_version: int = 0
+var researching_id: StringName = &""
+var research_remaining: int = 0
+
 
 func _init(p_id: int = 0, p_display_name: String = "") -> void:
 	id = p_id
@@ -63,3 +76,23 @@ func pay(cost: Dictionary) -> bool:
 	for key: StringName in cost.keys():
 		add_resource(key, -int(cost[key]))
 	return true
+
+
+func is_advancing_era() -> bool:
+	return advance_target > 0
+
+
+func is_researching() -> bool:
+	return researching_id != &""
+
+
+func has_tech(tech_id: StringName) -> bool:
+	return techs.has(tech_id)
+
+
+func learn_tech(tech_id: StringName) -> void:
+	if has_tech(tech_id):
+		return
+	techs.append(tech_id)
+	techs.sort()
+	tech_version += 1

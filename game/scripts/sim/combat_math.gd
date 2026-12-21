@@ -42,6 +42,29 @@ static func damage_per_hit(
 	return maxi(scaled, MINIMUM_DAMAGE)
 
 
+static func attack_with_modifiers(
+	attack: int,
+	veteran_bonus_percent_value: int,
+	modifiers: ModifierSet,
+	category: StringName
+) -> int:
+	## El bono plano de las tecnologías se suma antes de los porcentajes; los
+	## porcentajes de veterania y de tecnología se acumulan y se aplican juntos.
+	if modifiers == null:
+		return effective_attack(attack, veteran_bonus_percent_value)
+	var with_flat := attack + modifiers.attack_bonus(category)
+	var total_percent := veteran_bonus_percent_value + modifiers.attack_bonus_percent(category)
+	return with_flat * (100 + maxi(total_percent, 0)) / 100
+
+
+static func armor_with_modifiers(armor: int, modifiers: ModifierSet, category: StringName) -> int:
+	if modifiers == null:
+		return armor
+	var with_flat := armor + modifiers.armor_bonus(category)
+	var total_percent := modifiers.armor_bonus_percent(category)
+	return with_flat * (100 + maxi(total_percent, 0)) / 100
+
+
 static func veteran_bonus_percent(kills: int) -> int:
 	## Cada tres bajas suben un grado, con un máximo de tres grados y un diez
 	## por ciento de ataque por grado.

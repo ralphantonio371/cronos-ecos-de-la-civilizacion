@@ -14,6 +14,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_movement.gd"),
 	preload("res://tests/test_economy.gd"),
 	preload("res://tests/test_combat.gd"),
+	preload("res://tests/test_eras.gd"),
 ]
 
 

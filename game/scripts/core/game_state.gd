@@ -18,6 +18,9 @@ var map: MapDef = null
 var pathfinder: Pathfinder = null
 var next_entity_id: int = 1
 var last_hash: int = 0
+## Caché de modificadores por jugador: [versión de tecnologías, ModifierSet].
+## Es derivada del estado, nunca se hashea y se invalida al aprender tecnología.
+var _modifier_cache: Dictionary = {}
 
 
 func reset(p_seed: int) -> void:
@@ -31,6 +34,7 @@ func reset(p_seed: int) -> void:
 	pathfinder = null
 	next_entity_id = 1
 	last_hash = 0
+	_modifier_cache.clear()
 
 
 func set_map(p_map: MapDef) -> void:
@@ -144,6 +148,28 @@ func is_explored_by(player_id: int, cell: int) -> bool:
 	return layer[cell] == 1
 
 
+func modifiers_for(player_id: int) -> ModifierSet:
+	var player: PlayerState = players.get(player_id, null)
+	if player == null:
+		return ModifierSet.new()
+	var cached: Array = _modifier_cache.get(player_id, [])
+	if not cached.is_empty() and int(cached[0]) == player.tech_version:
+		return cached[1]
+	var modifiers: ModifierSet = ModifierSet.build(player.techs)
+	_modifier_cache[player_id] = [player.tech_version, modifiers]
+	return modifiers
+
+
+func has_completed_building(player_id: int, building_id: StringName) -> bool:
+	for entity_id: int in sorted_entity_ids():
+		var entity: SimEntity = entities[entity_id]
+		if entity.owner_id != player_id or not entity.is_building or not entity.is_alive():
+			continue
+		if entity.type_id == building_id:
+			return true
+	return false
+
+
 func sorted_player_ids() -> Array:
 	var ids: Array = players.keys()
 	ids.sort()
@@ -174,6 +200,18 @@ func compute_hash() -> int:
 		buffer.put_8(1 if player.alive else 0)
 		buffer.put_32(player.population_used)
 		buffer.put_32(player.population_capacity)
+		buffer.put_32(player.advance_target)
+		buffer.put_32(player.advance_remaining)
+		var paid_keys: Array = player.advance_paid.keys()
+		paid_keys.sort()
+		for key: StringName in paid_keys:
+			buffer.put_utf8_string(String(key))
+			buffer.put_64(int(player.advance_paid[key]))
+		buffer.put_32(player.techs.size())
+		for tech_id: StringName in player.techs:
+			buffer.put_utf8_string(String(tech_id))
+		buffer.put_utf8_string(String(player.researching_id))
+		buffer.put_32(player.research_remaining)
 		buffer.put_32(player.production.size())
 		for entry: Array in player.production:
 			buffer.put_32(int(entry[0]))

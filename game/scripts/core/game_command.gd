@@ -12,6 +12,9 @@ enum Type {
 	GATHER = 4,
 	TRAIN_UNIT = 5,
 	ATTACK = 6,
+	ADVANCE_ERA = 7,
+	CANCEL_ERA = 8,
+	RESEARCH_TECH = 9,
 }
 
 var type: int = Type.NONE

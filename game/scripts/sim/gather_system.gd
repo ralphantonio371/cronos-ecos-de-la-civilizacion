@@ -24,6 +24,16 @@ func step(state: GameState) -> void:
 			_step_return(state, entity)
 
 
+func _effective_gather_ticks(state: GameState, entity: SimEntity, resource_kind: StringName) -> int:
+	## Las tecnologías de recolección acortan el ciclo en lugar de dar recursos
+	## extra: así el valor entregado sigue siendo entero y determinista.
+	var base := entity.gather_ticks_per_unit
+	var percent := state.modifiers_for(entity.owner_id).gather_bonus_percent(resource_kind)
+	if percent <= 0:
+		return base
+	return maxi(1, base * 100 / (100 + percent))
+
+
 func _step_gather(state: GameState, entity: SimEntity) -> void:
 	var target: SimEntity = state.get_entity(entity.gather_target_id)
 	if target == null or target.resource_amount <= 0:
@@ -36,7 +46,7 @@ func _step_gather(state: GameState, entity: SimEntity) -> void:
 		return
 	entity.clear_path()
 	entity.gather_progress += 1
-	if entity.gather_progress < entity.gather_ticks_per_unit:
+	if entity.gather_progress < _effective_gather_ticks(state, entity, target.resource_kind):
 		return
 	entity.gather_progress = 0
 	target.resource_amount -= 1
