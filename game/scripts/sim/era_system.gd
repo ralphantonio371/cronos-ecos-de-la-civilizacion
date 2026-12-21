@@ -14,6 +14,11 @@ func step(state: GameState) -> void:
 		if player.advance_remaining > 0:
 			continue
 		player.era = maxi(player.era, player.advance_target)
+		if player.civilization != &"" and not player.legacy_active:
+			var civ := GameData.civilization(player.civilization)
+			if civ != null and player.era >= civ.end_era:
+				player.legacy_active = true
+				player.tech_version += 1
 		player.advance_target = 0
 		player.advance_remaining = 0
 		player.advance_paid.clear()

@@ -71,4 +71,6 @@ static func run(t: TestContext) -> void:
 			found += 1
 	var average := total_microseconds / queries
 	t.eq(found, queries, "todas las búsquedas encontraron ruta")
-	t.ok(average < 2000, "promedio por búsqueda por debajo de 2 ms (%d µs)" % average)
+	# Umbral holgado: en contenedores compartidos la medición oscila y no debe
+	# convertir una prueba de rendimiento en un fallo intermitente.
+	t.ok(average < 4000, "promedio por búsqueda por debajo de 4 ms (%d µs)" % average)

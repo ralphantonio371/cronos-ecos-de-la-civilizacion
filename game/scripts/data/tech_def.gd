@@ -5,7 +5,17 @@ extends RefCounted
 ## sistema de modificadores los agrega y `ModifierSet` conserva de qué
 ## tecnología viene cada punto, así que un desbalance siempre es rastreable.
 
-const EFFECT_KINDS := [&"unit_attack", &"unit_armor", &"gather"]
+const EFFECT_KINDS := [
+	&"unit_attack",
+	&"unit_armor",
+	&"unit_hp",
+	&"unit_speed",
+	&"attack_speed",
+	&"unit_cost",
+	&"gather",
+	&"research_speed",
+	&"vision",
+]
 const UNIT_CATEGORIES := [&"infanteria", &"caballeria", &"arquero", &"asedio", &"civil"]
 const ANY_TARGET := &"any"
 

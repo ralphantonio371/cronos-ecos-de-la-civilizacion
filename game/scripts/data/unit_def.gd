@@ -29,10 +29,15 @@ var attack_cooldown_ticks: int = 30
 var projectile_speed_raw: int = 0
 var bonus_vs: Dictionary = {}
 var sight_raw: int = 6000
+## Civilización exclusiva de la unidad (Fase 6). Vacío significa que cualquier
+## civilización puede entrenarla.
+var civilization: StringName = &""
 
 
 func validate() -> PackedStringArray:
 	var errors := PackedStringArray()
+	if civilization != &"" and not String(id).begins_with("%s_" % civilization):
+		errors.append("UnitDef '%s' no lleva el prefijo de su civilización" % id)
 	if id == &"":
 		errors.append("UnitDef sin id")
 	if display_name.is_empty():

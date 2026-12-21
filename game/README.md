@@ -1,6 +1,6 @@
 # Juego CRONOS — Proyecto Godot
 
-Proyecto del juego correspondiente a la especificación de la raíz del repositorio. Actualmente cubre la **Fase 0** (proyecto y esqueleto), la **Fase 1** (núcleo de simulación determinista), la **Fase 2** (mapa, pathfinding, movimiento con colisión y la primera capa jugable), la **Fase 3** (economía: recursos, recolección, población y producción de unidades) la **Fase 4** (combate con bonificadores y veterania, muerte de entidades, niebla de guerra y minimapa) y la **Fase 5** (quince eras, avance de era con coste y cancelación, y árbol de tecnologías con modificadores rastreables).
+Proyecto del juego correspondiente a la especificación de la raíz del repositorio. Actualmente cubre la **Fase 0** (proyecto y esqueleto), la **Fase 1** (núcleo de simulación determinista), la **Fase 2** (mapa, pathfinding, movimiento con colisión y la primera capa jugable), la **Fase 3** (economía: recursos, recolección, población y producción de unidades) la **Fase 4** (combate con bonificadores y veterania, muerte de entidades, niebla de guerra y minimapa) la **Fase 5** (quince eras, avance de era con coste y cancelación, y árbol de tecnologías con modificadores rastreables) y la **Fase 6** (veinticuatro civilizaciones con bonificaciones, unidades y edificios únicos, regla de extinción, Condición de Legado y selector de civilización).
 
 ## Requisitos
 
@@ -14,8 +14,10 @@ godot --path game
 
 ## Jugar
 
-Al arrancar se genera un mapa determinista de 96x96, cada jugador recibe un centro urbano, seis
-aldeanos y siete nodos de recursos, y la cámara queda sobre el bando azul.
+Al arrancar se elige civilización entre las veinticuatro disponibles; la partida queda en pausa hasta
+que haya elección, porque las bonificaciones de la cultura forman parte del estado inicial. Después se
+genera un mapa determinista de 96x96, cada jugador recibe un centro urbano, seis aldeanos y siete nodos de
+recursos, y la cámara queda sobre el bando azul.
 
 - Clic izquierdo: seleccionar una unidad o edificio.
 - Arrastrar con el botón izquierdo: caja de selección.

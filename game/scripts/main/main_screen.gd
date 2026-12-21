@@ -34,6 +34,7 @@ var rts_camera: RtsCamera
 var hud: GameHud
 var era_panel: EraPanel
 var era_banner: EraBanner
+var civ_select: CivSelectScreen
 
 var _selected: Array = []
 var _dragging: bool = false
@@ -45,6 +46,7 @@ var _elapsed: float = 0.0
 var _demo: bool = false
 var _demo_done: bool = false
 var _last_era: int = 0
+var _civ_chosen: bool = false
 
 
 func _ready() -> void:
@@ -68,6 +70,40 @@ func _ready() -> void:
 	var human := state.get_player(PLAYER_HUMAN)
 	if human != null:
 		_last_era = human.era
+	_setup_civilization()
+
+
+func _setup_civilization() -> void:
+	# La simulación no arranca hasta que hay civilización: sus bonificaciones y
+	# su límite de eras forman parte del estado inicial. En demo se elige sola
+	# para que la captura muestre una partida en marcha.
+	if _demo:
+		_apply_civilization(&"egipcios")
+		return
+	game_loop.process_mode = Node.PROCESS_MODE_DISABLED
+	civ_select = CivSelectScreen.new()
+	add_child(civ_select)
+	civ_select.civ_selected.connect(_apply_civilization)
+
+
+func _apply_civilization(civ_id: StringName) -> void:
+	if _civ_chosen:
+		return
+	var human := state.get_player(PLAYER_HUMAN)
+	if human == null:
+		return
+	_civ_chosen = true
+	human.civilization = civ_id
+	human.tech_version += 1
+	game_loop.process_mode = Node.PROCESS_MODE_INHERIT
+	if civ_select != null:
+		civ_select.queue_free()
+		civ_select = null
+	if era_panel != null:
+		era_panel.set_civilization(civ_id)
+	var civ := GameData.civilization(civ_id)
+	if civ != null and era_banner != null:
+		era_banner.announce("Civilización: %s" % civ.display_name)
 
 
 func _parse_capture_argument() -> void:
@@ -406,8 +442,16 @@ func _info_text() -> String:
 			player.population_used,
 			player.population_capacity,
 		]
-	return "CRONOS v%s — Fase 5: eras y tecnologías\ntick %d  |  entidades %d  |  seleccionadas %d\n%s" % [
+	var civ_line := "Sin civilización"
+	if player != null:
+		var civ := GameData.civilization(player.civilization)
+		if civ != null:
+			civ_line = "%s — %s" % [civ.display_name, civ.epithet]
+			if player.legacy_active:
+				civ_line += "  |  Condición de Legado activa"
+	return "CRONOS v%s — Fase 6: civilizaciones\n%s\ntick %d  |  entidades %d  |  seleccionadas %d\n%s" % [
 		AppConfig.VERSION,
+		civ_line,
 		state.tick,
 		state.alive_entity_count(),
 		_selected.size(),

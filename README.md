@@ -32,13 +32,14 @@ Este repositorio no contiene todavía el código del juego: contiene el **prompt
 
 ## Estado
 
-Especificación v1.0 completa y Fases 0, 1, 2, 3, 4 y 5 ejecutadas: el proyecto de Godot 4.8 existe en `game/`, con el
+Especificación v1.0 completa y Fases 0, 1, 2, 3, 4, 5 y 6 ejecutadas: el proyecto de Godot 4.8 existe en `game/`, con el
 núcleo determinista, el mapa jugable (terreno procedural, pathfinding A*, movimiento con colisión, cámara de
-RTS, selección y órdenes), la economía (recolección, entrega, población y producción de unidades) y el combate
-(daño con bonificadores y veterania, muerte, niebla de guerra, minimapa y órdenes de ataque) y las eras y
+RTS, selección y órdenes), la economía (recolección, entrega, población y producción de unidades), el combate
+(daño con bonificadores y veterania, muerte, niebla de guerra, minimapa y órdenes de ataque), las eras y
 tecnologías (quince eras, avance con requisito y cancelación, árbol tecnológico con dependencias y efectos
-rastreables) cubiertos por pruebas que corren en CI. El siguiente hito es la Fase 6: civilizaciones. El detalle de cada fase queda en
-[`docs/progreso/`](docs/progreso/).
+rastreables) y las civilizaciones (veinticuatro culturas con bonificaciones, unidades y edificios únicos, regla
+de extinción y Condición de Legado) cubiertos por pruebas que corren en CI. El siguiente hito es la Fase 7:
+multijugador LAN. El detalle de cada fase queda en [`docs/progreso/`](docs/progreso/).
 
 También está registrado el [prompt maestro de jugabilidad](docs/25_prompt_maestro_jugabilidad.md), que amplía el
 alcance con partidas de 1v1 a 8v8, IA por dificultades, mapas y recalibración de balance, y se ejecutará después

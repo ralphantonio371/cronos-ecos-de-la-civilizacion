@@ -38,7 +38,11 @@ func apply(state: GameState) -> void:
 	if not player.pay(tech_def.cost):
 		return
 	player.researching_id = tech_id
-	player.research_remaining = tech_def.research_ticks
+	var ticks := tech_def.research_ticks
+	var speed := state.modifiers_for(player_id).research_speed_percent()
+	if speed > 0:
+		ticks = maxi(1, ticks * 100 / (100 + speed))
+	player.research_remaining = ticks
 
 
 func _serialize_payload(buffer: StreamPeerBuffer) -> void:

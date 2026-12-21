@@ -155,7 +155,7 @@ func modifiers_for(player_id: int) -> ModifierSet:
 	var cached: Array = _modifier_cache.get(player_id, [])
 	if not cached.is_empty() and int(cached[0]) == player.tech_version:
 		return cached[1]
-	var modifiers: ModifierSet = ModifierSet.build(player.techs)
+	var modifiers: ModifierSet = ModifierSet.build_for(player)
 	_modifier_cache[player_id] = [player.tech_version, modifiers]
 	return modifiers
 
@@ -197,6 +197,8 @@ func compute_hash() -> int:
 		var player: PlayerState = players[player_id]
 		buffer.put_32(player.id)
 		buffer.put_32(player.era)
+		buffer.put_utf8_string(String(player.civilization))
+		buffer.put_8(1 if player.legacy_active else 0)
 		buffer.put_8(1 if player.alive else 0)
 		buffer.put_32(player.population_used)
 		buffer.put_32(player.population_capacity)

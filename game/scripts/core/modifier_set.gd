@@ -13,7 +13,13 @@ var attack_add: Dictionary = {}
 var attack_percent: Dictionary = {}
 var armor_add: Dictionary = {}
 var armor_percent: Dictionary = {}
+var hp_percent: Dictionary = {}
+var speed_percent: Dictionary = {}
+var attack_speed_percent: Dictionary = {}
+var cost_percent: Dictionary = {}
 var gather_percent: Dictionary = {}
+var research_percent: Dictionary = {}
+var vision_percent: Dictionary = {}
 ## Clave "tipo:objetivo" -> Array de ids de tecnología que aportaron.
 var sources: Dictionary = {}
 
@@ -23,6 +29,32 @@ static func build(tech_ids: Array) -> ModifierSet:
 	var sorted_ids: Array = tech_ids.duplicate()
 	sorted_ids.sort()
 	for tech_id: StringName in sorted_ids:
+		var tech_def := GameData.tech(tech_id)
+		if tech_def == null:
+			continue
+		for effect: Dictionary in tech_def.effects:
+			modifiers._apply_effect(tech_def.id, effect)
+	return modifiers
+
+
+static func build_for(player: PlayerState) -> ModifierSet:
+	## Junta los bonus de la civilización, los suyos de legado y las tecnologías
+	## aprendidas. El origen de cada punto queda en `sources` con el prefijo
+	## `civ:` o `legacy:`, así que un desbalance siempre se puede rastrear.
+	var modifiers := ModifierSet.new()
+	if player == null:
+		return modifiers
+	if player.civilization != &"":
+		var civ := GameData.civilization(player.civilization)
+		if civ != null:
+			for bonus: Dictionary in civ.bonuses:
+				var bonus_id: StringName = bonus.get("id", &"")
+				for effect: Dictionary in bonus.get("effects", []):
+					modifiers._apply_effect(StringName("civ:%s:%s" % [civ.id, bonus_id]), effect)
+			if player.legacy_active:
+				for effect: Dictionary in civ.legacy_effects:
+					modifiers._apply_effect(StringName("legacy:%s" % civ.id), effect)
+	for tech_id: StringName in player.techs:
 		var tech_def := GameData.tech(tech_id)
 		if tech_def == null:
 			continue
@@ -49,6 +81,18 @@ func _apply_effect(tech_id: StringName, effect: Dictionary) -> void:
 			_accumulate(armor_percent, target, percent)
 		&"gather":
 			_accumulate(gather_percent, target, percent)
+		&"unit_hp":
+			_accumulate(hp_percent, target, percent)
+		&"unit_speed":
+			_accumulate(speed_percent, target, percent)
+		&"attack_speed":
+			_accumulate(attack_speed_percent, target, percent)
+		&"unit_cost":
+			_accumulate(cost_percent, target, percent)
+		&"research_speed":
+			_accumulate(research_percent, target, percent)
+		&"vision":
+			_accumulate(vision_percent, target, percent)
 
 
 func _accumulate(table: Dictionary, target: StringName, amount: int) -> void:
@@ -77,6 +121,43 @@ func gather_bonus_percent(resource_key: StringName) -> int:
 	return _resolve(gather_percent, resource_key)
 
 
+func hp_bonus_percent(category: StringName) -> int:
+	return _resolve(hp_percent, category)
+
+
+func speed_bonus_percent(category: StringName) -> int:
+	return _resolve(speed_percent, category)
+
+
+func attack_speed_bonus_percent(category: StringName) -> int:
+	return _resolve(attack_speed_percent, category)
+
+
+func cost_reduction_percent(category: StringName) -> int:
+	return _resolve(cost_percent, category)
+
+
+func adjusted_unit_cost(base_cost: Dictionary, category: StringName) -> Dictionary:
+	## Un porcentaje de coste positivo abarata la unidad. Se trunca hacia abajo
+	## y nunca deja un recurso en negativo.
+	var reduction := cost_reduction_percent(category)
+	if reduction <= 0:
+		return base_cost.duplicate()
+	var adjusted := {}
+	for key: StringName in base_cost.keys():
+		var value := int(base_cost[key])
+		adjusted[key] = maxi(0, value * (100 - mini(reduction, 100)) / 100)
+	return adjusted
+
+
+func research_speed_percent() -> int:
+	return _resolve(research_percent, ANY)
+
+
+func vision_bonus_percent(category: StringName) -> int:
+	return _resolve(vision_percent, category)
+
+
 func _resolve(table: Dictionary, key: StringName) -> int:
 	return int(table.get(ANY, 0)) + int(table.get(key, 0))
 
@@ -88,6 +169,12 @@ func is_empty() -> bool:
 		and armor_add.is_empty()
 		and armor_percent.is_empty()
 		and gather_percent.is_empty()
+		and hp_percent.is_empty()
+		and speed_percent.is_empty()
+		and attack_speed_percent.is_empty()
+		and cost_percent.is_empty()
+		and research_percent.is_empty()
+		and vision_percent.is_empty()
 	)
 
 

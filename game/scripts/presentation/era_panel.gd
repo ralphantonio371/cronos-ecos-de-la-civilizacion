@@ -30,6 +30,7 @@ var _tech_title: Label
 var _tech_box: VBoxContainer
 var _tech_buttons: Dictionary = {}
 var _signature: String = ""
+var _civ: CivilizationDef = null
 
 
 func setup(state: GameState, player_id: int) -> void:
@@ -73,6 +74,11 @@ func setup(state: GameState, player_id: int) -> void:
 	update_from()
 
 
+func set_civilization(civ_id: StringName) -> void:
+	_civ = GameData.civilization(civ_id)
+	update_from()
+
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.09, 0.12, 0.82), true)
 
@@ -85,7 +91,10 @@ func update_from() -> void:
 		return
 	var era_def := GameData.era(player.era)
 	if era_def != null:
-		_era_label.text = "Era %d — %s" % [player.era, era_def.display_name]
+		var label := "Era %d — %s" % [player.era, era_def.display_name]
+		if _civ != null:
+			label = "%s\n%s" % [_civ.display_name, label]
+		_era_label.text = label
 	_update_advance_button(player, era_def)
 	_rebuild_techs_if_needed(player)
 
@@ -102,6 +111,11 @@ func _update_advance_button(player: PlayerState, era_def: EraDef) -> void:
 		_cancel_button.visible = true
 		return
 	_cancel_button.visible = false
+	if _civ != null and _civ.is_extinct_at(player.era):
+		_advance_button.text = "Civilización extinta: su árbol termina en la era %d" % _civ.end_era
+		_advance_button.tooltip_text = _civ.special_rule
+		_advance_button.disabled = true
+		return
 	if era_def == null or era_def.is_final():
 		_advance_button.text = "Era final alcanzada"
 		_advance_button.disabled = true

@@ -27,6 +27,8 @@ var advance_paid: Dictionary = {}
 
 ## Tecnologías aprendidas y la que se está investigando. `tech_version` sube con
 ## cada tecnología nueva y sirve para invalidar la caché de modificadores.
+var civilization: StringName = &""
+var legacy_active: bool = false
 var techs: Array = []
 var tech_version: int = 0
 var researching_id: StringName = &""

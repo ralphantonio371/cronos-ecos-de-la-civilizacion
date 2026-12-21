@@ -30,7 +30,11 @@ func validate(state: GameState) -> bool:
 		return false
 	if player.production.size() >= MAX_QUEUE:
 		return false
-	if not player.can_afford(unit_def.cost):
+	if unit_def.civilization != &"" and player.civilization != unit_def.civilization:
+		# Las unidades únicas solo las entrena su civilización.
+		return false
+	var modifiers := state.modifiers_for(player_id)
+	if not player.can_afford(modifiers.adjusted_unit_cost(unit_def.cost, unit_def.category)):
 		return false
 	var population_needed := player.population_used + player.queued_population() + unit_def.population_cost
 	return population_needed <= player.population_capacity
@@ -41,7 +45,8 @@ func apply(state: GameState) -> void:
 	var unit_def := GameData.unit(unit_id)
 	if player == null or unit_def == null:
 		return
-	if not player.pay(unit_def.cost):
+	var modifiers := state.modifiers_for(player_id)
+	if not player.pay(modifiers.adjusted_unit_cost(unit_def.cost, unit_def.category)):
 		return
 	player.production.append([building_id, unit_id, unit_def.build_ticks, unit_def.population_cost])
 

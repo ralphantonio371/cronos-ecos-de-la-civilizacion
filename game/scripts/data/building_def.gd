@@ -15,10 +15,14 @@ var trains: Array = []
 var population_provided: int = 0
 var radius_raw: int = 900
 var sight_raw: int = 7000
+## Civilización exclusiva del edificio (Fase 6). Vacío significa común.
+var civilization: StringName = &""
 
 
 func validate(unit_ids: Array) -> PackedStringArray:
 	var errors := PackedStringArray()
+	if civilization != &"" and not String(id).begins_with("%s_" % civilization):
+		errors.append("BuildingDef '%s' no lleva el prefijo de su civilización" % id)
 	if id == &"":
 		errors.append("BuildingDef sin id")
 	if display_name.is_empty():

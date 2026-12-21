@@ -18,6 +18,11 @@ func validate(state: GameState) -> bool:
 		return false
 	if player.era >= EraDef.MAX_INDEX or player.is_advancing_era():
 		return false
+	if player.civilization != &"":
+		var civ := GameData.civilization(player.civilization)
+		if civ != null and civ.is_extinct_at(player.era):
+			# Regla de extinción: la civilización no progresa más allá de su era final.
+			return false
 	var era_def := GameData.era(player.era)
 	if era_def == null or era_def.is_final():
 		return false
