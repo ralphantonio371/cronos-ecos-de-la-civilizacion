@@ -1,6 +1,6 @@
 # Juego CRONOS — Proyecto Godot
 
-Proyecto del juego correspondiente a la especificación de la raíz del repositorio. Actualmente cubre la **Fase 0** (proyecto y esqueleto), la **Fase 1** (núcleo de simulación determinista), la **Fase 2** (mapa, pathfinding, movimiento con colisión y la primera capa jugable) y la **Fase 3** (economía: recursos, recolección, población y producción de unidades).
+Proyecto del juego correspondiente a la especificación de la raíz del repositorio. Actualmente cubre la **Fase 0** (proyecto y esqueleto), la **Fase 1** (núcleo de simulación determinista), la **Fase 2** (mapa, pathfinding, movimiento con colisión y la primera capa jugable), la **Fase 3** (economía: recursos, recolección, población y producción de unidades) y la **Fase 4** (combate con bonificadores y veterania, muerte de entidades, niebla de guerra y minimapa).
 
 ## Requisitos
 
@@ -14,14 +14,18 @@ godot --path game
 
 ## Jugar
 
-Al arrancar se genera un mapa determinista de 96x96, se colocan dos compañías de 16 aldeanos y
-la cámara queda sobre el bando azul.
+Al arrancar se genera un mapa determinista de 96x96, cada jugador recibe un centro urbano, seis
+aldeanos y siete nodos de recursos, y la cámara queda sobre el bando azul.
 
-- Clic izquierdo: seleccionar una unidad.
+- Clic izquierdo: seleccionar una unidad o edificio.
 - Arrastrar con el botón izquierdo: caja de selección.
-- Clic derecho: mover las unidades seleccionadas a esa zona.
+- Clic derecho: mover a esa zona, recolectar el recurso apuntado o atacar al enemigo apuntado.
+- A, S, D, F: entrenar aldeano, guerrero, arquero o lancero en el centro urbano seleccionado.
 - WASD o flechas: desplazar la cámara.
 - Rueda del ratón: zoom. Botón central: girar la vista.
+
+La niebla de guerra cubre lo que el jugador no ha explorado y el minimapa de la esquina inferior
+derecha resume el mapa, las unidades propias, los rivales visibles y el encuadre de la cámara.
 
 Captura automática de una demostración:
 

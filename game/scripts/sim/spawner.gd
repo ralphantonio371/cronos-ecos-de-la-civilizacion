@@ -22,6 +22,13 @@ static func spawn_unit(
 	entity.speed_raw = unit_def.speed_raw
 	entity.carry_capacity = unit_def.carry_capacity
 	entity.gather_ticks_per_unit = unit_def.gather_ticks_per_unit
+	entity.category = unit_def.category
+	entity.attack = unit_def.attack
+	entity.armor = unit_def.armor
+	entity.attack_range_raw = unit_def.attack_range_raw
+	entity.attack_cooldown_ticks = unit_def.attack_cooldown_ticks
+	entity.projectiles_enabled = unit_def.projectile_speed_raw > 0
+	entity.sight_raw = unit_def.sight_raw
 	var player := state.get_player(owner_id)
 	if player != null:
 		player.population_used += unit_def.population_cost
@@ -43,6 +50,7 @@ static func spawn_building(
 	entity.speed_raw = 0
 	entity.immovable = true
 	entity.is_building = true
+	entity.sight_raw = building_def.sight_raw
 	if state.map != null:
 		var cell := state.map.cell_at_raw(position.x.raw, position.y.raw)
 		if cell >= 0:

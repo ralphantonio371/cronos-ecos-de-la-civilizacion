@@ -9,6 +9,7 @@ var _selection: Control
 var _selection_start: Vector2 = Vector2.ZERO
 var _selection_end: Vector2 = Vector2.ZERO
 var _selection_active: bool = false
+var minimap: MinimapView
 
 
 func _ready() -> void:
@@ -32,7 +33,7 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_hint.add_theme_constant_override("shadow_offset_x", 2)
 	_hint.add_theme_constant_override("shadow_offset_y", 2)
-	_hint.text = "Clic izquierdo: seleccionar  |  Clic derecho: mover o recolectar  |  A: entrenar aldeano en el centro urbano  |  WASD: cámara  |  Rueda: zoom"
+	_hint.text = "Clic izquierdo: seleccionar  |  Clic derecho: mover, recolectar o atacar  |  A/S/D/F: aldeano, guerrero, arquero, lancero  |  WASD: cámara  |  Rueda: zoom"
 	add_child(_hint)
 
 	_selection = Control.new()
@@ -40,6 +41,17 @@ func _ready() -> void:
 	_selection.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_selection.draw.connect(_draw_selection)
 	add_child(_selection)
+
+
+func setup_minimap(p_map: MapDef, p_state: GameState, human_player: int, camera: RtsCamera) -> void:
+	minimap = MinimapView.new()
+	add_child(minimap)
+	minimap.setup(p_map, p_state, human_player, camera)
+	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	minimap.offset_left = -MinimapView.SIZE.x - 12
+	minimap.offset_top = -MinimapView.SIZE.y - 12
+	minimap.offset_right = -12
+	minimap.offset_bottom = -12
 
 
 func update_info(text: String) -> void:

@@ -13,6 +13,7 @@ const TEAM_COLORS := {
 
 var _views: Dictionary = {}
 var _selected: Dictionary = {}
+var human_player: int = 1
 
 
 func sync(state: GameState, delta: float) -> void:
@@ -29,11 +30,17 @@ func sync(state: GameState, delta: float) -> void:
 			continue
 		view.update_from(entity, delta)
 		view.set_selected(_selected.has(entity_id))
+		view.visible = entity.owner_id == human_player or _is_visible(state, entity)
 	for entity_id: int in _views.keys():
 		if not seen.has(entity_id):
 			var stale: UnitView = _views[entity_id]
 			stale.queue_free()
 			_views.erase(entity_id)
+
+
+func _is_visible(state: GameState, entity: SimEntity) -> bool:
+	var cell := state.map.cell_at_raw(entity.position.x.raw, entity.position.y.raw)
+	return state.is_visible_to(human_player, cell)
 
 
 func _create_view(entity: SimEntity) -> UnitView:

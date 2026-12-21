@@ -32,10 +32,11 @@ Este repositorio no contiene todavía el código del juego: contiene el **prompt
 
 ## Estado
 
-Especificación v1.0 completa y Fases 0, 1, 2 y 3 ejecutadas: el proyecto de Godot 4.8 existe en `game/`, con el
+Especificación v1.0 completa y Fases 0, 1, 2, 3 y 4 ejecutadas: el proyecto de Godot 4.8 existe en `game/`, con el
 núcleo determinista, el mapa jugable (terreno procedural, pathfinding A*, movimiento con colisión, cámara de
-RTS, selección y órdenes) y la economía (recolección, entrega, población y producción de unidades) cubiertos por
-pruebas que corren en CI. El siguiente hito es la Fase 4: combate y visión. El detalle de cada fase queda en
+RTS, selección y órdenes), la economía (recolección, entrega, población y producción de unidades) y el combate
+(daño con bonificadores y veterania, muerte, niebla de guerra, minimapa y órdenes de ataque) cubiertos por
+pruebas que corren en CI. El siguiente hito es la Fase 5: eras y tecnologías. El detalle de cada fase queda en
 [`docs/progreso/`](docs/progreso/).
 
 También está registrado el [prompt maestro de jugabilidad](docs/25_prompt_maestro_jugabilidad.md), que amplía el

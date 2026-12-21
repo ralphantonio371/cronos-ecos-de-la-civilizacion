@@ -14,6 +14,7 @@ var drop_off_kinds: Array = []
 var trains: Array = []
 var population_provided: int = 0
 var radius_raw: int = 900
+var sight_raw: int = 7000
 
 
 func validate(unit_ids: Array) -> PackedStringArray:

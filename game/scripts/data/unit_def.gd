@@ -19,6 +19,17 @@ var gather_ticks_per_unit: int = 20
 var carry_capacity: int = 10
 var can_build: bool = false
 
+## Combate (Fase 4). Todos los valores son enteros: el daño se calcula sin coma
+## flotante para que la simulación sea reproducible bit a bit.
+var category: StringName = &"civil"
+var attack: int = 0
+var armor: int = 0
+var attack_range_raw: int = 900
+var attack_cooldown_ticks: int = 30
+var projectile_speed_raw: int = 0
+var bonus_vs: Dictionary = {}
+var sight_raw: int = 6000
+
 
 func validate() -> PackedStringArray:
 	var errors := PackedStringArray()
@@ -47,4 +58,23 @@ func validate() -> PackedStringArray:
 		errors.append("UnitDef '%s' puede recolectar con capacidad de carga no positiva" % id)
 	if can_gather and gather_ticks_per_unit <= 0:
 		errors.append("UnitDef '%s' con gather_ticks_per_unit no positivo" % id)
+	if category == &"":
+		errors.append("UnitDef '%s' sin categoría de combate" % id)
+	if attack < 0:
+		errors.append("UnitDef '%s' con ataque negativo" % id)
+	if armor < 0:
+		errors.append("UnitDef '%s' con armadura negativa" % id)
+	if attack_range_raw <= 0:
+		errors.append("UnitDef '%s' con alcance no positivo" % id)
+	if attack_cooldown_ticks <= 0:
+		errors.append("UnitDef '%s' con tiempo entre ataques no positivo" % id)
+	if projectile_speed_raw < 0:
+		errors.append("UnitDef '%s' con velocidad de proyectil negativa" % id)
+	if sight_raw <= 0:
+		errors.append("UnitDef '%s' con visión no positiva" % id)
+	for target_category: StringName in bonus_vs.keys():
+		if target_category == &"":
+			errors.append("UnitDef '%s' tiene un bonus sin categoría" % id)
+		if int(bonus_vs[target_category]) <= 0:
+			errors.append("UnitDef '%s' tiene un bonus no positivo contra %s" % [id, target_category])
 	return errors

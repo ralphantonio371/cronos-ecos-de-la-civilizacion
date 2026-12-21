@@ -9,6 +9,10 @@ const HASH_INTERVAL_TICKS: int = 20
 var tick: int = 0
 var seed: int = 0
 var players: Dictionary = {}
+## Visibilidad por jugador (Fase 4). Cada entrada es un PackedByteArray de una
+## posición por celda del mapa: 1 si la celda se ve, 0 si no.
+var visibility: Dictionary = {}
+var explored: Dictionary = {}
 var entities: Dictionary = {}
 var map: MapDef = null
 var pathfinder: Pathfinder = null
@@ -21,6 +25,8 @@ func reset(p_seed: int) -> void:
 	seed = p_seed
 	players.clear()
 	entities.clear()
+	visibility.clear()
+	explored.clear()
 	map = null
 	pathfinder = null
 	next_entity_id = 1
@@ -70,6 +76,28 @@ func get_entity(entity_id: int) -> SimEntity:
 	return entities[entity_id]
 
 
+func kill_entity(entity_id: int, killer_id: int = 0) -> void:
+	## Muerte en combate: descuenta población, libera la huella de los edificios
+	## y anota la baja al que dio el golpe final, para la veteranía.
+	var entity: SimEntity = entities.get(entity_id, null)
+	# Aquí no vale is_alive(): la muerte llega con la vida ya en cero o menos.
+	if entity == null or not entity.alive:
+		return
+	entity.hp = 0
+	entity.alive = false
+	var killer: SimEntity = entities.get(killer_id, null)
+	if killer != null and killer.id != entity_id:
+		killer.kills += 1
+	if not entity.is_building:
+		var owner_player := get_player(entity.owner_id)
+		var unit_def := GameData.unit(entity.type_id)
+		if owner_player != null and unit_def != null:
+			owner_player.population_used = maxi(
+				0, owner_player.population_used - unit_def.population_cost
+			)
+	despawn_entity(entity_id)
+
+
 func despawn_entity(entity_id: int) -> void:
 	var entity: SimEntity = entities.get(entity_id, null)
 	if entity != null and entity.is_building and map != null:
@@ -90,6 +118,30 @@ func sorted_entity_ids() -> Array:
 	var ids: Array = entities.keys()
 	ids.sort()
 	return ids
+
+
+func ensure_visibility() -> void:
+	## Crea las capas que falten sin tocar las que ya existan, para que el
+	## sistema de visión pueda llamarse en cualquier momento.
+	for player_id: int in sorted_player_ids():
+		if not visibility.has(player_id):
+			visibility[player_id] = PackedByteArray()
+		if not explored.has(player_id):
+			explored[player_id] = PackedByteArray()
+
+
+func is_visible_to(player_id: int, cell: int) -> bool:
+	var layer: PackedByteArray = visibility.get(player_id, PackedByteArray())
+	if cell < 0 or cell >= layer.size():
+		return false
+	return layer[cell] == 1
+
+
+func is_explored_by(player_id: int, cell: int) -> bool:
+	var layer: PackedByteArray = explored.get(player_id, PackedByteArray())
+	if cell < 0 or cell >= layer.size():
+		return false
+	return layer[cell] == 1
 
 
 func sorted_player_ids() -> Array:
@@ -166,6 +218,15 @@ func compute_hash() -> int:
 		buffer.put_32(entity.gather_progress)
 		buffer.put_32(entity.gather_ticks_per_unit)
 		buffer.put_32(entity.task)
+		buffer.put_32(entity.attack_target_id)
+		buffer.put_32(entity.attack_cooldown_remaining)
+		buffer.put_32(entity.kills)
+
+	for player_id: int in sorted_player_ids():
+		var visible: PackedByteArray = visibility.get(player_id, PackedByteArray())
+		buffer.put_32(Crc32.of(visible))
+		var seen: PackedByteArray = explored.get(player_id, PackedByteArray())
+		buffer.put_32(Crc32.of(seen))
 
 	if map != null:
 		buffer.put_32(map.checksum)

@@ -11,6 +11,7 @@ enum Type {
 	MOVE_TO_CELL = 3,
 	GATHER = 4,
 	TRAIN_UNIT = 5,
+	ATTACK = 6,
 }
 
 var type: int = Type.NONE

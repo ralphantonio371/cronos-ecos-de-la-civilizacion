@@ -7,6 +7,7 @@ enum Task {
 	IDLE = 0,
 	GATHER = 1,
 	RETURN = 2,
+	ATTACK = 3,
 }
 
 var id: int = 0
@@ -45,6 +46,18 @@ var gather_target_id: int = 0
 var gather_progress: int = 0
 var task: int = Task.IDLE
 
+## Combate (Fase 4).
+var category: StringName = &"civil"
+var attack: int = 0
+var armor: int = 0
+var attack_range_raw: int = 900
+var attack_cooldown_ticks: int = 30
+var attack_cooldown_remaining: int = 0
+var attack_target_id: int = 0
+var projectiles_enabled: bool = false
+var sight_raw: int = 6000
+var kills: int = 0
+
 
 func _init() -> void:
 	position = FixedVec2.new()
@@ -69,6 +82,8 @@ func clear_task() -> void:
 	task = Task.IDLE
 	gather_target_id = 0
 	gather_progress = 0
+	attack_target_id = 0
+	attack_cooldown_remaining = 0
 
 
 func is_carrying() -> bool:

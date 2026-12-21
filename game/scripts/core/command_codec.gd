@@ -26,6 +26,8 @@ static func decode(bytes: PackedByteArray) -> GameCommand:
 			command = GatherCommand.new()
 		GameCommand.Type.TRAIN_UNIT:
 			command = TrainUnitCommand.new()
+		GameCommand.Type.ATTACK:
+			command = AttackCommand.new()
 		_:
 			return null
 	command.type = command_type

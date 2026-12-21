@@ -28,6 +28,7 @@ var map: MapDef
 var state: GameState
 var game_loop: GameLoop
 var terrain_view: TerrainView
+var fog_view: FogView
 var units_view: UnitsView
 var rts_camera: RtsCamera
 var hud: GameHud
@@ -52,6 +53,7 @@ func _ready() -> void:
 	hud = GameHud.new()
 	add_child(hud)
 	hud.update_info(_info_text())
+	hud.setup_minimap(map, state, PLAYER_HUMAN, rts_camera)
 
 
 func _parse_capture_argument() -> void:
@@ -81,6 +83,8 @@ func _build_simulation() -> void:
 	game_loop.add_system(MovementSystem.new())
 	game_loop.add_system(GatherSystem.new())
 	game_loop.add_system(ProductionSystem.new())
+	game_loop.add_system(CombatSystem.new())
+	game_loop.add_system(VisionSystem.new())
 
 
 func _spawn_company(owner_id: int, origin_cell: int) -> void:
@@ -185,7 +189,12 @@ func _build_views() -> void:
 	terrain_view.build(map)
 
 	units_view = UnitsView.new()
+	units_view.human_player = PLAYER_HUMAN
 	add_child(units_view)
+
+	fog_view = FogView.new()
+	add_child(fog_view)
+	fog_view.setup(map, PLAYER_HUMAN)
 
 
 func _build_camera() -> void:
@@ -206,6 +215,8 @@ func _process(delta: float) -> void:
 	if state == null:
 		return
 	units_view.sync(state, delta)
+	if fog_view != null:
+		fog_view.update_from(state)
 	if hud != null:
 		hud.update_info(_info_text())
 	_elapsed += delta
@@ -305,7 +316,7 @@ func _info_text() -> String:
 			player.population_used,
 			player.population_capacity,
 		]
-	return "CRONOS v%s — Fase 3: economía\ntick %d  |  entidades %d  |  seleccionadas %d\n%s" % [
+	return "CRONOS v%s — Fase 4: combate y visión\ntick %d  |  entidades %d  |  seleccionadas %d\n%s" % [
 		AppConfig.VERSION,
 		state.tick,
 		state.alive_entity_count(),
@@ -317,8 +328,16 @@ func _info_text() -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key_event := event as InputEventKey
-		if key_event.pressed and not key_event.echo and key_event.keycode == KEY_A:
-			_train_villager()
+		if key_event.pressed and not key_event.echo:
+			match key_event.keycode:
+				KEY_A:
+					_train_villager()
+				KEY_S:
+					_train_unit(&"guerrero")
+				KEY_D:
+					_train_unit(&"arquero")
+				KEY_F:
+					_train_unit(&"lancero")
 		return
 	if event is InputEventMouseButton:
 		_handle_mouse_button(event as InputEventMouseButton)
@@ -389,6 +408,9 @@ func _issue_right_click(screen_position: Vector2) -> void:
 		if target != null and target.resource_kind != &"" and target.resource_amount > 0:
 			_issue_gather_orders(target)
 			return
+		if target != null and target.owner_id != PLAYER_HUMAN and target.owner_id != 0:
+			_issue_attack_orders(target)
+			return
 	_issue_move_order(screen_position)
 
 
@@ -431,19 +453,40 @@ func _issue_gather_orders(target: SimEntity) -> void:
 		return
 
 
+func _issue_attack_orders(target: SimEntity) -> void:
+	if _selected.is_empty():
+		return
+	for entity_id: int in _selected:
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_building or entity.attack <= 0:
+			continue
+		var command := AttackCommand.new()
+		command.player_id = PLAYER_HUMAN
+		command.entity_id = entity_id
+		command.target_id = target.id
+		command.sequence = _sequence
+		_sequence += 1
+		command.tick = state.tick + COMMAND_DELAY_TICKS
+		game_loop.command_queue.schedule(command, command.tick)
+
+
 func _train_villager() -> void:
-	## Entrena un aldeano en el primer edificio propio seleccionado.
+	_train_unit(&"aldeano")
+
+
+func _train_unit(unit_id: StringName) -> void:
+	## Entrena una unidad en el primer edificio propio seleccionado.
 	for entity_id: int in _selected:
 		var entity: SimEntity = state.entities[entity_id]
 		if not entity.is_building or entity.owner_id != PLAYER_HUMAN:
 			continue
 		var definition: BuildingDef = GameData.building(entity.type_id)
-		if definition == null or not definition.trains.has(&"aldeano"):
+		if definition == null or not definition.trains.has(unit_id):
 			continue
 		var command := TrainUnitCommand.new()
 		command.player_id = PLAYER_HUMAN
 		command.building_id = entity_id
-		command.unit_id = &"aldeano"
+		command.unit_id = unit_id
 		command.sequence = _sequence
 		_sequence += 1
 		command.tick = state.tick + COMMAND_DELAY_TICKS
