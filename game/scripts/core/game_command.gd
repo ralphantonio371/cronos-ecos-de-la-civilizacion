@@ -8,6 +8,7 @@ enum Type {
 	NONE = 0,
 	MOVE_ENTITY = 1,
 	STOP_ENTITY = 2,
+	MOVE_TO_CELL = 3,
 }
 
 var type: int = Type.NONE

@@ -1,0 +1,70 @@
+class_name UnitsView
+extends Node3D
+
+## Sincroniza las entidades de simulación con sus vistas. Crea y destruye
+## nodos según aparezcan o desaparezcan entidades.
+
+const TEAM_COLORS := {
+	1: Color(0.30, 0.52, 0.95),
+	2: Color(0.90, 0.32, 0.28),
+	3: Color(0.35, 0.80, 0.42),
+	4: Color(0.85, 0.78, 0.25),
+}
+
+var _views: Dictionary = {}
+var _selected: Dictionary = {}
+
+
+func sync(state: GameState, delta: float) -> void:
+	var seen := {}
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if not entity.is_alive():
+			continue
+		seen[entity_id] = true
+		var view: UnitView = _views.get(entity_id, null)
+		if view == null:
+			view = _create_view(entity)
+		view.update_from(entity, delta)
+		view.set_selected(_selected.has(entity_id))
+	for entity_id: int in _views.keys():
+		if not seen.has(entity_id):
+			var stale: UnitView = _views[entity_id]
+			stale.queue_free()
+			_views.erase(entity_id)
+
+
+func _create_view(entity: SimEntity) -> UnitView:
+	var view := UnitView.new()
+	view.entity_id = entity.id
+	var color: Color = TEAM_COLORS.get(entity.owner_id, Color.WHITE)
+	view.setup(color)
+	view.position = Vector3(
+		float(entity.position.x.raw) / 1000.0,
+		0.0,
+		float(entity.position.y.raw) / 1000.0
+	)
+	add_child(view)
+	_views[entity.id] = view
+	return view
+
+
+func set_selection(ids: Array) -> void:
+	_selected.clear()
+	for entity_id: int in ids:
+		_selected[entity_id] = true
+	for entity_id: int in _views.keys():
+		var view: UnitView = _views[entity_id]
+		view.set_selected(_selected.has(entity_id))
+
+
+func get_view(entity_id: int) -> UnitView:
+	return _views.get(entity_id, null)
+
+
+func clear() -> void:
+	for entity_id: int in _views.keys():
+		var view: UnitView = _views[entity_id]
+		view.queue_free()
+	_views.clear()
+	_selected.clear()

@@ -20,6 +20,8 @@ static func decode(bytes: PackedByteArray) -> GameCommand:
 			command = MoveEntityCommand.new()
 		GameCommand.Type.STOP_ENTITY:
 			command = StopEntityCommand.new()
+		GameCommand.Type.MOVE_TO_CELL:
+			command = MoveToCommand.new()
 		_:
 			return null
 	command.type = command_type

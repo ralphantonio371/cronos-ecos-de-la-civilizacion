@@ -9,6 +9,9 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_hash.gd"),
 	preload("res://tests/test_commands.gd"),
 	preload("res://tests/test_determinism.gd"),
+	preload("res://tests/test_map.gd"),
+	preload("res://tests/test_pathfinder.gd"),
+	preload("res://tests/test_movement.gd"),
 ]
 
 

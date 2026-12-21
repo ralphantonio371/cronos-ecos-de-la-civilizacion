@@ -10,6 +10,8 @@ var tick: int = 0
 var seed: int = 0
 var players: Dictionary = {}
 var entities: Dictionary = {}
+var map: MapDef = null
+var pathfinder: Pathfinder = null
 var next_entity_id: int = 1
 var last_hash: int = 0
 
@@ -19,8 +21,15 @@ func reset(p_seed: int) -> void:
 	seed = p_seed
 	players.clear()
 	entities.clear()
+	map = null
+	pathfinder = null
 	next_entity_id = 1
 	last_hash = 0
+
+
+func set_map(p_map: MapDef) -> void:
+	map = p_map
+	pathfinder = Pathfinder.new(p_map)
 
 
 func add_player(player_id: int, display_name: String = "") -> PlayerState:
@@ -119,22 +128,24 @@ func compute_hash() -> int:
 		buffer.put_32(entity.hp)
 		buffer.put_32(entity.max_hp)
 		buffer.put_8(1 if entity.alive else 0)
+		buffer.put_32(entity.radius_raw)
+		buffer.put_32(entity.speed_raw)
+		buffer.put_8(1 if entity.immovable else 0)
+		# La ruta completa se deduce de los comandos; se hashea su tamaño, el
+		# puntero y la celda final, que es lo que delata una desincronización.
+		buffer.put_32(entity.path.size())
+		buffer.put_32(entity.path_index)
+		buffer.put_32(entity.current_target_cell())
+
+	if map != null:
+		buffer.put_32(map.checksum)
 
 	return crc32(buffer.data_array)
 
 
 static func crc32(data: PackedByteArray) -> int:
-	## CRC32 estándar (polinomio 0xEDB88320), implementado aquí porque
-	## HashingContext solo ofrece MD5, SHA1 y SHA256. Es determinista y portable.
-	var crc: int = 0xFFFFFFFF
-	for byte: int in data:
-		crc ^= byte
-		for _bit: int in range(8):
-			if crc & 1:
-				crc = (crc >> 1) ^ 0xEDB88320
-			else:
-				crc >>= 1
-	return crc ^ 0xFFFFFFFF
+	## Se conserva por compatibilidad; la implementación vive en Crc32.
+	return Crc32.of(data)
 
 
 func maybe_update_hash() -> void:

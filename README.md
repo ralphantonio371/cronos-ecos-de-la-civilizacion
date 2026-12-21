@@ -32,9 +32,10 @@ Este repositorio no contiene todavía el código del juego: contiene el **prompt
 
 ## Estado
 
-Especificación v1.0 completa y Fases 0 y 1 ejecutadas: el proyecto de Godot 4.8 existe en `game/`, con el núcleo
-determinista (punto fijo, RNG, hash de estado, comandos y bucle de simulación) cubierto por pruebas que corren
-en CI. El siguiente hito es la Fase 2: economía, recursos y recolección.
+Especificación v1.0 completa y Fases 0, 1 y 2 ejecutadas: el proyecto de Godot 4.8 existe en `game/`, con el
+núcleo determinista y el mapa jugable (terreno procedural, pathfinding A*, movimiento con colisión, cámara de
+RTS, selección y órdenes) cubiertos por pruebas que corren en CI. El siguiente hito es la Fase 3: economía,
+recursos y recolección. El detalle de cada fase queda en [`docs/progreso/`](docs/progreso/).
 
 ## Verificar el código
 

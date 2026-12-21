@@ -13,6 +13,7 @@ var state: GameState
 var command_queue: CommandQueue
 
 var _accumulator_ms: int = 0
+var _realtime_accumulator_ms: float = 0.0
 var _systems: Array = []
 
 
@@ -22,7 +23,15 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	advance_ms(int(delta * 1000.0))
+	## Acumulador en coma flotante para el reloj real: así 20 Hz se mantiene
+	## exacto aunque el frame tarde 16 ms. Los ticks ejecutados siguen siendo
+	## enteros y deterministas; el reloj solo decide cuántos toca.
+	_realtime_accumulator_ms += delta * 1000.0
+	var guard := 0
+	while _realtime_accumulator_ms >= float(TICK_DELTA_MS) and guard < 8:
+		_realtime_accumulator_ms -= float(TICK_DELTA_MS)
+		_advance_tick()
+		guard += 1
 
 
 func setup(p_state: GameState) -> void:
