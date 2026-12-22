@@ -123,7 +123,11 @@ func _update_advance_button(player: PlayerState, era_def: EraDef) -> void:
 	var cost_text := format_cost(era_def.advance_cost)
 	_advance_button.text = "Avanzar a era %d — %s" % [player.era + 1, cost_text]
 	var has_power := _state.has_completed_building(_player_id, era_def.required_building)
-	_advance_button.tooltip_text = "Requiere %s terminado" % era_def.power_building_name
+	_advance_button.tooltip_text = CostReport.tooltip(
+		era_def.advance_cost,
+		player,
+		"Requiere %s terminado" % era_def.power_building_name
+	)
 	_advance_button.disabled = not has_power or not player.can_afford(era_def.advance_cost)
 
 
@@ -217,6 +221,10 @@ func _tech_tooltip(tech_def: TechDef) -> String:
 			parts.append("Requiere: %s" % required_def.display_name)
 	var seconds := ceili(float(tech_def.research_ticks) / 20.0)
 	parts.append("Investigación: %d s" % seconds)
+	var player := _state.get_player(_player_id) if _state != null else null
+	var costs := CostReport.breakdown(tech_def.cost, player)
+	if not costs.is_empty():
+		parts.append(costs)
 	return "\n".join(parts)
 
 
