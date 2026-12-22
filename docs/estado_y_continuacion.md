@@ -52,7 +52,8 @@ La guía de red completa está en `docs/12_red_y_conectividad.md` y el despliegu
 La sala multijugador se abre como escena propia:
 
 ```
-godot --path game res://scenes/multiplayer/lobby.tscn
+godot --path game res://scenes/main_menu.tscn   # menú principal
+# o directamente: godot --path game res://scenes/multiplayer/lobby.tscn
 ```
 
 Para una captura de la interfaz:
@@ -89,8 +90,8 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    español e inglés. Ya están hechos en `LobbyScreen` los huecos de IA con dificultad y
    civilización, el campo de contraseña y el chat de la partida, la pantalla de ajustes con escala, modo daltónico,
    audio, subtítulos y remapeo de teclas, y los tooltips con desglose de costes de `CostReport` el diagnóstico de conectividad dentro de la sala y las marcas sobre el mapa (ping con la tecla G,
-   viajan por la red y se dibujan en el minimapa); falta la localización español e inglés, las
-   pantallas de menú completas y el resto de la fase.
+   viajan por la red y se dibujan en el minimapa); el menú principal con Jugar, Multijugador, Ajustes y Salir; falta la localización español e inglés,
+   la pausa dentro de la partida y el resto de la fase.
 2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
    red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
    extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los
