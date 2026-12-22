@@ -21,7 +21,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1105 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 1167 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
 

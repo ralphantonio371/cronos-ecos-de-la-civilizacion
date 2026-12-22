@@ -23,6 +23,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_online.gd"),
 	preload("res://tests/test_connectivity.gd"),
 	preload("res://tests/test_relay.gd"),
+	preload("res://tests/test_settings.gd"),
 ]
 
 

@@ -51,6 +51,7 @@ var _civ_chosen: bool = false
 
 func _ready() -> void:
 	_parse_capture_argument()
+	GameSettings.apply_saved()
 	_build_world()
 	_build_simulation()
 	_build_views()

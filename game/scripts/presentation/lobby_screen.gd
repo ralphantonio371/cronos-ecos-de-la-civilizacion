@@ -8,6 +8,8 @@ extends CanvasLayer
 
 signal closed
 
+const SETTINGS_SCREEN := preload("res://scripts/presentation/settings_screen.gd")
+
 const TITLE_COLOR := Color(0.94, 0.94, 0.88)
 const MUTED_COLOR := Color(0.70, 0.78, 0.76)
 const OK_COLOR := Color(0.62, 0.88, 0.66)
@@ -49,6 +51,7 @@ var _elapsed: float = 0.0
 
 func _ready() -> void:
 	layer = 40
+	GameSettings.apply_saved()
 	for argument: String in OS.get_cmdline_args():
 		if argument.begins_with("--captura="):
 			_capture_path = argument.trim_prefix("--captura=")
@@ -157,6 +160,11 @@ func _build_ui() -> void:
 	_join_button.text = "Unirse"
 	_join_button.pressed.connect(_on_join_pressed)
 	action_row.add_child(_join_button)
+	var settings_button := Button.new()
+	settings_button.text = "Ajustes"
+	settings_button.tooltip_text = "Escala, modo daltónico, subtítulos, volúmenes y teclas."
+	settings_button.pressed.connect(_on_settings_pressed)
+	action_row.add_child(settings_button)
 	var back := Button.new()
 	back.text = "Volver"
 	back.pressed.connect(_on_back_pressed)
@@ -556,6 +564,11 @@ func _set_session_controls(active: bool) -> void:
 func _set_status(text: String, color: Color) -> void:
 	_status.text = text
 	_status.add_theme_color_override("font_color", color)
+
+
+func _on_settings_pressed() -> void:
+	var screen: CanvasLayer = SETTINGS_SCREEN.new()
+	add_child(screen)
 
 
 func _on_back_pressed() -> void:
