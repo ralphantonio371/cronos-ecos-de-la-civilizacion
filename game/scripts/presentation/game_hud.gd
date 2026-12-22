@@ -10,6 +10,8 @@ var _selection_start: Vector2 = Vector2.ZERO
 var _selection_end: Vector2 = Vector2.ZERO
 var _selection_active: bool = false
 var minimap: MinimapView
+var _selection_title: Label
+var _selection_body: Label
 
 
 func _ready() -> void:
@@ -36,6 +38,36 @@ func _ready() -> void:
 	_hint.text = "Clic izquierdo: seleccionar  |  Clic derecho: mover, recolectar o atacar  |  A/S/D/F: aldeano, guerrero, arquero, lancero  |  WASD: cámara  |  Rueda: zoom"
 	add_child(_hint)
 
+	var selection_panel := PanelContainer.new()
+	selection_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	selection_panel.offset_left = 16
+	selection_panel.offset_top = -196
+	selection_panel.offset_right = 336
+	selection_panel.offset_bottom = -52
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.05, 0.08, 0.11, 0.86)
+	panel_style.border_color = Color(0.32, 0.52, 0.48, 0.7)
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(6)
+	panel_style.set_content_margin_all(10)
+	selection_panel.add_theme_stylebox_override("panel", panel_style)
+	add_child(selection_panel)
+	var selection_box := VBoxContainer.new()
+	selection_box.add_theme_constant_override("separation", 4)
+	selection_panel.add_child(selection_box)
+	_selection_title = Label.new()
+	_selection_title.text = "Nada seleccionado"
+	_selection_title.add_theme_font_size_override("font_size", 15)
+	_selection_title.add_theme_color_override("font_color", Color(0.95, 0.93, 0.84))
+	_selection_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	selection_box.add_child(_selection_title)
+	_selection_body = Label.new()
+	_selection_body.text = "Haz clic en una unidad o edificio para ver sus datos."
+	_selection_body.add_theme_font_size_override("font_size", 12)
+	_selection_body.add_theme_color_override("font_color", Color(0.72, 0.80, 0.78))
+	_selection_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	selection_box.add_child(_selection_body)
+
 	_selection = Control.new()
 	_selection.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_selection.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -52,6 +84,80 @@ func setup_minimap(p_map: MapDef, p_state: GameState, human_player: int, camera:
 	minimap.offset_top = -MinimapView.SIZE.y - 12
 	minimap.offset_right = -12
 	minimap.offset_bottom = -12
+
+
+func update_selection(entity_ids: Array, state: GameState) -> void:
+	## Panel de selección: nombre, vida y datos de combate o de edificio. No
+	## calcula nada de la simulación, solo lee el estado para mostrarlo.
+	if _selection_title == null or _selection_body == null:
+		return
+	if state == null or entity_ids.is_empty():
+		_selection_title.text = "Nada seleccionado"
+		_selection_body.text = "Haz clic en una unidad o edificio para ver sus datos."
+		return
+	var alive: Array = []
+	for entity_id: int in entity_ids:
+		if not state.entities.has(entity_id):
+			continue
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_alive():
+			alive.append(entity)
+	if alive.is_empty():
+		_selection_title.text = "Nada seleccionado"
+		_selection_body.text = "Las unidades seleccionadas ya no están en el mapa."
+		return
+	if alive.size() == 1:
+		var entity: SimEntity = alive[0]
+		_selection_title.text = "%s — %d/%d PV" % [
+			_entity_name(entity),
+			entity.hp,
+			entity.max_hp,
+		]
+		_selection_body.text = _entity_detail(entity)
+		return
+	var counts: Dictionary = {}
+	for entity: SimEntity in alive:
+		var key := _entity_name(entity)
+		counts[key] = int(counts.get(key, 0)) + 1
+	var names: Array = counts.keys()
+	names.sort()
+	var parts := PackedStringArray()
+	for key: String in names:
+		parts.append("%s ×%d" % [key, int(counts[key])])
+	_selection_title.text = "%d unidades seleccionadas" % alive.size()
+	_selection_body.text = ", ".join(parts)
+
+
+func _entity_name(entity: SimEntity) -> String:
+	if entity.resource_kind != &"":
+		return "Recurso: %s" % String(entity.resource_kind)
+	if entity.is_building:
+		var building := GameData.building(entity.type_id)
+		if building != null:
+			return building.display_name
+		return String(entity.type_id)
+	var unit := GameData.unit(entity.type_id)
+	if unit != null:
+		return unit.display_name
+	return String(entity.type_id)
+
+
+func _entity_detail(entity: SimEntity) -> String:
+	var lines := PackedStringArray()
+	if entity.resource_kind != &"":
+		lines.append("Quedan %d de recurso." % entity.resource_amount)
+	elif entity.is_building:
+		lines.append("Edificio del jugador %d." % entity.owner_id)
+	else:
+		lines.append("Ataque %d · Armadura %d." % [entity.attack, entity.armor])
+		if entity.carry_capacity > 0:
+			lines.append("Carga %d/%d de %s." % [
+				entity.carry_amount,
+				entity.carry_capacity,
+				CostReport.display_name(entity.carry_kind) if entity.carry_kind != &"" else "nada",
+			])
+	lines.append("Jugador %d · %d/%d PV." % [entity.owner_id, entity.hp, entity.max_hp])
+	return "\n".join(lines)
 
 
 func update_info(text: String) -> void:

@@ -281,6 +281,7 @@ func _process(delta: float) -> void:
 		fog_view.update_from(state)
 	if hud != null:
 		hud.update_info(_info_text())
+		hud.update_selection(_selected, state)
 	if era_panel != null:
 		era_panel.update_from()
 	_announce_era_change()
