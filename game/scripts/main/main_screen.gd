@@ -282,6 +282,7 @@ func _process(delta: float) -> void:
 	if hud != null:
 		hud.update_info(_info_text())
 		hud.update_selection(_selected, state)
+		hud.update_resources(state.get_player(PLAYER_HUMAN))
 	if era_panel != null:
 		era_panel.update_from()
 	_announce_era_change()
@@ -449,16 +450,6 @@ func _capture_screenshot() -> void:
 
 func _info_text() -> String:
 	var player := state.get_player(PLAYER_HUMAN)
-	var resources := ""
-	if player != null:
-		resources = "madera %d  piedra %d  oro %d  comida %d  |  población %d/%d" % [
-			player.get_resource(&"wood"),
-			player.get_resource(&"stone"),
-			player.get_resource(&"gold"),
-			player.get_resource(&"food"),
-			player.population_used,
-			player.population_capacity,
-		]
 	var civ_line := "Sin civilización"
 	if player != null:
 		var civ := GameData.civilization(player.civilization)
@@ -466,13 +457,12 @@ func _info_text() -> String:
 			civ_line = "%s — %s" % [civ.display_name, civ.epithet]
 			if player.legacy_active:
 				civ_line += "  |  Condición de Legado activa"
-	return "CRONOS v%s — Fase 6: civilizaciones\n%s\ntick %d  |  entidades %d  |  seleccionadas %d\n%s" % [
+	return "CRONOS v%s\n%s\ntick %d  |  entidades %d  |  seleccionadas %d" % [
 		AppConfig.VERSION,
 		civ_line,
 		state.tick,
 		state.alive_entity_count(),
 		_selected.size(),
-		resources,
 	]
 
 

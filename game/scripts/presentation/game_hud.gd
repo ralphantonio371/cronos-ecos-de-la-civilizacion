@@ -10,6 +10,7 @@ var _selection_start: Vector2 = Vector2.ZERO
 var _selection_end: Vector2 = Vector2.ZERO
 var _selection_active: bool = false
 var minimap: MinimapView
+var resource_bar: ResourceBar
 var _selection_title: Label
 var _selection_body: Label
 
@@ -24,6 +25,9 @@ func _ready() -> void:
 	_info.add_theme_constant_override("shadow_offset_x", 2)
 	_info.add_theme_constant_override("shadow_offset_y", 2)
 	add_child(_info)
+
+	resource_bar = ResourceBar.new()
+	add_child(resource_bar)
 
 	_hint = Label.new()
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -84,6 +88,11 @@ func setup_minimap(p_map: MapDef, p_state: GameState, human_player: int, camera:
 	minimap.offset_top = -MinimapView.SIZE.y - 12
 	minimap.offset_right = -12
 	minimap.offset_bottom = -12
+
+
+func update_resources(player: PlayerState) -> void:
+	if resource_bar != null:
+		resource_bar.update_from(player)
 
 
 func update_selection(entity_ids: Array, state: GameState) -> void:
