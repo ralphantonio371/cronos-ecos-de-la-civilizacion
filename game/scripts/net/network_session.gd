@@ -246,7 +246,7 @@ func _start_host_match() -> void:
 			_fail("No se pudo preparar la partida")
 			return
 	network_match = NetworkMatch.new()
-	if not network_match.setup(config, local_player_id):
+	if not network_match.setup(config, local_player_id, true):
 		_fail("No se pudo construir el mundo")
 		return
 	match_config = config
@@ -277,6 +277,12 @@ func _handle_match_packet(sender: int, bytes: PackedByteArray, kind: int) -> voi
 		return
 	if not is_host:
 		player_id = 1
+		if kind == NetPacket.Kind.COMMANDS and match_config != null:
+			var incoming := NetPacket.decode_command_batch(bytes)
+			if not incoming.is_empty():
+				var claimed := int(incoming[&"player_id"])
+				if match_config.is_ai(claimed):
+					player_id = claimed
 	if kind == NetPacket.Kind.CHAT:
 		var chat_data := NetPacket.decode_chat(bytes)
 		if chat_data.is_empty():
@@ -473,6 +479,12 @@ func _pump_tick() -> void:
 			if is_host:
 				_history_record(local_player_id, tick, payload)
 			_send_to_all(payload)
+		if is_host:
+			for entry: Dictionary in network_match.take_ai_batches(tick):
+				var ai_id := int(entry[&"player_id"])
+				var ai_payload: PackedByteArray = entry[&"payload"]
+				_history_record(ai_id, tick, ai_payload)
+				_send_to_all(ai_payload)
 		_sent_ticks[tick] = true
 	if not network_match.ready_to_advance():
 		return

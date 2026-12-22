@@ -24,3 +24,33 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
   arrancar sola cuando todos están listos (`auto_start`) o esperar al botón del anfitrión, que es lo
   que usa `LobbyScreen`. Así las pruebas headless no dependen de una pulsación y la sala real sí
   permite decidir cuándo empezar.
+
+## Fase 8 — Inteligencia artificial
+
+- **Las dificultades cambian comportamiento, no privilegios.** Muy Fácil, Fácil, Normal, Difícil y
+  Legendaria solo modifican la cadencia de decisión, los objetivos económicos y militares, el
+  umbral de ataque y si investigan, avanzan de era o exploran. No reciben recursos extra, no
+  conocen el mapa oculto y pagan los mismos costes. Se elige así porque el prompt maestro prohíbe
+  expresamente las trampas de IA y porque una dificultad tramposa oculta errores de diseño.
+- **La IA emite comandos normales, no llamadas privilegiadas.** Toda su acción pasa por
+  `GameCommand` y por la validación de la simulación. Esto mantiene una sola fuente de reglas, hace
+  que sus órdenes se puedan grabar y reproducir, y permite que un fallo de la IA se manifieste como
+  un comando rechazado en lugar de un estado corrupto.
+- **La IA solo ejecuta el anfitrión y sus lotes viajan por el bloqueo determinista.** Los clientes
+  no tienen cerebros para no duplicar decisiones ni gastar CPU. El anfitrión produce los lotes de
+  cada hueco de IA, los entrega a su propia bandeja y los difunde; los clientes los aceptan solo si
+  el identificador corresponde a un jugador de IA declarado en la configuración. Se descartó
+  ejecutar la IA en cada cliente porque cualquier diferencia de estado la haría divergir y porque
+  los comandos de IA deben quedar registrados para la reconexión.
+- **Las órdenes locales y las de IA comparten cajón de tick pero no se mezclan al ejecutar.** El
+  cajón guarda todo lo que el anfitrión produce; al tomar los comandos se filtran solo los del
+  jugador local y los de IA llegan por la bandeja. Sin esta separación el anfitrión ejecutaba dos
+  veces las órdenes de IA y el cliente una, lo que producía desincronización desde el primer tick
+  con entrenamiento.
+- **La IA no interrumpe a un aldeano que vuelve con carga.** Reasignar su recurso a mitad de viaje
+  reiniciaba la tarea de recolección y la carga crecía sin entregarse nunca. Se detectó con la
+  prueba de economía real y se corrigió comprobando tarea y carga antes de emitir una orden de
+  recolección.
+- **Sin comando de construcción, la IA no construye.** No se inventa una vía alternativa ni se le
+  regalan edificios. La limitación queda documentada y el gestor de construcción se añadirá cuando
+  la simulación tenga `BuildCommand`, para que la IA siga jugando con las mismas reglas.

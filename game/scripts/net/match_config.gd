@@ -15,18 +15,53 @@ const MAX_CIV_BYTES: int = 32
 var seed_value: int = 0
 var map_width: int = 96
 var map_height: int = 96
-## Cada entrada: {id, name, civ}
+## Cada entrada: {id, name, civ, ai, ai_difficulty}
 var players: Array = []
 
 
-func add_player(player_id: int, display_name: String, civ_id: StringName) -> bool:
+func add_player(
+	player_id: int,
+	display_name: String,
+	civ_id: StringName,
+	is_ai: bool = false,
+	ai_difficulty: StringName = &"normal"
+) -> bool:
 	if player_id <= 0 or player_id > MAX_PLAYERS:
 		return false
 	for entry: Dictionary in players:
 		if int(entry[&"id"]) == player_id:
 			return false
-	players.append({&"id": player_id, &"name": display_name, &"civ": civ_id})
+	players.append({
+		&"id": player_id,
+		&"name": display_name,
+		&"civ": civ_id,
+		&"ai": is_ai,
+		&"ai_difficulty": ai_difficulty if is_ai else &"",
+	})
 	return true
+
+
+func is_ai(player_id: int) -> bool:
+	for entry: Dictionary in players:
+		if int(entry[&"id"]) == player_id:
+			return bool(entry.get(&"ai", false))
+	return false
+
+
+func ai_difficulty_of(player_id: int) -> StringName:
+	for entry: Dictionary in players:
+		if int(entry[&"id"]) == player_id:
+			return entry.get(&"ai_difficulty", &"") as StringName
+	return &""
+
+
+func ai_player_ids() -> Array:
+	var ids: Array = []
+	for entry: Dictionary in players:
+		if bool(entry.get(&"ai", false)):
+			ids.append(int(entry[&"id"]))
+	ids.sort()
+	return ids
 
 
 func player_ids() -> Array:
@@ -65,6 +100,10 @@ func validate() -> PackedStringArray:
 			errors.append("Civilización inexistente para el jugador %d" % player_id)
 		if String(entry.get(&"name", "")).to_utf8_buffer().size() > MAX_NAME_BYTES:
 			errors.append("Nombre de jugador demasiado largo")
+		if bool(entry.get(&"ai", false)):
+			var difficulty := entry.get(&"ai_difficulty", &"") as StringName
+			if not AIPlayer.DIFFICULTY_CONFIG.has(difficulty):
+				errors.append("Dificultad de IA inválida para el jugador %d" % player_id)
 	return errors
 
 
@@ -84,6 +123,11 @@ func encode() -> PackedByteArray:
 		buffer.put_data(display_name)
 		buffer.put_32(civ.size())
 		buffer.put_data(civ)
+		buffer.put_8(1 if bool(entry.get(&"ai", false)) else 0)
+		var difficulty_index := 0
+		if bool(entry.get(&"ai", false)):
+			difficulty_index = AIPlayer.DIFFICULTY_ORDER.find(entry.get(&"ai_difficulty", &"normal")) + 1
+		buffer.put_8(difficulty_index)
 	return buffer.data_array
 
 
@@ -102,7 +146,7 @@ static func decode(bytes: PackedByteArray) -> MatchConfig:
 	if count < 1 or count > MAX_PLAYERS:
 		return null
 	for _index: int in range(count):
-		if buffer.get_available_bytes() < 12:
+		if buffer.get_available_bytes() < 14:
 			return null
 		var player_id := buffer.get_32()
 		var name_size := buffer.get_32()
@@ -119,6 +163,15 @@ static func decode(bytes: PackedByteArray) -> MatchConfig:
 			return null
 		var raw_civ: PackedByteArray = buffer.get_data(civ_size)[1]
 		var civ_id := StringName(raw_civ.get_string_from_utf8())
-		if not config.add_player(player_id, display_name, civ_id):
+		if buffer.get_available_bytes() < 2:
+			return null
+		var is_ai := buffer.get_8() == 1
+		var difficulty_index := buffer.get_8()
+		var difficulty: StringName = &""
+		if is_ai:
+			if difficulty_index < 1 or difficulty_index > AIPlayer.DIFFICULTY_ORDER.size():
+				return null
+			difficulty = AIPlayer.DIFFICULTY_ORDER[difficulty_index - 1]
+		if not config.add_player(player_id, display_name, civ_id, is_ai, difficulty):
 			return null
 	return config

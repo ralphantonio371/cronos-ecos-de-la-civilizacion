@@ -1,0 +1,547 @@
+class_name AIPlayer
+extends RefCounted
+
+## Inteligencia artificial determinista para un jugador de la simulación.
+##
+## Reglas de diseño (fase 8):
+## - No usa azar, reloj del sistema ni coma flotante: decide con enteros y con
+##   el estado visible del jugador, así que dos ejecuciones dan lo mismo.
+## - No recibe recursos gratis ni conoce el mapa oculto: solo mira celdas
+##   exploradas y entidades visibles, y paga los mismos costes que un humano.
+## - Las dificultades cambian la cadencia de decisión y los objetivos económicos
+##   y militares, nunca las reglas ni las trampas.
+## - Devuelve comandos serializables normales; la simulación los valida y los
+##   aplica como los de cualquier jugador.
+
+const COMMAND_DELAY_TICKS: int = 2
+const MAX_GATHER_ORDERS: int = 4
+const MAX_ATTACK_ORDERS: int = 12
+const MAX_SCOUT_ORDERS: int = 1
+const DEFAULT_DIFFICULTY: StringName = &"normal"
+
+## Cada dificultad define comportamiento, no ventajas. Los valores son enteros
+## para que el cálculo sea idéntico en todas las plataformas.
+const DIFFICULTY_CONFIG := {
+	&"muy_facil": {
+		&"nombre": "Muy Fácil",
+		&"decision_ticks": 80,
+		&"villager_target": 8,
+		&"army_target": 4,
+		&"attack_threshold": 6,
+		&"max_queue": 1,
+		&"research": false,
+		&"advance_era": false,
+		&"scout": false,
+	},
+	&"facil": {
+		&"nombre": "Fácil",
+		&"decision_ticks": 55,
+		&"villager_target": 10,
+		&"army_target": 8,
+		&"attack_threshold": 8,
+		&"max_queue": 2,
+		&"research": true,
+		&"advance_era": false,
+		&"scout": true,
+	},
+	&"normal": {
+		&"nombre": "Normal",
+		&"decision_ticks": 35,
+		&"villager_target": 12,
+		&"army_target": 12,
+		&"attack_threshold": 10,
+		&"max_queue": 2,
+		&"research": true,
+		&"advance_era": true,
+		&"scout": true,
+	},
+	&"dificil": {
+		&"nombre": "Difícil",
+		&"decision_ticks": 22,
+		&"villager_target": 14,
+		&"army_target": 18,
+		&"attack_threshold": 12,
+		&"max_queue": 3,
+		&"research": true,
+		&"advance_era": true,
+		&"scout": true,
+	},
+	&"legendaria": {
+		&"nombre": "Legendaria",
+		&"decision_ticks": 14,
+		&"villager_target": 16,
+		&"army_target": 24,
+		&"attack_threshold": 14,
+		&"max_queue": 3,
+		&"research": true,
+		&"advance_era": true,
+		&"scout": true,
+	},
+}
+
+const DIFFICULTY_ORDER := [&"muy_facil", &"facil", &"normal", &"dificil", &"legendaria"]
+
+var player_id: int = 0
+var difficulty: StringName = DEFAULT_DIFFICULTY
+var decision_ticks: int = 35
+var villager_target: int = 12
+var army_target: int = 12
+var attack_threshold: int = 10
+var max_queue: int = 2
+var research_enabled: bool = true
+var era_enabled: bool = true
+var scout_enabled: bool = true
+
+var _last_decision_tick: int = -1
+var _sequence: int = 0
+
+## Mercancías que la IA intenta mantener en reserva antes de gastar en ejército.
+const ECONOMY_RESERVE := {
+	&"food": 200,
+	&"wood": 200,
+	&"gold": 80,
+	&"stone": 60,
+}
+const GATHER_PRIORITY := [&"food", &"wood", &"gold", &"stone"]
+
+
+static func difficulty_ids() -> Array:
+	return DIFFICULTY_ORDER.duplicate()
+
+
+static func difficulty_name(difficulty_id: StringName) -> String:
+	var config: Dictionary = DIFFICULTY_CONFIG.get(difficulty_id, {})
+	return String(config.get(&"nombre", "Normal"))
+
+
+func setup(p_player_id: int, p_difficulty: StringName = DEFAULT_DIFFICULTY) -> bool:
+	var config: Dictionary = DIFFICULTY_CONFIG.get(p_difficulty, {})
+	if config.is_empty():
+		return false
+	player_id = p_player_id
+	difficulty = p_difficulty
+	decision_ticks = int(config[&"decision_ticks"])
+	villager_target = int(config[&"villager_target"])
+	army_target = int(config[&"army_target"])
+	attack_threshold = int(config[&"attack_threshold"])
+	max_queue = int(config[&"max_queue"])
+	research_enabled = bool(config[&"research"])
+	era_enabled = bool(config[&"advance_era"])
+	scout_enabled = bool(config[&"scout"])
+	_last_decision_tick = -1
+	_sequence = 0
+	return true
+
+
+## Punto de entrada periódico: decide como mucho una vez cada `decision_ticks`.
+## Devuelve una lista de comandos ya programados para el tick de ejecución.
+func think(state: GameState) -> Array:
+	if state == null:
+		return []
+	if _last_decision_tick >= 0 and state.tick - _last_decision_tick < decision_ticks:
+		return []
+	_last_decision_tick = state.tick
+	return decide(state)
+
+
+## Decide sin tocar el estado. Es pública para poder probar una decisión aislada.
+func decide(state: GameState) -> Array:
+	var commands: Array = []
+	var player := state.get_player(player_id)
+	if player == null or not player.alive:
+		return commands
+	var units := _own_units(state, player_id)
+	var buildings := _own_buildings(state, player_id)
+	if units.is_empty() and buildings.is_empty():
+		return commands
+	_collect_gather_orders(state, units, commands)
+	_collect_training_orders(state, player, units, buildings, commands)
+	_collect_research_orders(state, player, commands)
+	_collect_era_order(state, player, buildings, commands)
+	_collect_attack_orders(state, units, commands)
+	_collect_scout_orders(state, units, commands)
+	return commands
+
+
+func _new_command(template: GameCommand, state: GameState) -> GameCommand:
+	template.player_id = player_id
+	template.tick = state.tick + COMMAND_DELAY_TICKS
+	template.sequence = _sequence
+	_sequence += 1
+	return template
+
+
+func _own_units(state: GameState, owner: int) -> Array:
+	var result: Array = []
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.owner_id != owner or not entity.is_alive() or entity.is_building:
+			continue
+		result.append(entity)
+	return result
+
+
+func _own_buildings(state: GameState, owner: int) -> Array:
+	var result: Array = []
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.owner_id != owner or not entity.is_alive() or not entity.is_building:
+			continue
+		result.append(entity)
+	return result
+
+
+func _entity_cell(state: GameState, entity: SimEntity) -> int:
+	if state.map == null:
+		return -1
+	return state.map.cell_at_raw(entity.position.x.raw, entity.position.y.raw)
+
+
+func _distance_sq(a: SimEntity, b: SimEntity) -> int:
+	var dx: int = a.position.x.raw - b.position.x.raw
+	var dy: int = a.position.y.raw - b.position.y.raw
+	return dx * dx + dy * dy
+
+
+# --- Economía -------------------------------------------------------------
+
+
+func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> void:
+	var orders := 0
+	for entity: SimEntity in units:
+		if orders >= MAX_GATHER_ORDERS:
+			return
+		var unit_def := GameData.unit(entity.type_id)
+		if unit_def == null or not unit_def.can_gather:
+			continue
+		if entity.task == SimEntity.Task.RETURN:
+			# Está volviendo con la carga: interrumpirlo perdería el viaje.
+			continue
+		if entity.carry_amount > 0:
+			continue
+		if entity.task == SimEntity.Task.GATHER:
+			var current: SimEntity = state.get_entity(entity.gather_target_id)
+			if current != null and current.is_alive() and current.resource_amount > 0:
+				continue
+		var target := _best_resource(state, entity, unit_def)
+		if target == null:
+			continue
+		var command := GatherCommand.new()
+		command.entity_id = entity.id
+		command.target_id = target.id
+		_new_command(command, state)
+		if command.validate(state):
+			commands.append(command)
+			orders += 1
+
+
+func _best_resource(state: GameState, entity: SimEntity, unit_def: UnitDef) -> SimEntity:
+	var desired := _desired_resource(state)
+	var best: SimEntity = null
+	var best_distance := 0
+	for entity_id: int in state.sorted_entity_ids():
+		var node: SimEntity = state.entities[entity_id]
+		if not node.is_alive() or node.resource_kind == &"" or node.resource_amount <= 0:
+			continue
+		if not unit_def.gather_kinds.has(node.resource_kind):
+			continue
+		var cell := _entity_cell(state, node)
+		if cell < 0 or not state.is_explored_by(player_id, cell):
+			continue
+		if node.resource_kind != desired:
+			continue
+		var distance := _distance_sq(entity, node)
+		if best == null or distance < best_distance or (
+			distance == best_distance and node.id < best.id
+		):
+			best = node
+			best_distance = distance
+	if best != null:
+		return best
+	# Si no queda el recurso prioritario, cualquier recurso conocido sirve.
+	for entity_id: int in state.sorted_entity_ids():
+		var node: SimEntity = state.entities[entity_id]
+		if not node.is_alive() or node.resource_kind == &"" or node.resource_amount <= 0:
+			continue
+		if not unit_def.gather_kinds.has(node.resource_kind):
+			continue
+		var cell := _entity_cell(state, node)
+		if cell < 0 or not state.is_explored_by(player_id, cell):
+			continue
+		var distance := _distance_sq(entity, node)
+		if best == null or distance < best_distance or (
+			distance == best_distance and node.id < best.id
+		):
+			best = node
+			best_distance = distance
+	return best
+
+
+func _desired_resource(state: GameState) -> StringName:
+	var player := state.get_player(player_id)
+	if player == null:
+		return &"food"
+	var best_kind: StringName = &"food"
+	var best_deficit := -1
+	for kind: StringName in GATHER_PRIORITY:
+		var reserve := int(ECONOMY_RESERVE.get(kind, 0))
+		var deficit := reserve - player.get_resource(kind)
+		if deficit > best_deficit:
+			best_deficit = deficit
+			best_kind = kind
+	return best_kind
+
+
+func _count_role(state: GameState, units: Array, gathering: bool) -> int:
+	var total := 0
+	for entity: SimEntity in units:
+		var unit_def := GameData.unit(entity.type_id)
+		if unit_def == null:
+			continue
+		if unit_def.can_gather == gathering:
+			total += 1
+	return total
+
+
+func _queued_count(player: PlayerState, gathering: bool) -> int:
+	var total := 0
+	for entry: Array in player.production:
+		var unit_def := GameData.unit(StringName(entry[1]))
+		if unit_def == null:
+			continue
+		if unit_def.can_gather == gathering:
+			total += 1
+	return total
+
+
+func _collect_training_orders(
+	state: GameState, player: PlayerState, units: Array, buildings: Array, commands: Array
+) -> void:
+	if player.production.size() >= max_queue * maxi(1, buildings.size()):
+		return
+	var villagers := _count_role(state, units, true) + _queued_count(player, true)
+	if villagers < villager_target:
+		var villager_id := _choose_trainable(state, player, buildings, true)
+		if villager_id != &"":
+			_append_train(state, player, buildings, villager_id, commands)
+			return
+	var army := _count_role(state, units, false) + _queued_count(player, false)
+	if army >= army_target:
+		return
+	if villagers * 2 < villager_target:
+		# Primero la economía: sin aldeanos el ejército no se sostiene.
+		return
+	if not _has_economy_reserve(player):
+		return
+	var military_id := _choose_trainable(state, player, buildings, false)
+	if military_id != &"":
+		_append_train(state, player, buildings, military_id, commands)
+
+
+func _has_economy_reserve(player: PlayerState) -> bool:
+	var total := 0
+	for kind: StringName in GATHER_PRIORITY:
+		total += player.get_resource(kind)
+	return total >= 300
+
+
+func _choose_trainable(
+	state: GameState, player: PlayerState, buildings: Array, gathering: bool
+) -> StringName:
+	var candidates: Array = []
+	for unit_id: StringName in GameData.units().keys():
+		var unit_def := GameData.unit(unit_id)
+		if unit_def == null or unit_def.can_gather != gathering:
+			continue
+		if unit_def.civilization != &"" and unit_def.civilization != player.civilization:
+			continue
+		if gathering and unit_def.population_cost <= 0:
+			continue
+		if not gathering and unit_def.attack <= 0:
+			continue
+		if not _has_producer(state, buildings, unit_id):
+			continue
+		candidates.append(unit_id)
+	candidates.sort()
+	if gathering:
+		return candidates[0] if not candidates.is_empty() else &""
+	# Milicia: la mejor relación ataque/coste, con desempate por identificador.
+	var best_id: StringName = &""
+	var best_score := -1
+	for unit_id: StringName in candidates:
+		var unit_def := GameData.unit(unit_id)
+		var cost := 0
+		for key: StringName in unit_def.cost.keys():
+			cost += int(unit_def.cost[key])
+		var score := unit_def.attack * 1000 - cost
+		if score > best_score:
+			best_score = score
+			best_id = unit_id
+	return best_id
+
+
+func _has_producer(state: GameState, buildings: Array, unit_id: StringName) -> bool:
+	for building: SimEntity in buildings:
+		var def := GameData.building(building.type_id)
+		if def != null and def.trains.has(unit_id):
+			return true
+	return false
+
+
+func _append_train(
+	state: GameState, player: PlayerState, buildings: Array, unit_id: StringName, commands: Array
+) -> void:
+	for building: SimEntity in buildings:
+		var def := GameData.building(building.type_id)
+		if def == null or not def.trains.has(unit_id):
+			continue
+		var command := TrainUnitCommand.new()
+		command.building_id = building.id
+		command.unit_id = unit_id
+		_new_command(command, state)
+		if command.validate(state):
+			commands.append(command)
+			return
+
+
+# --- Tecnología y eras ----------------------------------------------------
+
+
+func _collect_research_orders(state: GameState, player: PlayerState, commands: Array) -> void:
+	if not research_enabled or player.is_researching():
+		return
+	if not _has_economy_reserve(player):
+		return
+	var tech_ids: Array = GameData.techs().keys()
+	tech_ids.sort()
+	for tech_id: StringName in tech_ids:
+		var command := ResearchTechCommand.new()
+		command.tech_id = tech_id
+		_new_command(command, state)
+		if command.validate(state):
+			commands.append(command)
+			return
+
+
+func _collect_era_order(
+	state: GameState, player: PlayerState, buildings: Array, commands: Array
+) -> void:
+	if not era_enabled or player.is_advancing_era():
+		return
+	var era_def := GameData.era(player.era)
+	if era_def == null or era_def.is_final():
+		return
+	var required := era_def.required_building
+	for building: SimEntity in buildings:
+		if required != &"" and building.type_id != required:
+			continue
+		var command := AdvanceEraCommand.new()
+		command.building_id = building.id
+		_new_command(command, state)
+		if command.validate(state):
+			commands.append(command)
+			return
+
+
+# --- Militar y exploración ------------------------------------------------
+
+
+func _visible_enemy(state: GameState, from: SimEntity) -> SimEntity:
+	var best: SimEntity = null
+	var best_distance := 0
+	for entity_id: int in state.sorted_entity_ids():
+		var target: SimEntity = state.entities[entity_id]
+		if not target.is_alive() or target.owner_id == player_id:
+			continue
+		var cell := _entity_cell(state, target)
+		if cell < 0 or not state.is_visible_to(player_id, cell):
+			continue
+		var distance := _distance_sq(from, target)
+		if best == null or distance < best_distance or (
+			distance == best_distance and target.id < best.id
+		):
+			best = target
+			best_distance = distance
+	return best
+
+
+func _collect_attack_orders(state: GameState, units: Array, commands: Array) -> void:
+	var army: Array = []
+	for entity: SimEntity in units:
+		if entity.attack > 0:
+			army.append(entity)
+	if army.size() < attack_threshold:
+		return
+	var orders := 0
+	for entity: SimEntity in army:
+		if orders >= MAX_ATTACK_ORDERS:
+			return
+		if entity.task == SimEntity.Task.ATTACK:
+			var current: SimEntity = state.get_entity(entity.attack_target_id)
+			if current != null and current.is_alive():
+				continue
+		var target := _visible_enemy(state, entity)
+		if target == null:
+			return
+		var command := AttackCommand.new()
+		command.entity_id = entity.id
+		command.target_id = target.id
+		_new_command(command, state)
+		if command.validate(state):
+			commands.append(command)
+			orders += 1
+
+
+func _collect_scout_orders(state: GameState, units: Array, commands: Array) -> void:
+	if not scout_enabled:
+		return
+	if _has_visible_enemy(state):
+		return
+	var orders := 0
+	for entity: SimEntity in units:
+		if orders >= MAX_SCOUT_ORDERS:
+			return
+		if entity.attack <= 0:
+			continue
+		if entity.task != SimEntity.Task.IDLE:
+			continue
+		var cell := _nearest_unexplored_cell(state)
+		if cell < 0:
+			return
+		var command := MoveToCommand.new()
+		command.entity_id = entity.id
+		command.target_cell = cell
+		_new_command(command, state)
+		if command.validate(state):
+			commands.append(command)
+			orders += 1
+
+
+func _has_visible_enemy(state: GameState) -> bool:
+	for entity_id: int in state.sorted_entity_ids():
+		var target: SimEntity = state.entities[entity_id]
+		if not target.is_alive() or target.owner_id == player_id:
+			continue
+		var cell := _entity_cell(state, target)
+		if cell >= 0 and state.is_visible_to(player_id, cell):
+			return true
+	return false
+
+
+func _nearest_unexplored_cell(state: GameState) -> int:
+	if state.map == null:
+		return -1
+	var layer: PackedByteArray = state.explored.get(player_id, PackedByteArray())
+	var count := mini(layer.size(), state.map.cell_count())
+	if count <= 0:
+		return -1
+	# Barrido circular con desplazamiento entero: mismo resultado siempre y sin
+	# recorrer siempre las mismas celdas del principio.
+	var start := (state.tick * 37 + player_id * 101) % count
+	for step: int in range(count):
+		var cell := (start + step) % count
+		if layer[cell] == 1:
+			continue
+		if state.map.is_walkable_index(cell):
+			return cell
+	return -1

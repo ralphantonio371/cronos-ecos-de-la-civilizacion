@@ -38,7 +38,7 @@ RTS, selección y órdenes), la economía (recolección, entrega, población y p
 (daño con bonificadores y veterania, muerte, niebla de guerra, minimapa y órdenes de ataque), las eras y
 tecnologías (quince eras, avance con requisito y cancelación, árbol tecnológico con dependencias y efectos
 rastreables) y las civilizaciones (veinticuatro culturas con bonificaciones, unidades y edificios únicos, regla
-de extinción y Condición de Legado) cubiertos por pruebas que corren en CI. La Fase 7 está completada: el núcleo
+de extinción y Condición de Legado) cubiertos por pruebas que corren en CI. Las fases 7 y 8 están completadas: el núcleo
 de red ya está implementado y probado (paquetes binarios, bloqueo determinista, detección de desincronización,
 sala de espera y descubrimiento en red local), y falta la interfaz de sala y la prueba de ocho clientes. El
 detalle de cada fase queda en [`docs/progreso/`](docs/progreso/).

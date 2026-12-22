@@ -25,6 +25,8 @@ var _players: Array = []
 var _outbox: Dictionary = {}
 var _inbox: Dictionary = {}
 var _local_sequence: int = 0
+## Secuencias por jugador para los lotes de IA que produce el anfitrión.
+var _sequences: Dictionary = {}
 var _local_hashes: Dictionary = {}
 var _remote_hashes: Dictionary = {}
 var _pending_desyncs: Dictionary = {}
@@ -44,6 +46,7 @@ func setup(p_local_player_id: int, player_ids: Array, p_input_delay: int = DEFAU
 	executed_tick = 0
 	rejected_commands = 0
 	_local_sequence = 0
+	_sequences.clear()
 
 
 func players() -> Array:
@@ -57,12 +60,21 @@ func has_player(player_id: int) -> bool:
 func queue_local(command: GameCommand) -> bool:
 	## La orden se sella con el jugador local y un tick futuro, nunca el actual:
 	## así todos los clientes reciben el lote antes de que toque ejecutarlo.
-	if not has_player(local_player_id):
+	return queue_for(local_player_id, command)
+
+
+func queue_for(player_id: int, command: GameCommand) -> bool:
+	## El anfitrión usa esto también para los jugadores controlados por la IA:
+	## sus órdenes viajan como las de cualquier cliente, sin atajos ni estado
+	## privilegiado. La secuencia es independiente por jugador.
+	if not has_player(player_id):
 		return false
-	command.player_id = local_player_id
-	command.sequence = _local_sequence
+	command.player_id = player_id
+	command.sequence = int(_sequences.get(player_id, 0))
+	_sequences[player_id] = int(_sequences.get(player_id, 0)) + 1
+	if player_id == local_player_id:
+		_local_sequence = int(command.sequence) + 1
 	command.tick = executed_tick + input_delay
-	_local_sequence += 1
 	var tick: int = command.tick
 	if not _outbox.has(tick):
 		_outbox[tick] = []
@@ -86,9 +98,19 @@ func ensure_local_tick(tick: int) -> void:
 func take_local_batch(tick: int) -> PackedByteArray:
 	## Lote serializado listo para enviar. Un lote vacío también es un mensaje
 	## válido: significa "este tick no tengo órdenes".
+	return take_batch_for(local_player_id, tick)
+
+
+func take_batch_for(player_id: int, tick: int) -> PackedByteArray:
+	## Extrae solo las órdenes de un jugador. El mismo tick puede contener los
+	## lotes de varios jugadores de IA, y cada uno viaja en su propio paquete.
 	if not _outbox.has(tick):
 		return PackedByteArray()
-	return NetPacket.encode_command_batch(local_player_id, tick, _outbox[tick] as Array)
+	var commands: Array = []
+	for command: GameCommand in _outbox[tick]:
+		if command.player_id == player_id:
+			commands.append(command)
+	return NetPacket.encode_command_batch(player_id, tick, commands)
 
 
 func import_local_batch(tick: int, commands: Array) -> bool:
@@ -147,7 +169,11 @@ func take_commands(tick: int) -> Array:
 	if not is_ready(tick):
 		return []
 	var merged: Array = []
-	merged.append_array(_outbox.get(tick, []))
+	# El cajón del tick puede contener también las órdenes de la IA que produce
+	# el anfitrión; esas llegan por la bandeja, no se ejecutan dos veces.
+	for command: GameCommand in _outbox.get(tick, []):
+		if command.player_id == local_player_id:
+			merged.append(command)
 	if _inbox.has(tick):
 		for player_id: int in _players:
 			if player_id == local_player_id:
