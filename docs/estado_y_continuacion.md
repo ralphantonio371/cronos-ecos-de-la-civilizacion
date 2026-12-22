@@ -96,10 +96,11 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    la localización con `Locale` (catálogo español e inglés, idioma en los ajustes y menú principal, pausa, HUD, barra de recursos y tarjeta de órdenes ya traducidos;
    los textos internos de la pantalla de ajustes y los nombres de unidades y edificios siguen en español), el menú de construcción con `BuildCommand`
    (valida civilización, recursos y terreno, cobra el coste y coloca el edificio; la obra se crea terminada, ver `docs/decisiones.md`) y falta el resto de la fase.
-2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
-   red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
-   extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los
-   dos modos.
+2. Conectar la sala con la partida visible: hecho. Al empezar la partida, `LobbyScreen` entrega la
+   sesión con `MatchHandoff` y cambia a `scenes/multiplayer/network_match.tscn`, donde
+   `NetworkMatchScreen` hereda la presentación de la partida local y dibuja el `GameState` de
+   `NetworkMatch`, manda las órdenes por la sesión de bloqueo y muestra el chat y las marcas del
+   equipo. Queda comprobar con la prueba de 8 clientes y la reconexión desde la interfaz.
 3. Fases siguientes del plan: campaña y tutorial, arte y audio, más las fases del prompt maestro de
    jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más, recalibración de costes).
 4. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los

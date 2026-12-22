@@ -1,3 +1,4 @@
+class_name MainScreen
 extends Node3D
 
 ## Escena principal jugable. Construye el mundo a partir del mapa determinista,
@@ -25,6 +26,8 @@ const RESOURCE_PLAN := [
 ]
 
 var map: MapDef
+## Jugador que controla esta pantalla. En red puede no ser el 1.
+var human_player: int = PLAYER_HUMAN
 var state: GameState
 var game_loop: GameLoop
 var terrain_view: TerrainView
@@ -63,12 +66,12 @@ func _ready() -> void:
 	hud = GameHud.new()
 	add_child(hud)
 	hud.update_info(_info_text())
-	hud.setup_minimap(map, state, PLAYER_HUMAN, rts_camera)
+	hud.setup_minimap(map, state, human_player, rts_camera)
 	era_banner = EraBanner.new()
 	hud.add_child(era_banner)
 	era_panel = EraPanel.new()
 	hud.add_child(era_panel)
-	era_panel.setup(state, PLAYER_HUMAN)
+	era_panel.setup(state, human_player)
 	era_panel.advance_requested.connect(_on_advance_era_requested)
 	era_panel.cancel_requested.connect(_on_cancel_era_requested)
 	era_panel.research_requested.connect(_on_research_requested)
@@ -76,12 +79,12 @@ func _ready() -> void:
 	add_child(pause_menu)
 	pause_menu.visible = false
 	pause_menu.resume_requested.connect(_on_resume_requested)
-	hud.command_card.setup(state, PLAYER_HUMAN)
+	hud.command_card.setup(state, human_player)
 	hud.command_card.train_requested.connect(_train_unit)
-	hud.build_menu.setup(state, PLAYER_HUMAN)
+	hud.build_menu.setup(state, human_player)
 	hud.build_menu.build_requested.connect(_on_build_requested)
 	pause_menu.menu_requested.connect(_on_menu_requested)
-	var human := state.get_player(PLAYER_HUMAN)
+	var human := state.get_player(human_player)
 	if human != null:
 		_last_era = human.era
 	_setup_civilization()
@@ -103,7 +106,7 @@ func _setup_civilization() -> void:
 func _apply_civilization(civ_id: StringName) -> void:
 	if _civ_chosen:
 		return
-	var human := state.get_player(PLAYER_HUMAN)
+	var human := state.get_player(human_player)
 	if human == null:
 		return
 	_civ_chosen = true
@@ -138,10 +141,10 @@ func _build_simulation() -> void:
 	state = GameState.new()
 	state.reset(MAP_SEED)
 	state.set_map(map)
-	state.add_player(PLAYER_HUMAN, "Jugador")
+	state.add_player(human_player, "Jugador")
 	state.add_player(PLAYER_RIVAL, "Rival")
 	var starts := MapGenerator.start_cells(map)
-	_spawn_company(PLAYER_HUMAN, starts[0])
+	_spawn_company(human_player, starts[0])
 	_spawn_company(PLAYER_RIVAL, starts[starts.size() - 1])
 	game_loop = GameLoop.new()
 	add_child(game_loop)
@@ -257,12 +260,12 @@ func _build_views() -> void:
 	terrain_view.build(map)
 
 	units_view = UnitsView.new()
-	units_view.human_player = PLAYER_HUMAN
+	units_view.human_player = human_player
 	add_child(units_view)
 
 	fog_view = FogView.new()
 	add_child(fog_view)
-	fog_view.setup(map, PLAYER_HUMAN)
+	fog_view.setup(map, human_player)
 
 
 func _build_camera() -> void:
@@ -288,7 +291,7 @@ func _process(delta: float) -> void:
 	if hud != null:
 		hud.update_info(_info_text())
 		hud.update_selection(_selected, state)
-		hud.update_resources(state.get_player(PLAYER_HUMAN))
+		hud.update_resources(state.get_player(human_player))
 		hud.command_card.update_from(state, _selected)
 		hud.build_menu.update_from(state, _selected)
 	if era_panel != null:
@@ -306,7 +309,7 @@ func _process(delta: float) -> void:
 
 
 func _announce_era_change() -> void:
-	var human := state.get_player(PLAYER_HUMAN)
+	var human := state.get_player(human_player)
 	if human == null or era_banner == null:
 		return
 	if human.era == _last_era:
@@ -328,39 +331,39 @@ func _find_power_building(player_id: int, required: StringName) -> int:
 
 
 func _on_advance_era_requested() -> void:
-	var human := state.get_player(PLAYER_HUMAN)
+	var human := state.get_player(human_player)
 	if human == null:
 		return
 	var era_def := GameData.era(human.era)
 	if era_def == null:
 		return
-	var building_id := _find_power_building(PLAYER_HUMAN, era_def.required_building)
+	var building_id := _find_power_building(human_player, era_def.required_building)
 	var command := AdvanceEraCommand.new()
-	command.player_id = PLAYER_HUMAN
+	command.player_id = human_player
 	command.building_id = building_id
 	command.sequence = _sequence
 	_sequence += 1
 	command.tick = state.tick + COMMAND_DELAY_TICKS
-	game_loop.command_queue.schedule(command, command.tick)
+	_dispatch(command)
 
 
 func _on_cancel_era_requested() -> void:
 	var command := CancelEraCommand.new()
-	command.player_id = PLAYER_HUMAN
+	command.player_id = human_player
 	command.sequence = _sequence
 	_sequence += 1
 	command.tick = state.tick + COMMAND_DELAY_TICKS
-	game_loop.command_queue.schedule(command, command.tick)
+	_dispatch(command)
 
 
 func _on_research_requested(tech_id: StringName) -> void:
 	var command := ResearchTechCommand.new()
-	command.player_id = PLAYER_HUMAN
+	command.player_id = human_player
 	command.tech_id = tech_id
 	command.sequence = _sequence
 	_sequence += 1
 	command.tick = state.tick + COMMAND_DELAY_TICKS
-	game_loop.command_queue.schedule(command, command.tick)
+	_dispatch(command)
 
 
 func _run_demo() -> void:
@@ -369,13 +372,13 @@ func _run_demo() -> void:
 	_selected.clear()
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.entities[entity_id]
-		if entity.owner_id == PLAYER_HUMAN:
+		if entity.owner_id == human_player:
 			_selected.append(entity_id)
 	_selected.sort()
 	units_view.set_selection(_selected)
 	if hud != null and hud.minimap != null:
 		# Marca de demostración para comprobar el dibujo del ping en la captura.
-		hud.minimap.add_ping(PLAYER_HUMAN, 40, 46, 0, 12000)
+		hud.minimap.add_ping(human_player, 40, 46, 0, 12000)
 	var origin := map.cell_at_raw(
 		state.entities[_selected[0]].position.x.raw,
 		state.entities[_selected[0]].position.y.raw
@@ -389,13 +392,13 @@ func _run_demo() -> void:
 	var targets := _nearby_walkable_cells(target, _selected.size())
 	for index: int in range(_selected.size()):
 		var command := MoveToCommand.new()
-		command.player_id = PLAYER_HUMAN
+		command.player_id = human_player
 		command.entity_id = _selected[index]
 		command.target_cell = targets[index % targets.size()]
 		command.sequence = _sequence
 		_sequence += 1
 		command.tick = state.tick + COMMAND_DELAY_TICKS
-		game_loop.command_queue.schedule(command, command.tick)
+		_dispatch(command)
 	_demo_start_economy()
 	_demo_start_era()
 
@@ -403,7 +406,7 @@ func _run_demo() -> void:
 func _demo_start_era() -> void:
 	## La demo también ejercita el panel de era: recursos de sobra, una
 	## investigación y el avance de era, para que la captura los muestre.
-	var human := state.get_player(PLAYER_HUMAN)
+	var human := state.get_player(human_player)
 	if human == null:
 		return
 	for key: StringName in PlayerState.RESOURCE_KEYS:
@@ -423,13 +426,13 @@ func _demo_start_economy() -> void:
 		if entity.is_building or entity.carry_capacity <= 0:
 			continue
 		var command := GatherCommand.new()
-		command.player_id = PLAYER_HUMAN
+		command.player_id = human_player
 		command.entity_id = entity_id
 		command.target_id = wood_node.id
 		command.sequence = _sequence
 		_sequence += 1
 		command.tick = state.tick + COMMAND_DELAY_TICKS
-		game_loop.command_queue.schedule(command, command.tick)
+		_dispatch(command)
 		assigned += 1
 		if assigned >= 3:
 			return
@@ -457,7 +460,7 @@ func _capture_screenshot() -> void:
 
 
 func _info_text() -> String:
-	var player := state.get_player(PLAYER_HUMAN)
+	var player := state.get_player(human_player)
 	var civ_line := "Sin civilización"
 	if player != null:
 		var civ := GameData.civilization(player.civilization)
@@ -532,7 +535,7 @@ func _place_pending_build(screen_position: Vector2) -> void:
 		_cancel_pending_build()
 		return
 	var command := BuildCommand.new()
-	command.player_id = PLAYER_HUMAN
+	command.player_id = human_player
 	command.building_id = _pending_build
 	command.cell_x = map.cell_x(cell)
 	command.cell_y = map.cell_y(cell)
@@ -542,10 +545,17 @@ func _place_pending_build(screen_position: Vector2) -> void:
 	## La comprobación definitiva la hace la simulación al ejecutar el comando;
 	## aquí solo se avisa de que la orden salió.
 	var definition := GameData.building(_pending_build)
-	game_loop.command_queue.schedule(command, command.tick)
+	_dispatch(command)
 	if hud != null and definition != null:
 		hud.update_info(Locale.t(&"build.started", [definition.display_name]))
 	_pending_build = &""
+
+
+func _dispatch(command: GameCommand) -> void:
+	## Único punto por el que salen las órdenes del jugador. La partida local las
+	## encola en el bucle; la partida en red lo sustituye para enviarlas por la
+	## sesión de bloqueo.
+	game_loop.command_queue.schedule(command, command.tick)
 
 
 func _toggle_pause() -> void:
@@ -580,7 +590,7 @@ func _mark_under_mouse() -> void:
 	if ground.x < 0.0:
 		return
 	var cell := map.cell_at_raw(int(ground.x * 1000.0), int(ground.z * 1000.0))
-	hud.minimap.add_ping(PLAYER_HUMAN, map.cell_x(cell), map.cell_y(cell), 0)
+	hud.minimap.add_ping(human_player, map.cell_x(cell), map.cell_y(cell), 0)
 
 
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
@@ -617,7 +627,7 @@ func _select_at(screen_position: Vector2, additive: bool) -> void:
 	var best_distance := 26.0
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.entities[entity_id]
-		if not entity.is_alive() or entity.owner_id != PLAYER_HUMAN:
+		if not entity.is_alive() or entity.owner_id != human_player:
 			continue
 		var screen := rts_camera.unproject_position(_entity_world(entity))
 		var distance := screen.distance_to(screen_position)
@@ -630,7 +640,7 @@ func _select_at(screen_position: Vector2, additive: bool) -> void:
 	units_view.set_selection(_selected)
 	if hud != null and hud.minimap != null:
 		# Marca de demostración para comprobar el dibujo del ping en la captura.
-		hud.minimap.add_ping(PLAYER_HUMAN, 40, 46, 0, 12000)
+		hud.minimap.add_ping(human_player, 40, 46, 0, 12000)
 
 
 func _select_in_box(rectangle: Rect2, additive: bool) -> void:
@@ -638,7 +648,7 @@ func _select_in_box(rectangle: Rect2, additive: bool) -> void:
 		_selected.clear()
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.entities[entity_id]
-		if not entity.is_alive() or entity.owner_id != PLAYER_HUMAN:
+		if not entity.is_alive() or entity.owner_id != human_player:
 			continue
 		var screen := rts_camera.unproject_position(_entity_world(entity))
 		if rectangle.has_point(screen) and not _selected.has(entity_id):
@@ -647,7 +657,7 @@ func _select_in_box(rectangle: Rect2, additive: bool) -> void:
 	units_view.set_selection(_selected)
 	if hud != null and hud.minimap != null:
 		# Marca de demostración para comprobar el dibujo del ping en la captura.
-		hud.minimap.add_ping(PLAYER_HUMAN, 40, 46, 0, 12000)
+		hud.minimap.add_ping(human_player, 40, 46, 0, 12000)
 
 
 func _issue_right_click(screen_position: Vector2) -> void:
@@ -658,7 +668,7 @@ func _issue_right_click(screen_position: Vector2) -> void:
 		if target != null and target.resource_kind != &"" and target.resource_amount > 0:
 			_issue_gather_orders(target)
 			return
-		if target != null and target.owner_id != PLAYER_HUMAN and target.owner_id != 0:
+		if target != null and target.owner_id != human_player and target.owner_id != 0:
 			_issue_attack_orders(target)
 			return
 	_issue_move_order(screen_position)
@@ -691,13 +701,13 @@ func _issue_gather_orders(target: SimEntity) -> void:
 		if entity.is_building or entity.carry_capacity <= 0:
 			continue
 		var command := GatherCommand.new()
-		command.player_id = PLAYER_HUMAN
+		command.player_id = human_player
 		command.entity_id = entity_id
 		command.target_id = target.id
 		command.sequence = _sequence
 		_sequence += 1
 		command.tick = state.tick + COMMAND_DELAY_TICKS
-		game_loop.command_queue.schedule(command, command.tick)
+		_dispatch(command)
 		issued += 1
 	if issued == 0:
 		return
@@ -711,13 +721,13 @@ func _issue_attack_orders(target: SimEntity) -> void:
 		if entity.is_building or entity.attack <= 0:
 			continue
 		var command := AttackCommand.new()
-		command.player_id = PLAYER_HUMAN
+		command.player_id = human_player
 		command.entity_id = entity_id
 		command.target_id = target.id
 		command.sequence = _sequence
 		_sequence += 1
 		command.tick = state.tick + COMMAND_DELAY_TICKS
-		game_loop.command_queue.schedule(command, command.tick)
+		_dispatch(command)
 
 
 func _train_villager() -> void:
@@ -728,19 +738,19 @@ func _train_unit(unit_id: StringName) -> void:
 	## Entrena una unidad en el primer edificio propio seleccionado.
 	for entity_id: int in _selected:
 		var entity: SimEntity = state.entities[entity_id]
-		if not entity.is_building or entity.owner_id != PLAYER_HUMAN:
+		if not entity.is_building or entity.owner_id != human_player:
 			continue
 		var definition: BuildingDef = GameData.building(entity.type_id)
 		if definition == null or not definition.trains.has(unit_id):
 			continue
 		var command := TrainUnitCommand.new()
-		command.player_id = PLAYER_HUMAN
+		command.player_id = human_player
 		command.building_id = entity_id
 		command.unit_id = unit_id
 		command.sequence = _sequence
 		_sequence += 1
 		command.tick = state.tick + COMMAND_DELAY_TICKS
-		game_loop.command_queue.schedule(command, command.tick)
+		_dispatch(command)
 		return
 
 
@@ -763,13 +773,13 @@ func _issue_move_order(screen_position: Vector2) -> void:
 	for index: int in range(_selected.size()):
 		var entity_id: int = _selected[index]
 		var command := MoveToCommand.new()
-		command.player_id = PLAYER_HUMAN
+		command.player_id = human_player
 		command.entity_id = entity_id
 		command.target_cell = targets[index % targets.size()]
 		command.sequence = _sequence
 		_sequence += 1
 		command.tick = state.tick + COMMAND_DELAY_TICKS
-		game_loop.command_queue.schedule(command, command.tick)
+		_dispatch(command)
 
 
 func _nearest_walkable_cell(origin_cell: int) -> int:

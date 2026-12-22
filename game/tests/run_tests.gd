@@ -27,6 +27,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_cost_report.gd"),
 	preload("res://tests/test_locale.gd"),
 	preload("res://tests/test_build.gd"),
+	preload("res://tests/test_match_handoff.gd"),
 ]
 
 

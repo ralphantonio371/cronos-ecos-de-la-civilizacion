@@ -593,6 +593,14 @@ func _on_match_started() -> void:
 	_create_button.disabled = true
 	_join_button.disabled = true
 	_set_status("Partida iniciada. Todos los clientes comparten el mismo estado.", OK_COLOR)
+	if session == null:
+		return
+	## La sesión pasa a la escena de partida: se saca de la sala para que el
+	## cambio de escena no la libere y se deja en el traspaso de un solo uso.
+	MatchHandoff.offer(session)
+	session.get_parent().remove_child(session)
+	session = null
+	get_tree().change_scene_to_file("res://scenes/multiplayer/network_match.tscn")
 
 
 func _on_session_failed(message: String) -> void:
