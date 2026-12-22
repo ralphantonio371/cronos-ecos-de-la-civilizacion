@@ -27,6 +27,13 @@ Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho
   anfitrión emite cada segundo y los clientes escuchan; una sala que deja de anunciarse caduca
   sola. No hay consulta, así que un cliente que entra tarde descubre la partida en el siguiente
   anuncio, y el anuncio no lleva estado de partida ni nada sensible.
+- `MatchConfig`: configuración compartida de la partida con semilla, tamaño de mapa y hasta
+  dieciséis jugadores con su civilización. Se serializa en un paquete validado, así que todos los
+  clientes construyen el mismo mundo desde los mismos datos en vez de recibir el mapa entero.
+- `MatchBuilder`: construcción determinista del mundo inicial a partir de la configuración. Reparte
+  puntos de partida en anillo con búsqueda determinista del punto transitable más cercano, coloca
+  centro urbano, seis aldeanos y los nodos de recursos de cada jugador, y aplica su civilización
+  antes de crear entidades para que las bonificaciones cuenten desde el primer tick.
 - `NetworkLink`: transporte sobre ENet que solo mueve bytes, con canales fiables. El cliente habla
   siempre con el anfitrión y el anfitrión puede difundir. Al no interpretar comandos, el mismo
   núcleo de sincronización sirve para LAN, internet y pruebas con clientes simulados.
@@ -42,7 +49,12 @@ Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho
 - `test_netcode.gd` cubre el viaje binario de comandos, hashes y chat, el rechazo de paquetes
   malformados y suplantados, las reglas de la sala y su réplica, el bloqueo determinista con
   hashes, la detección de desincronización y el descubrimiento de salas por UDP.
-- El conjunto completo suma 530 comprobaciones sin fallos.
+- `test_match_setup.gd` comprueba el viaje de la configuración, el rechazo de configuraciones
+  imposibles y truncadas, la igualdad de hash entre dos construcciones del mismo mundo, el reparto
+  de siete entidades por jugador y una partida de ocho clientes simulados durante cuatrocientos
+  ticks con órdenes de los ocho: el orden de comandos coincide, ningún cliente detecta
+  desincronización y los ocho mundos terminan con el mismo hash.
+- El conjunto completo suma 567 comprobaciones sin fallos.
 
 ## Decisiones tomadas
 
@@ -62,6 +74,7 @@ Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho
   marcar listo, con el estado de la sala replicado en pantalla.
 - Coordinador de partida que conecte `NetworkLink` con `LockstepSession` y `GameLoop`, incluido el
   reparto de identificadores de jugador y civilizaciones al empezar.
-- Prueba de ocho clientes con treinta minutos simulados sin desincronización.
+- Prueba de ocho clientes con treinta minutos simulados sin desincronización: ya hay una de
+  cuatrocientos ticks con ocho clientes, falta la de duración completa.
 - Reconexión de un cliente con restauración del estado por hash.
 - Chat y pings en la interfaz.

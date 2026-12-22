@@ -1,0 +1,136 @@
+class_name MatchBuilder
+extends RefCounted
+
+## Construye el mundo inicial de una partida a partir de su configuración. Es
+## determinista: dos clientes con el mismo `MatchConfig` obtienen el mismo mapa,
+## las mismas entidades y el mismo hash, que es la base del multijugador. No usa
+## nada de presentación ni aleatoriedad global.
+
+const VILLAGERS_PER_PLAYER: int = 6
+const STARTING_FOOD: int = 300
+const STARTING_WOOD: int = 300
+const STARTING_STONE: int = 100
+const STARTING_GOLD: int = 50
+const RESOURCE_PLAN := [
+	{&"kind": &"wood", &"amount": 400},
+	{&"kind": &"wood", &"amount": 400},
+	{&"kind": &"wood", &"amount": 400},
+	{&"kind": &"wood", &"amount": 400},
+	{&"kind": &"stone", &"amount": 300},
+	{&"kind": &"stone", &"amount": 300},
+	{&"kind": &"gold", &"amount": 200},
+]
+## Posiciones relativas alrededor del centro del mapa. Se usan enteros y una
+## tabla fija para que el reparto sea idéntico en cualquier plataforma.
+const START_OFFSETS := [
+	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1),
+	Vector2i(0, -2), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(2, 0),
+]
+
+
+static func build(config: MatchConfig) -> Dictionary:
+	if config == null or not config.validate().is_empty():
+		return {}
+	var state := GameState.new()
+	state.reset(config.seed_value)
+	var map := MapGenerator.generate(config.map_width, config.map_height, config.seed_value)
+	state.set_map(map)
+	var ids := config.player_ids()
+	var total := ids.size()
+	for index: int in range(total):
+		var player_id: int = ids[index]
+		var player := state.add_player(player_id, "Jugador %d" % player_id)
+		player.civilization = config.civilization_of(player_id)
+		for key: StringName in PlayerState.RESOURCE_KEYS:
+			player.set_resource(key, 0)
+		player.set_resource(&"food", STARTING_FOOD)
+		player.set_resource(&"wood", STARTING_WOOD)
+		player.set_resource(&"stone", STARTING_STONE)
+		player.set_resource(&"gold", STARTING_GOLD)
+		var start_cell := _start_cell(map, index, total)
+		_spawn_company(state, map, player_id, start_cell)
+	return {&"state": state, &"map": map}
+
+
+static func _start_cell(map: MapDef, index: int, total: int) -> int:
+	## Punto de partida en anillo alrededor del centro, desplazado para que ocho
+	## jugadores no compartan esquina, y corregido al punto transitable más
+	## cercano con una búsqueda en espiral determinista.
+	var center_x := map.width / 2
+	var center_y := map.height / 2
+	var radius := maxi(4, mini(map.width, map.height) / 4)
+	var slot: Vector2i = START_OFFSETS[index % START_OFFSETS.size()]
+	var scale := radius / 2 if total > 4 else radius
+	var ideal_x := clampi(center_x + slot.x * scale, 2, map.width - 3)
+	var ideal_y := clampi(center_y + slot.y * scale, 2, map.height - 3)
+	for ring: int in range(0, maxi(map.width, map.height)):
+		for offset_y: int in range(-ring, ring + 1):
+			for offset_x: int in range(-ring, ring + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != ring:
+					continue
+				var x := ideal_x + offset_x
+				var y := ideal_y + offset_y
+				if map.is_walkable_xy(x, y):
+					return map.index(x, y)
+	return map.index(center_x, center_y)
+
+
+static func _spawn_company(state: GameState, map: MapDef, player_id: int, origin_cell: int) -> void:
+	var center := map.world_center_raw(origin_cell)
+	Spawner.spawn_building(
+		state, player_id, &"centro_urbano", FixedVec2.from_raw(center.x, center.y)
+	)
+	var cells := _nearby_walkable_cells(map, origin_cell, VILLAGERS_PER_PLAYER + 1)
+	for index: int in range(1, cells.size()):
+		var spawn_center := map.world_center_raw(cells[index])
+		Spawner.spawn_unit(
+			state, player_id, &"aldeano", FixedVec2.from_raw(spawn_center.x, spawn_center.y)
+		)
+	_spawn_resource_cluster(state, map, origin_cell)
+
+
+static func _spawn_resource_cluster(state: GameState, map: MapDef, origin_cell: int) -> void:
+	var cells: Array = []
+	var radius := 5
+	while cells.size() < RESOURCE_PLAN.size() and radius <= 16:
+		for offset_y: int in range(-radius, radius + 1):
+			for offset_x: int in range(-radius, radius + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != radius:
+					continue
+				var x := map.cell_x(origin_cell) + offset_x
+				var y := map.cell_y(origin_cell) + offset_y
+				if not map.is_walkable_xy(x, y):
+					continue
+				cells.append(map.index(x, y))
+				if cells.size() >= RESOURCE_PLAN.size():
+					break
+		radius += 1
+	for index: int in range(mini(cells.size(), RESOURCE_PLAN.size())):
+		var plan: Dictionary = RESOURCE_PLAN[index]
+		var node_center := map.world_center_raw(cells[index])
+		Spawner.spawn_resource_node(
+			state, plan[&"kind"], FixedVec2.from_raw(node_center.x, node_center.y), plan[&"amount"]
+		)
+
+
+static func _nearby_walkable_cells(map: MapDef, center_cell: int, count: int) -> Array:
+	var cells: Array = []
+	if map.is_walkable_index(center_cell):
+		cells.append(center_cell)
+	var center_x := map.cell_x(center_cell)
+	var center_y := map.cell_y(center_cell)
+	var radius := 1
+	while cells.size() < count and radius <= 14:
+		for offset_y: int in range(-radius, radius + 1):
+			for offset_x: int in range(-radius, radius + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != radius:
+					continue
+				var x := center_x + offset_x
+				var y := center_y + offset_y
+				if not map.is_walkable_xy(x, y):
+					continue
+				cells.append(map.index(x, y))
+				if cells.size() >= count:
+					return cells
+		radius += 1
+	return cells

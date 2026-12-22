@@ -20,6 +20,7 @@ enum Kind {
 	PING = 8,
 	PONG = 9,
 	BYE = 10,
+	MATCH = 11,
 }
 
 ## Límites defensivos: un comando legítimo ocupa decenas de bytes.
