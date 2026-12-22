@@ -88,9 +88,9 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    tooltips con desglose, remapeo de teclas, escalado, modo daltónico, subtítulos y localización
    español e inglés. Ya están hechos en `LobbyScreen` los huecos de IA con dificultad y
    civilización, el campo de contraseña y el chat de la partida, la pantalla de ajustes con escala, modo daltónico,
-   audio, subtítulos y remapeo de teclas, y los tooltips con desglose de costes de `CostReport`; falta
-   el botón de ping, mostrar el resultado del diagnóstico de conectividad en la interfaz y el resto
-   de la fase.
+   audio, subtítulos y remapeo de teclas, y los tooltips con desglose de costes de `CostReport` y el diagnóstico de conectividad dentro de la sala; falta
+   el botón de ping y el resto de la fase (el diagnóstico de conectividad ya se ejecuta desde la sala
+   en segundo plano y muestra su resumen y consejos).
 2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
    red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
    extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los

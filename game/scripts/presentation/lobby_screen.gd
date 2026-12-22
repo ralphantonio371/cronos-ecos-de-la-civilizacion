@@ -45,7 +45,13 @@ var _chat_log: Label
 var _chat_edit: LineEdit
 var _chat_button: Button
 var _chat_lines: Array = []
+var _probe_button: Button
+var _diag_label: Label
+var _probe_thread: Thread = null
+var _probe_summary: String = ""
+var _probe_guidance: PackedStringArray = PackedStringArray()
 var _capture_path: String = ""
+var _demo_diagnosis: bool = false
 var _elapsed: float = 0.0
 
 
@@ -55,6 +61,8 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_args():
 		if argument.begins_with("--captura="):
 			_capture_path = argument.trim_prefix("--captura=")
+		elif argument == "--demo-diagnostico":
+			_demo_diagnosis = true
 	_build_ui()
 	discovery = LanDiscovery.new()
 	if not discovery.listen():
@@ -79,8 +87,8 @@ func _build_ui() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -600
 	panel.offset_right = 600
-	panel.offset_top = -380
-	panel.offset_bottom = 380
+	panel.offset_top = -400
+	panel.offset_bottom = 400
 	var style := StyleBoxFlat.new()
 	style.bg_color = PANEL_COLOR
 	style.border_color = Color(0.32, 0.52, 0.48, 0.9)
@@ -231,7 +239,7 @@ func _build_ui() -> void:
 	_chat_log = Label.new()
 	_chat_log.text = "El chat se activa cuando empieza la partida."
 	_chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_chat_log.custom_minimum_size = Vector2(0, 96)
+	_chat_log.custom_minimum_size = Vector2(0, 64)
 	_chat_log.add_theme_font_size_override("font_size", 13)
 	_chat_log.add_theme_color_override("font_color", MUTED_COLOR)
 	players_box.add_child(_chat_log)
@@ -264,6 +272,14 @@ func _build_ui() -> void:
 	_leave_button.text = "Salir de la sala"
 	_leave_button.pressed.connect(_on_leave_pressed)
 	footer.add_child(_leave_button)
+	_probe_button = Button.new()
+	_probe_button.text = "Probar conexión"
+	_probe_button.tooltip_text = (
+		"Comprueba si el puerto queda accesible desde internet con UPnP "
+		+ "y explica qué hacer si no."
+	)
+	_probe_button.pressed.connect(_on_probe_pressed)
+	footer.add_child(_probe_button)
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -271,7 +287,22 @@ func _build_ui() -> void:
 	_status.add_theme_color_override("font_color", MUTED_COLOR)
 	layout.add_child(_status)
 
+	_diag_label = Label.new()
+	_diag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_diag_label.add_theme_font_size_override("font_size", 13)
+	_diag_label.add_theme_color_override("font_color", MUTED_COLOR)
+	_diag_label.visible = false
+	layout.add_child(_diag_label)
+
 	_set_session_controls(false)
+	if _demo_diagnosis:
+		_set_status("UPnP no abrió el puerto 27015", TITLE_COLOR)
+		_diag_label.text = (
+			"· Activa UPnP en el router o abre el puerto 27015 a mano.\n"
+			+ "· Si estás en una red compartida, aloja la partida en otro equipo.\n"
+			+ "· En la misma red local puedes usar 192.168.1.40."
+		)
+		_diag_label.visible = true
 
 
 func _label(text: String) -> Label:
@@ -344,6 +375,7 @@ func _process(delta: float) -> void:
 	if session == null and discovery != null:
 		_rooms = discovery.poll(int(delta * 1000.0))
 		_refresh_rooms()
+	_poll_probe()
 	if session != null and session.started and session.network_match != null:
 		var state := session.network_match.state
 		_tick_label.text = "Partida en curso — tick %d, era máxima alcanzada %d" % [state.tick, _max_era(state)]
@@ -355,6 +387,47 @@ func _max_era(state: GameState) -> int:
 		var player: PlayerState = state.players[player_id]
 		best = maxi(best, player.era)
 	return best
+
+
+func _on_probe_pressed() -> void:
+	## El diagnóstico hace descubrimiento UPnP y puede tardar segundos, así que
+	## corre en un hilo y la interfaz sigue respondiendo mientras tanto.
+	if _probe_thread != null:
+		return
+	_probe_button.disabled = true
+	_diag_label.visible = false
+	_set_status("Comprobando la conexión. Puede tardar unos segundos.", MUTED_COLOR)
+	_probe_summary = ""
+	_probe_guidance = PackedStringArray()
+	_probe_thread = Thread.new()
+	_probe_thread.start(_probe_worker.bind(int(_port_spin.value)))
+
+
+func _probe_worker(port: int) -> void:
+	var diagnosis := ConnectivityTest.new()
+	diagnosis.test(port)
+	_probe_summary = diagnosis.summary()
+	_probe_guidance = diagnosis.guidance()
+
+
+func _poll_probe() -> void:
+	if _probe_thread == null or _probe_thread.is_alive():
+		return
+	_probe_thread.wait_to_finish()
+	_probe_thread = null
+	_probe_button.disabled = false
+	_set_status(_probe_summary, TITLE_COLOR)
+	var lines := PackedStringArray()
+	for step: String in _probe_guidance:
+		lines.append("· %s" % step)
+	_diag_label.text = "\n".join(lines)
+	_diag_label.visible = not lines.is_empty()
+
+
+func _exit_tree() -> void:
+	if _probe_thread != null:
+		_probe_thread.wait_to_finish()
+		_probe_thread = null
 
 
 func _refresh_rooms() -> void:
@@ -534,6 +607,14 @@ func _on_leave_pressed() -> void:
 	session.queue_free()
 	session = null
 	_set_session_controls(false)
+	if _demo_diagnosis:
+		_set_status("UPnP no abrió el puerto 27015", TITLE_COLOR)
+		_diag_label.text = (
+			"· Activa UPnP en el router o abre el puerto 27015 a mano.\n"
+			+ "· Si estás en una red compartida, aloja la partida en otro equipo.\n"
+			+ "· En la misma red local puedes usar 192.168.1.40."
+		)
+		_diag_label.visible = true
 	_ready_check.button_pressed = false
 	_ready_check.disabled = false
 	_create_button.disabled = false
