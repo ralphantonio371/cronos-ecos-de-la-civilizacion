@@ -25,6 +25,7 @@ enum Kind {
 	RESYNC_BEGIN = 13,
 	RESYNC_CHUNK = 14,
 	RESYNC_END = 15,
+	AI_SLOTS = 16,
 }
 
 ## Límites defensivos: un comando legítimo ocupa decenas de bytes.
@@ -245,6 +246,65 @@ static func decode_lobby(bytes: PackedByteArray) -> Array:
 			civ = (buffer.get_data(size)[1] as PackedByteArray).get_string_from_utf8()
 		players.append({&"player_id": player_id, &"civ": civ, &"ready": ready})
 	return players
+
+
+static func encode_ai_slots(slots: Array) -> PackedByteArray:
+	## Cada entrada es un diccionario con difficulty y civ. El anfitrión difunde
+	## los huecos de IA para que todos vean la misma sala antes de empezar.
+	var buffer := StreamPeerBuffer.new()
+	buffer.put_8(VERSION)
+	buffer.put_8(Kind.AI_SLOTS)
+	var count := mini(slots.size(), MAX_SLOTS)
+	buffer.put_8(count)
+	for index in range(count):
+		var entry: Dictionary = slots[index]
+		var civ := String(entry.get(&"civ", "")).to_utf8_buffer()
+		var difficulty := String(entry.get(&"difficulty", "")).to_utf8_buffer()
+		if civ.size() > MAX_TEXT_BYTES:
+			civ = civ.slice(0, MAX_TEXT_BYTES)
+		if difficulty.size() > MAX_TEXT_BYTES:
+			difficulty = difficulty.slice(0, MAX_TEXT_BYTES)
+		buffer.put_8(1 if not civ.is_empty() else 0)
+		buffer.put_32(civ.size())
+		buffer.put_data(civ)
+		buffer.put_32(difficulty.size())
+		buffer.put_data(difficulty)
+	return buffer.data_array
+
+
+static func decode_ai_slots(bytes: PackedByteArray) -> Array:
+	var buffer := StreamPeerBuffer.new()
+	buffer.data_array = bytes
+	if not _header_ok(buffer, Kind.AI_SLOTS):
+		return []
+	if buffer.get_available_bytes() < 2:
+		return []
+	var count := buffer.get_8()
+	if count > MAX_SLOTS or buffer.get_available_bytes() < 0:
+		return []
+	var slots: Array = []
+	for _index in range(count):
+		if buffer.get_available_bytes() < 9:
+			return []
+		var has_civ := buffer.get_8() != 0
+		var civ_size := buffer.get_32()
+		if civ_size < 0 or civ_size > MAX_TEXT_BYTES or buffer.get_available_bytes() < civ_size:
+			return []
+		var civ := ""
+		if civ_size > 0:
+			civ = (buffer.get_data(civ_size)[1] as PackedByteArray).get_string_from_utf8()
+		if buffer.get_available_bytes() < 4:
+			return []
+		var difficulty_size := buffer.get_32()
+		if difficulty_size < 0 or difficulty_size > MAX_TEXT_BYTES or buffer.get_available_bytes() < difficulty_size:
+			return []
+		var difficulty := ""
+		if difficulty_size > 0:
+			difficulty = (buffer.get_data(difficulty_size)[1] as PackedByteArray).get_string_from_utf8()
+		if not has_civ or civ.is_empty():
+			return []
+		slots.append({&"civ": civ, &"difficulty": difficulty})
+	return slots
 
 
 static func encode_simple(kind: int, player_id: int = 0, value: int = 0) -> PackedByteArray:

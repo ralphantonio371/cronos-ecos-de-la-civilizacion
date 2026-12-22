@@ -254,3 +254,21 @@ static func run(t: TestContext) -> void:
 			t.eq(String(found[0][&"ip"]), "127.0.0.1", "el anuncio conserva la dirección")
 	host.stop()
 	client.stop()
+
+	t.begin("Red: los huecos de IA viajan con la sala")
+	var ai_slots: Array = [
+		{&"difficulty": &"dificil", &"civ": &"romanos"},
+		{&"difficulty": &"legendaria", &"civ": &"egipcios"},
+	]
+	var encoded_slots := NetPacket.encode_ai_slots(ai_slots)
+	var decoded_slots := NetPacket.decode_ai_slots(encoded_slots)
+	t.eq(decoded_slots.size(), 2, "los dos huecos sobreviven al viaje")
+	t.eq(String(decoded_slots[0][&"difficulty"]), "dificil", "la dificultad se conserva")
+	t.eq(String(decoded_slots[0][&"civ"]), "romanos", "la civilización se conserva")
+	t.eq(String(decoded_slots[1][&"difficulty"]), "legendaria", "el segundo hueco mantiene su dificultad")
+	t.eq(NetPacket.peek_kind(encoded_slots), NetPacket.Kind.AI_SLOTS, "el paquete se identifica")
+	t.eq(NetPacket.decode_ai_slots(PackedByteArray()).size(), 0, "un paquete vacío no devuelve huecos")
+	t.eq(NetPacket.decode_ai_slots(NetPacket.encode_simple(NetPacket.Kind.READY)).size(), 0, "otro tipo no se confunde")
+	t.eq(NetPacket.decode_ai_slots(NetPacket.encode_ai_slots([])).size(), 0, "una sala sin IA no inventa huecos")
+	var long_slots: Array = [{&"difficulty": "x".repeat(NetPacket.MAX_TEXT_BYTES + 20), &"civ": &"romanos"}]
+	t.eq(NetPacket.decode_ai_slots(NetPacket.encode_ai_slots(long_slots)).size(), 1, "un texto largo se recorta sin romper")

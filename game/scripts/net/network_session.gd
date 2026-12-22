@@ -33,6 +33,9 @@ var match_config: MatchConfig
 ## Contraseña opcional de la sala. Vacía significa sala abierta.
 var host_password: String = ""
 var upnp_mapper: UpnpPortMapper = null
+## Huecos de IA de la sala. Solo el anfitrión los modifica; los clientes reciben
+## la lista para ver la misma sala antes de empezar.
+var ai_slots: Array = []
 
 var _peer_to_player: Dictionary = {}
 var _player_to_peer: Dictionary = {}
@@ -201,6 +204,10 @@ func _on_packet(sender: int, bytes: PackedByteArray) -> void:
 		NetPacket.Kind.LOBBY:
 			if not is_host and lobby != null:
 				lobby.apply_packet(bytes)
+		NetPacket.Kind.AI_SLOTS:
+			if not is_host:
+				ai_slots = NetPacket.decode_ai_slots(bytes)
+				lobby_changed.emit()
 		NetPacket.Kind.MATCH:
 			if not is_host:
 				_start_client_match(bytes)
@@ -250,6 +257,8 @@ func _handle_hello(sender: int, bytes: PackedByteArray) -> void:
 		lobby.set_civilization(player_id, civ_id)
 	link.send_to_peer(sender, NetPacket.encode_simple(NetPacket.Kind.WELCOME, player_id))
 	link.broadcast(lobby.to_packet())
+	if not ai_slots.is_empty():
+		link.send_to_peer(sender, NetPacket.encode_ai_slots(ai_slots))
 
 
 func _handle_ready(sender: int, bytes: PackedByteArray) -> void:
@@ -274,6 +283,16 @@ func _start_host_match() -> void:
 		if not config.add_player(player_id, "Jugador %d" % player_id, lobby.civilization_of(player_id)):
 			_fail("No se pudo preparar la partida")
 			return
+	var next_ai_id := 1
+	for slot: Dictionary in ai_slots:
+		while config.player_ids().has(next_ai_id):
+			next_ai_id += 1
+		var difficulty := StringName(slot.get(&"difficulty", AIPlayer.DEFAULT_DIFFICULTY))
+		var ai_name := "IA %s" % AIPlayer.difficulty_name(difficulty)
+		if not config.add_player(next_ai_id, ai_name, slot.get(&"civ", &"egipcios") as StringName, true, difficulty):
+			_fail("No se pudo preparar la partida")
+			return
+		next_ai_id += 1
 	network_match = NetworkMatch.new()
 	if not network_match.setup(config, local_player_id, true):
 		_fail("No se pudo construir el mundo")
@@ -335,6 +354,38 @@ func _relay(sender: int, bytes: PackedByteArray) -> void:
 		if peer_id == sender or peer_id == 1:
 			continue
 		link.send_to_peer(peer_id, bytes)
+
+
+func add_ai_slot(difficulty: StringName = AIPlayer.DEFAULT_DIFFICULTY, civ_id: StringName = &"egipcios") -> bool:
+	## Añade un hueco de IA. Solo el anfitrión, solo antes de empezar y sin pasar
+	## del máximo de jugadores contando humanos y bots.
+	if not is_host or started or lobby == null:
+		return false
+	if not AIPlayer.difficulty_ids().has(difficulty) or GameData.civilization(civ_id) == null:
+		return false
+	if lobby.player_ids().size() + ai_slots.size() >= lobby.max_players:
+		return false
+	ai_slots.append({&"difficulty": difficulty, &"civ": civ_id})
+	_broadcast_ai_slots()
+	return true
+
+
+func remove_ai_slot(index: int = -1) -> bool:
+	## Quita un hueco de IA por posición; sin índice quita el último.
+	if not is_host or started or ai_slots.is_empty():
+		return false
+	var target := index if index >= 0 else ai_slots.size() - 1
+	if target < 0 or target >= ai_slots.size():
+		return false
+	ai_slots.remove_at(target)
+	_broadcast_ai_slots()
+	return true
+
+
+func _broadcast_ai_slots() -> void:
+	if link != null:
+		link.broadcast(NetPacket.encode_ai_slots(ai_slots))
+	lobby_changed.emit()
 
 
 func set_ready(ready: bool) -> void:

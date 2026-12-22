@@ -21,6 +21,12 @@ var _name_edit: LineEdit
 var _civ_option: OptionButton
 var _civ_ids: Array = []
 var _port_spin: SpinBox
+var _password_edit: LineEdit
+var _ai_diff_option: OptionButton
+var _ai_civ_option: OptionButton
+var _ai_civ_ids: Array = []
+var _add_ai_button: Button
+var _remove_ai_button: Button
 var _ip_edit: LineEdit
 var _room_name_edit: LineEdit
 var _room_list: ItemList
@@ -33,6 +39,10 @@ var _create_button: Button
 var _join_button: Button
 var _leave_button: Button
 var _tick_label: Label
+var _chat_log: Label
+var _chat_edit: LineEdit
+var _chat_button: Button
+var _chat_lines: Array = []
 var _capture_path: String = ""
 var _elapsed: float = 0.0
 
@@ -117,6 +127,14 @@ func _build_ui() -> void:
 	_port_spin.value = NetworkSession.DEFAULT_PORT
 	_port_spin.custom_minimum_size = Vector2(120, 0)
 	config_row.add_child(_port_spin)
+	config_row.add_child(_label("Contraseña"))
+	_password_edit = LineEdit.new()
+	_password_edit.secret = true
+	_password_edit.placeholder_text = "opcional"
+	_password_edit.max_length = 64
+	_password_edit.custom_minimum_size = Vector2(140, 0)
+	_password_edit.tooltip_text = "Si la escribes al crear la sala, los jugadores deberán repetirla para entrar."
+	config_row.add_child(_password_edit)
 
 	var action_row := HBoxContainer.new()
 	action_row.add_theme_constant_override("separation", 12)
@@ -144,6 +162,28 @@ func _build_ui() -> void:
 	back.pressed.connect(_on_back_pressed)
 	action_row.add_child(back)
 
+	var ai_row := HBoxContainer.new()
+	ai_row.add_theme_constant_override("separation", 8)
+	layout.add_child(ai_row)
+	ai_row.add_child(_label("IA"))
+	_ai_diff_option = OptionButton.new()
+	_ai_diff_option.custom_minimum_size = Vector2(160, 0)
+	_fill_difficulties()
+	ai_row.add_child(_ai_diff_option)
+	ai_row.add_child(_label("Civilización de la IA"))
+	_ai_civ_option = OptionButton.new()
+	_ai_civ_option.custom_minimum_size = Vector2(200, 0)
+	_fill_ai_civilizations()
+	ai_row.add_child(_ai_civ_option)
+	_add_ai_button = Button.new()
+	_add_ai_button.text = "Añadir IA"
+	_add_ai_button.pressed.connect(_on_add_ai_pressed)
+	ai_row.add_child(_add_ai_button)
+	_remove_ai_button = Button.new()
+	_remove_ai_button.text = "Quitar última IA"
+	_remove_ai_button.pressed.connect(_on_remove_ai_pressed)
+	ai_row.add_child(_remove_ai_button)
+
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14)
@@ -155,7 +195,7 @@ func _build_ui() -> void:
 	rooms_box.add_child(_label("Salas en la red local"))
 	_room_list = ItemList.new()
 	_room_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_room_list.custom_minimum_size = Vector2(420, 260)
+	_room_list.custom_minimum_size = Vector2(420, 200)
 	_room_list.item_activated.connect(_on_room_activated)
 	rooms_box.add_child(_room_list)
 	var hint := Label.new()
@@ -178,6 +218,28 @@ func _build_ui() -> void:
 	_tick_label.add_theme_font_size_override("font_size", 13)
 	_tick_label.add_theme_color_override("font_color", MUTED_COLOR)
 	players_box.add_child(_tick_label)
+
+	players_box.add_child(_label("Chat de la partida"))
+	_chat_log = Label.new()
+	_chat_log.text = "El chat se activa cuando empieza la partida."
+	_chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_chat_log.custom_minimum_size = Vector2(0, 96)
+	_chat_log.add_theme_font_size_override("font_size", 13)
+	_chat_log.add_theme_color_override("font_color", MUTED_COLOR)
+	players_box.add_child(_chat_log)
+	var chat_row := HBoxContainer.new()
+	chat_row.add_theme_constant_override("separation", 6)
+	players_box.add_child(chat_row)
+	_chat_edit = LineEdit.new()
+	_chat_edit.placeholder_text = "Mensaje"
+	_chat_edit.max_length = NetPacket.MAX_TEXT_BYTES
+	_chat_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chat_edit.text_submitted.connect(func(_text: String) -> void: _on_chat_sent())
+	chat_row.add_child(_chat_edit)
+	_chat_button = Button.new()
+	_chat_button.text = "Enviar"
+	_chat_button.pressed.connect(_on_chat_sent)
+	chat_row.add_child(_chat_button)
 
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 10)
@@ -222,6 +284,39 @@ func _fill_civilizations() -> void:
 		_civ_option.add_item(civ.display_name)
 	if _civ_option.item_count > 0:
 		_civ_option.select(0)
+
+
+func _fill_difficulties() -> void:
+	for difficulty: StringName in AIPlayer.difficulty_ids():
+		_ai_diff_option.add_item(AIPlayer.difficulty_name(difficulty))
+	_ai_diff_option.select(maxi(0, AIPlayer.difficulty_ids().find(AIPlayer.DEFAULT_DIFFICULTY)))
+
+
+func _fill_ai_civilizations() -> void:
+	var civs: Array = GameData.civilizations().values()
+	civs.sort_custom(func(a: CivilizationDef, b: CivilizationDef) -> bool:
+		return a.display_name < b.display_name
+	)
+	for civ: CivilizationDef in civs:
+		_ai_civ_ids.append(civ.id)
+		_ai_civ_option.add_item(civ.display_name)
+	if _ai_civ_option.item_count > 0:
+		_ai_civ_option.select(0)
+
+
+func _selected_ai_difficulty() -> StringName:
+	var ids := AIPlayer.difficulty_ids()
+	var index := _ai_diff_option.selected
+	if index < 0 or index >= ids.size():
+		return AIPlayer.DEFAULT_DIFFICULTY
+	return ids[index] as StringName
+
+
+func _selected_ai_civ() -> StringName:
+	var index := _ai_civ_option.selected
+	if index < 0 or index >= _ai_civ_ids.size():
+		return &"egipcios"
+	return _ai_civ_ids[index] as StringName
 
 
 func _selected_civ() -> StringName:
@@ -282,6 +377,7 @@ func _new_session() -> NetworkSession:
 	created.session_failed.connect(_on_session_failed)
 	created.player_joined.connect(func(_id: int) -> void: _refresh_players())
 	created.player_left.connect(func(_id: int) -> void: _refresh_players())
+	created.chat_received.connect(_on_chat_received)
 	return created
 
 
@@ -293,7 +389,7 @@ func _on_create_pressed() -> void:
 	var room_name := _room_name_edit.text.strip_edges()
 	if room_name.is_empty():
 		room_name = "Sala CRONOS"
-	if not session.host(int(_port_spin.value), room_name, _selected_civ()):
+	if not session.host(int(_port_spin.value), room_name, _selected_civ(), NetworkSession.MAX_PLAYERS, _password_edit.text):
 		_set_status(session.last_error, WARN_COLOR)
 		session.queue_free()
 		session = null
@@ -311,7 +407,7 @@ func _on_join_pressed() -> void:
 		address = "127.0.0.1"
 	session = _new_session()
 	session.auto_start = false
-	if not session.join(address, int(_port_spin.value), _selected_civ()):
+	if not session.join(address, int(_port_spin.value), _selected_civ(), _password_edit.text):
 		_set_status(session.last_error, WARN_COLOR)
 		session.queue_free()
 		session = null
@@ -338,7 +434,61 @@ func _refresh_players() -> void:
 		row.add_theme_font_size_override("font_size", 15)
 		row.add_theme_color_override("font_color", OK_COLOR if ready else TITLE_COLOR)
 		_player_list.add_child(row)
+	for slot: Dictionary in session.ai_slots:
+		var ai_civ := GameData.civilization(slot.get(&"civ", &"egipcios") as StringName)
+		var ai_civ_name := ai_civ.display_name if ai_civ != null else String(slot.get(&"civ", ""))
+		var difficulty := StringName(slot.get(&"difficulty", AIPlayer.DEFAULT_DIFFICULTY))
+		var ai_row_label := Label.new()
+		ai_row_label.text = "IA — %s — %s" % [ai_civ_name, AIPlayer.difficulty_name(difficulty)]
+		ai_row_label.add_theme_font_size_override("font_size", 15)
+		ai_row_label.add_theme_color_override("font_color", MUTED_COLOR)
+		_player_list.add_child(ai_row_label)
 	_start_button.disabled = not session.is_host
+	var can_edit_ai := session.is_host and not session.started
+	_add_ai_button.disabled = not can_edit_ai
+	_remove_ai_button.disabled = not can_edit_ai or session.ai_slots.is_empty()
+
+
+func _on_add_ai_pressed() -> void:
+	if session == null:
+		return
+	if not session.add_ai_slot(_selected_ai_difficulty(), _selected_ai_civ()):
+		_set_status("No se puede añadir la IA: la sala está llena o la partida ya empezó.", WARN_COLOR)
+		return
+	_refresh_players()
+	_set_status("IA añadida a la sala.", OK_COLOR)
+
+
+func _on_remove_ai_pressed() -> void:
+	if session == null:
+		return
+	if not session.remove_ai_slot():
+		_set_status("No hay ninguna IA que quitar.", WARN_COLOR)
+		return
+	_refresh_players()
+	_set_status("IA retirada de la sala.", MUTED_COLOR)
+
+
+func _on_chat_sent() -> void:
+	if session == null or not session.started:
+		_set_status("El chat se activa cuando empieza la partida.", WARN_COLOR)
+		return
+	var text := _chat_edit.text.strip_edges()
+	if text.is_empty():
+		return
+	session.send_chat(text)
+	_chat_edit.text = ""
+
+
+func _on_chat_received(player_id: int, text: String) -> void:
+	var author := "Tú" if player_id == session.local_player_id else "Jugador %d" % player_id
+	if session.match_config != null and session.match_config.is_ai(player_id):
+		author = "IA"
+	_chat_lines.append("%s: %s" % [author, text])
+	while _chat_lines.size() > 8:
+		_chat_lines.pop_front()
+	_chat_log.text = "\n".join(_chat_lines)
+	_chat_log.add_theme_color_override("font_color", TITLE_COLOR)
 
 
 func _on_ready_toggled(pressed: bool) -> void:
@@ -394,6 +544,13 @@ func _set_session_controls(active: bool) -> void:
 	_name_edit.editable = not active
 	_civ_option.disabled = active
 	_port_spin.editable = not active
+	_password_edit.editable = not active
+	_add_ai_button.disabled = active
+	_remove_ai_button.disabled = true
+	_ai_diff_option.disabled = active
+	_ai_civ_option.disabled = active
+	_chat_button.disabled = not active
+	_chat_edit.editable = active
 
 
 func _set_status(text: String, color: Color) -> void:

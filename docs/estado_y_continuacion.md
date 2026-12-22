@@ -21,7 +21,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1096 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 1105 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -86,10 +86,9 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 
 1. Fase 10, interfaz y accesibilidad: pantallas de menú completas, interfaz de partida completa,
    tooltips con desglose, remapeo de teclas, escalado, modo daltónico, subtítulos y localización
-   español e inglés. Antes de cerrarla hay que exponer los huecos de IA en `LobbyScreen` (botón para
-   añadir una IA, selector de dificultad y paso a `MatchConfig`: la configuración, la serialización y
-   la ejecución en red ya funcionan), añadir el campo de contraseña al alojar, mostrar el resultado
-   del diagnóstico de conectividad y la caja de chat con su botón de ping, que ya viajan por la red.
+   español e inglés. Ya están hechos en `LobbyScreen` los huecos de IA con dificultad y
+   civilización, el campo de contraseña y el chat de la partida; falta el botón de ping, mostrar el
+   resultado del diagnóstico de conectividad en la interfaz y el resto de la fase.
 2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
    red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
    extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los
