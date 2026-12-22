@@ -34,6 +34,10 @@ Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho
   puntos de partida en anillo con búsqueda determinista del punto transitable más cercano, coloca
   centro urbano, seis aldeanos y los nodos de recursos de cada jugador, y aplica su civilización
   antes de crear entidades para que las bonificaciones cuenten desde el primer tick.
+- `NetworkMatch`: coordinador que une configuración, mundo, bucle de simulación y sesión de
+  bloqueo. Entrega y recibe lotes, hashes y chat, prepara cada tick aunque no haya órdenes y solo
+  avanza cuando están todos los clientes. Al no depender de sockets, se prueba con clientes
+  simulados y se conecta a ENet sin cambiar su lógica.
 - `NetworkLink`: transporte sobre ENet que solo mueve bytes, con canales fiables. El cliente habla
   siempre con el anfitrión y el anfitrión puede difundir. Al no interpretar comandos, el mismo
   núcleo de sincronización sirve para LAN, internet y pruebas con clientes simulados.
@@ -54,7 +58,10 @@ Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho
   de siete entidades por jugador y una partida de ocho clientes simulados durante cuatrocientos
   ticks con órdenes de los ocho: el orden de comandos coincide, ningún cliente detecta
   desincronización y los ocho mundos terminan con el mismo hash.
-- El conjunto completo suma 567 comprobaciones sin fallos.
+- El coordinador se prueba con dos clientes reales simulados durante ochenta ticks: ambos
+  construyen el mismo mundo, el chat llega, ninguno avanza sin el lote del otro y terminan con el
+  mismo hash sin desincronizaciones.
+- El conjunto completo suma 738 comprobaciones sin fallos.
 
 ## Decisiones tomadas
 

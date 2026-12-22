@@ -170,6 +170,48 @@ static func run(t: TestContext) -> void:
 		distinct[value] = true
 	t.eq(distinct.size(), 1, "los ocho mundos terminan con el mismo hash")
 
+	t.begin("Partida: el coordinador de red une sala, mundo y simulación")
+	var pair := _config(2, 777, 40)
+	var host_match := NetworkMatch.new()
+	var client_match := NetworkMatch.new()
+	t.ok(host_match.setup(pair, 1), "el anfitrión arranca su partida")
+	t.ok(client_match.setup(pair, 2), "el cliente arranca la suya")
+	t.ok(host_match.state.compute_hash() == client_match.state.compute_hash(), "ambos empiezan con el mismo estado")
+	t.ok(not host_match.advance_one_tick(), "sin lote del otro cliente no se puede avanzar")
+	var chat_bytes := host_match.send_chat("hola desde el anfitrión")
+	t.ok(client_match.receive_packet(1, chat_bytes), "el chat se entrega al cliente")
+	t.eq(client_match.chat_log.size(), 1, "el cliente guarda el mensaje")
+	t.eq(String(client_match.chat_log[0][&"text"]), "hola desde el anfitrión", "el texto del chat llega intacto")
+	var unit_host := _first_unit(host_match.state, 1)
+	var network_desyncs := 0
+	for tick: int in range(80):
+		host_match.prepare_tick(tick)
+		client_match.prepare_tick(tick)
+		if tick == 20:
+			var move := MoveEntityCommand.new()
+			move.entity_id = unit_host
+			move.target = FixedVec2.from_ints(18, 22)
+			host_match.queue_command(move)
+		var host_packet := host_match.outbound_batch(tick)
+		var client_packet := client_match.outbound_batch(tick)
+		if not host_packet.is_empty():
+			client_match.receive_packet(1, host_packet)
+		if not client_packet.is_empty():
+			host_match.receive_packet(2, client_packet)
+		t.ok(host_match.advance_one_tick(), "el anfitrión avanza el tick %d" % tick)
+		t.ok(client_match.advance_one_tick(), "el cliente avanza el tick %d" % tick)
+		if host_match.should_send_hash():
+			var host_hash := host_match.local_hash_packet()
+			var client_hash := client_match.local_hash_packet()
+			client_match.receive_packet(1, host_hash)
+			host_match.receive_packet(2, client_hash)
+			if host_match.state.compute_hash() != client_match.state.compute_hash():
+				network_desyncs += 1
+	t.eq(network_desyncs, 0, "los estados del anfitrión y del cliente no divergen")
+	t.eq(host_match.desync_ticks.size(), 0, "el coordinador no registra desincronizaciones")
+	t.eq(client_match.desync_ticks.size(), 0, "el cliente tampoco")
+	t.eq(host_match.state.compute_hash(), client_match.state.compute_hash(), "el coordinador termina sincronizado")
+
 
 static func _first_unit(state: GameState, player_id: int) -> int:
 	for entity_id: int in state.sorted_entity_ids():
