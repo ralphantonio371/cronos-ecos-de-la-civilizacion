@@ -43,7 +43,7 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_hint.add_theme_constant_override("shadow_offset_x", 2)
 	_hint.add_theme_constant_override("shadow_offset_y", 2)
-	_hint.text = "Clic izquierdo: seleccionar  |  Clic derecho: mover, recolectar o atacar  |  A/S/D/F: aldeano, guerrero, arquero, lancero  |  WASD: cámara  |  Rueda: zoom"
+	_hint.text = Locale.t(&"hud.hint")
 	add_child(_hint)
 
 	var selection_panel := PanelContainer.new()
@@ -64,13 +64,13 @@ func _ready() -> void:
 	selection_box.add_theme_constant_override("separation", 4)
 	selection_panel.add_child(selection_box)
 	_selection_title = Label.new()
-	_selection_title.text = "Nada seleccionado"
+	_selection_title.text = Locale.t(&"hud.nothing_selected")
 	_selection_title.add_theme_font_size_override("font_size", 15)
 	_selection_title.add_theme_color_override("font_color", Color(0.95, 0.93, 0.84))
 	_selection_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	selection_box.add_child(_selection_title)
 	_selection_body = Label.new()
-	_selection_body.text = "Haz clic en una unidad o edificio para ver sus datos."
+	_selection_body.text = Locale.t(&"hud.click_hint")
 	_selection_body.add_theme_font_size_override("font_size", 12)
 	_selection_body.add_theme_color_override("font_color", Color(0.72, 0.80, 0.78))
 	_selection_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -105,8 +105,8 @@ func update_selection(entity_ids: Array, state: GameState) -> void:
 	if _selection_title == null or _selection_body == null:
 		return
 	if state == null or entity_ids.is_empty():
-		_selection_title.text = "Nada seleccionado"
-		_selection_body.text = "Haz clic en una unidad o edificio para ver sus datos."
+		_selection_title.text = Locale.t(&"hud.nothing_selected")
+		_selection_body.text = Locale.t(&"hud.click_hint")
 		return
 	var alive: Array = []
 	for entity_id: int in entity_ids:
@@ -116,16 +116,16 @@ func update_selection(entity_ids: Array, state: GameState) -> void:
 		if entity.is_alive():
 			alive.append(entity)
 	if alive.is_empty():
-		_selection_title.text = "Nada seleccionado"
-		_selection_body.text = "Las unidades seleccionadas ya no están en el mapa."
+		_selection_title.text = Locale.t(&"hud.nothing_selected")
+		_selection_body.text = Locale.t(&"hud.selection_gone")
 		return
 	if alive.size() == 1:
 		var entity: SimEntity = alive[0]
-		_selection_title.text = "%s — %d/%d PV" % [
+		_selection_title.text = Locale.t(&"hud.unit_health", [
 			_entity_name(entity),
 			entity.hp,
 			entity.max_hp,
-		]
+		])
 		_selection_body.text = _entity_detail(entity)
 		return
 	var counts: Dictionary = {}
@@ -137,7 +137,7 @@ func update_selection(entity_ids: Array, state: GameState) -> void:
 	var parts := PackedStringArray()
 	for key: String in names:
 		parts.append("%s ×%d" % [key, int(counts[key])])
-	_selection_title.text = "%d unidades seleccionadas" % alive.size()
+	_selection_title.text = Locale.t(&"hud.units_selected", [alive.size()])
 	_selection_body.text = ", ".join(parts)
 
 

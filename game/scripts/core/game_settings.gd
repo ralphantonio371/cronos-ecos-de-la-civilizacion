@@ -77,6 +77,7 @@ var subtitles: bool = true
 var master_volume: int = 80
 var music_volume: int = 70
 var sfx_volume: int = 80
+var language: String = Locale.DEFAULT_LANGUAGE
 var bindings: Dictionary = {}
 
 
@@ -100,6 +101,7 @@ func reset() -> void:
 	master_volume = 80
 	music_volume = 70
 	sfx_volume = 80
+	language = Locale.DEFAULT_LANGUAGE
 	bindings = DEFAULT_BINDINGS.duplicate()
 
 
@@ -120,6 +122,7 @@ func apply() -> void:
 	_apply_volume(&"Master", master_volume)
 	_apply_volume(&"Music", music_volume)
 	_apply_volume(&"SFX", sfx_volume)
+	Locale.set_language(language)
 	apply_bindings()
 
 
@@ -198,6 +201,7 @@ func to_dictionary() -> Dictionary:
 		&"master_volume": master_volume,
 		&"music_volume": music_volume,
 		&"sfx_volume": sfx_volume,
+		&"language": language,
 		&"bindings": key_names,
 	}
 
@@ -210,6 +214,7 @@ func save_to(path: String = FILE_PATH) -> bool:
 	config.set_value("audio", "master_volume", master_volume)
 	config.set_value("audio", "music_volume", music_volume)
 	config.set_value("audio", "sfx_volume", sfx_volume)
+	config.set_value("interfaz", "language", language)
 	for action: StringName in bindings.keys():
 		config.set_value("teclas", String(action), int(bindings[action]))
 	return config.save(path) == OK
@@ -229,6 +234,8 @@ func load_from(path: String = FILE_PATH) -> bool:
 	master_volume = clamp_volume(int(config.get_value("audio", "master_volume", master_volume)))
 	music_volume = clamp_volume(int(config.get_value("audio", "music_volume", music_volume)))
 	sfx_volume = clamp_volume(int(config.get_value("audio", "sfx_volume", sfx_volume)))
+	var saved_language := String(config.get_value("interfaz", "language", language))
+	language = saved_language if Locale.is_supported(saved_language) else Locale.DEFAULT_LANGUAGE
 	var loaded := {}
 	for action: StringName in DEFAULT_BINDINGS.keys():
 		var value := int(config.get_value("teclas", String(action), int(DEFAULT_BINDINGS[action])))

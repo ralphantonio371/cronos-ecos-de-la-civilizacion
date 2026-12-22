@@ -52,23 +52,23 @@ func _build_ui() -> void:
 	panel.add_child(layout)
 
 	var title := Label.new()
-	title.text = "Pausa"
+	title.text = Locale.t(&"pause.title")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", TITLE_COLOR)
 	layout.add_child(title)
 
 	var hint := Label.new()
-	hint.text = "La partida está detenida. Nada avanza mientras este menú esté abierto."
+	hint.text = Locale.t(&"pause.hint")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", MUTED_COLOR)
 	layout.add_child(hint)
 
-	layout.add_child(_button("Continuar", _on_resume_pressed))
-	layout.add_child(_button("Ajustes", _on_settings_pressed))
-	layout.add_child(_button("Volver al menú", _on_menu_pressed))
+	layout.add_child(_button(Locale.t(&"pause.resume"), _on_resume_pressed))
+	layout.add_child(_button(Locale.t(&"pause.settings"), _on_settings_pressed))
+	layout.add_child(_button(Locale.t(&"pause.menu"), _on_menu_pressed))
 
 
 func _button(text: String, handler: Callable) -> Button:

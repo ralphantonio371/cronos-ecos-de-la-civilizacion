@@ -93,7 +93,8 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    viajan por la red y se dibujan en el minimapa); el menú principal con Jugar, Multijugador, Ajustes y Salir; la pausa dentro de la partida con
    Continuar, Ajustes y Volver al menú, el panel de selección con nombre, vida, ataque y carga, la barra de recursos con población y la tarjeta de órdenes
    (`CommandCard`) que lista lo que produce el edificio seleccionado, con su coste ajustado por civilización, su tooltip y el botón que encola la unidad;
-   falta la localización español e inglés, el menú de construcción y el resto de la fase.
+   la localización con `Locale` (catálogo español e inglés, idioma en los ajustes y menú principal, pausa, HUD, barra de recursos y tarjeta de órdenes ya traducidos;
+   los textos internos de la pantalla de ajustes y los nombres de unidades y edificios siguen en español) y falta el menú de construcción y el resto de la fase.
 2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
    red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
    extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los

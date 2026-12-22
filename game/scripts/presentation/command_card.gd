@@ -36,7 +36,7 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 6)
 	add_child(box)
 	_title = Label.new()
-	_title.text = "Órdenes"
+	_title.text = Locale.t(&"orders.title")
 	_title.add_theme_font_size_override("font_size", 13)
 	_title.add_theme_color_override("font_color", MUTED_COLOR)
 	box.add_child(_title)
@@ -67,16 +67,16 @@ func update_from(state: GameState, selected_ids: Array) -> void:
 		child.queue_free()
 	_buttons.clear()
 	if building_id == 0:
-		_title.text = "Selecciona un edificio para ver sus órdenes"
+		_title.text = Locale.t(&"orders.select_building")
 		_resize_wait = 2
 		return
 	var entity: SimEntity = state.entities.get(building_id)
 	var definition: BuildingDef = GameData.building(entity.type_id) if entity != null else null
 	if definition == null or definition.trains.is_empty():
-		_title.text = "Este edificio no produce unidades"
+		_title.text = Locale.t(&"orders.no_production")
 		_resize_wait = 2
 		return
-	_title.text = "Producir en %s" % definition.display_name
+	_title.text = Locale.t(&"orders.produce_in", [definition.display_name])
 	var player := state.get_player(_player_id)
 	if player == null:
 		return

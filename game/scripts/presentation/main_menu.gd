@@ -70,10 +70,7 @@ func _build_ui() -> void:
 	layout.add_child(subtitle)
 
 	var tagline := Label.new()
-	tagline.text = (
-		"Quince eras, civilizaciones que se extinguen y un árbol que se detiene "
-		+ "donde la historia las dejó."
-	)
+	tagline.text = Locale.t(&"menu.tagline")
 	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tagline.add_theme_font_size_override("font_size", 13)
@@ -83,26 +80,26 @@ func _build_ui() -> void:
 	layout.add_child(_separator())
 
 	layout.add_child(_menu_button(
-		"Jugar",
-		"Partida local contra la máquina.",
+		Locale.t(&"menu.play"),
+		Locale.t(&"menu.play_tooltip"),
 		_on_play_pressed
 	))
 	layout.add_child(_menu_button(
-		"Multijugador",
-		"Sala en red local, por IP o con servidor dedicado.",
+		Locale.t(&"menu.multiplayer"),
+		Locale.t(&"menu.multiplayer_tooltip"),
 		_on_multiplayer_pressed
 	))
 	layout.add_child(_menu_button(
-		"Ajustes",
-		"Escala, modo daltónico, audio, subtítulos y teclas.",
+		Locale.t(&"menu.settings"),
+		Locale.t(&"menu.settings_tooltip"),
 		_on_settings_pressed
 	))
-	var quit_button := _menu_button("Salir", "Cierra el juego.", _on_quit_pressed)
+	var quit_button := _menu_button(Locale.t(&"menu.quit"), Locale.t(&"menu.quit_tooltip"), _on_quit_pressed)
 	layout.add_child(quit_button)
 
 	layout.add_child(_separator())
 	var version := Label.new()
-	version.text = "Versión %s" % String(ProjectSettings.get_setting("application/config/version", "0.1.0"))
+	version.text = Locale.t(&"menu.version", [String(ProjectSettings.get_setting("application/config/version", "0.1.0"))])
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	version.add_theme_font_size_override("font_size", 12)
 	version.add_theme_color_override("font_color", MUTED_COLOR)

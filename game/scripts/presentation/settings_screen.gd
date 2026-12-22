@@ -19,6 +19,7 @@ var settings: GameSettings
 
 var _scale_option: OptionButton
 var _colorblind_option: OptionButton
+var _language_option: OptionButton
 var _subtitles_check: CheckBox
 var _master_slider: HSlider
 var _music_slider: HSlider
@@ -73,7 +74,7 @@ func _build_ui() -> void:
 	panel.add_child(layout)
 
 	var title := Label.new()
-	title.text = "Ajustes"
+	title.text = Locale.t(&"settings.title")
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", TITLE_COLOR)
 	layout.add_child(title)
@@ -87,6 +88,17 @@ func _build_ui() -> void:
 	subtitle.add_theme_font_size_override("font_size", 14)
 	subtitle.add_theme_color_override("font_color", MUTED_COLOR)
 	layout.add_child(subtitle)
+
+	var language_row := _row()
+	layout.add_child(language_row)
+	language_row.add_child(_label(Locale.t(&"settings.language")))
+	_language_option = OptionButton.new()
+	for code: String in Locale.LANGUAGES:
+		_language_option.add_item(String(Locale.LANGUAGE_NAMES[code]))
+	_language_option.tooltip_text = Locale.t(&"settings.language_tooltip")
+	_language_option.custom_minimum_size = Vector2(140, 0)
+	_language_option.item_selected.connect(func(_index: int) -> void: _on_language_changed())
+	language_row.add_child(_language_option)
 
 	layout.add_child(_section("Pantalla e interfaz"))
 	var scale_row := _row()
@@ -253,6 +265,7 @@ func _sync_from_settings() -> void:
 			scale_index = index
 	_scale_option.select(scale_index)
 	_colorblind_option.select(maxi(0, GameSettings.COLORBLIND_MODES.find(settings.colorblind_mode)))
+	_language_option.select(maxi(0, Locale.LANGUAGES.find(settings.language)))
 	_subtitles_check.button_pressed = settings.subtitles
 	_master_slider.set_value_no_signal(settings.master_volume)
 	_music_slider.set_value_no_signal(settings.music_volume)
@@ -268,6 +281,15 @@ func _on_scale_changed() -> void:
 	settings.ui_scale = float(SCALES[_scale_option.selected])
 	settings.apply()
 	_set_status("Escala aplicada: %d %%." % int(round(settings.ui_scale * 100.0)), OK_COLOR)
+
+
+func _on_language_changed() -> void:
+	## El idioma se guarda al confirmar, como el resto de ajustes; el cambio se
+	## aplica en el acto y las pantallas que ya están abiertas lo toman al
+	## reconstruirse.
+	settings.language = String(Locale.LANGUAGES[_language_option.selected])
+	settings.apply()
+	_set_status("Idioma aplicado: %s." % String(Locale.LANGUAGE_NAMES[settings.language]), OK_COLOR)
 
 
 func _on_colorblind_changed() -> void:

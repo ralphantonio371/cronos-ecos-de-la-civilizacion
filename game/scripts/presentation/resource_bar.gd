@@ -61,7 +61,7 @@ func update_from(player: PlayerState) -> void:
 			label.text = "%s %d" % [CostReport.display_name(key), amount]
 			signature += "%s=%d;" % [String(key), amount]
 	if _population != null:
-		_population.text = "población %d/%d" % [player.population_used, player.population_capacity]
+		_population.text = Locale.t(&"hud.population", [player.population_used, player.population_capacity])
 	_last_signature = signature + str(player.population_used) + "/" + str(player.population_capacity)
 
 
