@@ -21,7 +21,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1187 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 1199 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -88,9 +88,9 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    tooltips con desglose, remapeo de teclas, escalado, modo daltónico, subtítulos y localización
    español e inglés. Ya están hechos en `LobbyScreen` los huecos de IA con dificultad y
    civilización, el campo de contraseña y el chat de la partida, la pantalla de ajustes con escala, modo daltónico,
-   audio, subtítulos y remapeo de teclas, y los tooltips con desglose de costes de `CostReport` y el diagnóstico de conectividad dentro de la sala; falta
-   el botón de ping y el resto de la fase (el diagnóstico de conectividad ya se ejecuta desde la sala
-   en segundo plano y muestra su resumen y consejos).
+   audio, subtítulos y remapeo de teclas, y los tooltips con desglose de costes de `CostReport` el diagnóstico de conectividad dentro de la sala y las marcas sobre el mapa (ping con la tecla G,
+   viajan por la red y se dibujan en el minimapa); falta la localización español e inglés, las
+   pantallas de menú completas y el resto de la fase.
 2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
    red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
    extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los

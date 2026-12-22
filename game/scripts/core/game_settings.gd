@@ -23,6 +23,7 @@ const DEFAULT_BINDINGS := {
 	&"command": KEY_SPACE,
 	&"center_town": KEY_H,
 	&"idle_villager": KEY_PERIOD,
+	&"mark": KEY_G,
 	&"advance_era": KEY_F4,
 	&"network_diagnostics": KEY_F9,
 	&"pause_menu": KEY_ESCAPE,

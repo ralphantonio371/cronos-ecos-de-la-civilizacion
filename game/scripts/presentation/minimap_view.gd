@@ -20,7 +20,16 @@ var state: GameState
 var human_player: int = 1
 var camera: RtsCamera
 
+const PING_MS: int = 6000
+const PING_COLORS := {
+	0: Color(0.95, 0.88, 0.35),
+	1: Color(0.95, 0.35, 0.30),
+	2: Color(0.40, 0.70, 1.00),
+	3: Color(0.45, 0.90, 0.55),
+}
+
 var _texture: ImageTexture
+var _pings: Array = []
 
 
 func setup(p_map: MapDef, p_state: GameState, p_human_player: int, p_camera: RtsCamera) -> void:
@@ -44,6 +53,34 @@ func _build_texture() -> void:
 			var color: Color = FogView.TERRAIN_COLORS.get(terrain_type, Color(0.2, 0.2, 0.2))
 			image.set_pixel(x, y, color)
 	_texture = ImageTexture.create_from_image(image)
+
+
+func add_ping(
+	player_id: int,
+	cell_x: int,
+	cell_y: int,
+	mark_type: int = 0,
+	duration_ms: int = PING_MS
+) -> void:
+	## Las marcas viven solo en la interfaz y caducan solas. Un cliente puede
+	## recibir muchas, así que se limita la lista para no crecer sin freno.
+	var now := Time.get_ticks_msec()
+	_pings = _pings.filter(func(entry: Dictionary) -> bool: return int(entry[&"until"]) > now)
+	if _pings.size() >= 32:
+		_pings.pop_front()
+	_pings.append({
+		&"player_id": player_id,
+		&"x": cell_x,
+		&"y": cell_y,
+		&"type": mark_type,
+		&"until": now + maxi(duration_ms, 200),
+		&"start": now,
+	})
+
+
+func ping_count() -> int:
+	var now := Time.get_ticks_msec()
+	return _pings.filter(func(entry: Dictionary) -> bool: return int(entry[&"until"]) > now).size()
 
 
 func _process(_delta: float) -> void:
@@ -75,6 +112,7 @@ func _draw() -> void:
 			draw_rect(Rect2(point - Vector2(dot, dot), Vector2(dot, dot) * 2.0), color, true)
 			continue
 		draw_rect(Rect2(point - Vector2(dot * 0.5, dot * 0.5), Vector2(dot, dot)), color, true)
+	_draw_pings(scale_x, scale_y)
 	if camera != null:
 		var focus := Vector2(camera.focus.x, camera.focus.z)
 		var center := Vector2(focus.x * scale_x, focus.y * scale_y)
@@ -86,6 +124,23 @@ func _draw() -> void:
 			1.5
 		)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.85, 0.80, 0.7), false, 1.0)
+
+
+func _draw_pings(scale_x: float, scale_y: float) -> void:
+	if _pings.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	for entry: Dictionary in _pings:
+		var remaining := int(entry[&"until"]) - now
+		if remaining <= 0:
+			continue
+		var point := Vector2(float(entry[&"x"]) * scale_x, float(entry[&"y"]) * scale_y)
+		var color: Color = PING_COLORS.get(int(entry[&"type"]), Color(0.95, 0.88, 0.35))
+		var elapsed := clampf(1.0 - float(remaining) / float(PING_MS), 0.0, 1.0)
+		var radius := 4.0 + 14.0 * elapsed
+		color.a = clampf(1.0 - elapsed * 0.85, 0.15, 1.0)
+		draw_arc(point, radius, 0.0, TAU, 18, color, 2.0, true)
+		draw_circle(point, 2.5, color)
 
 
 func _is_entity_visible(entity_id: int) -> bool:

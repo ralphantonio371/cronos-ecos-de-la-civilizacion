@@ -13,6 +13,7 @@ signal chat_received(player_id: int, text: String)
 signal session_failed(message: String)
 signal player_joined(player_id: int)
 signal player_left(player_id: int)
+signal mark_received(player_id: int, cell_x: int, cell_y: int, mark_type: int)
 
 const DEFAULT_PORT: int = 27015
 const MAX_PLAYERS: int = 8
@@ -229,7 +230,12 @@ func _on_packet(sender: int, bytes: PackedByteArray) -> void:
 
 
 func _is_match_packet(kind: int) -> bool:
-	return kind == NetPacket.Kind.COMMANDS or kind == NetPacket.Kind.HASH or kind == NetPacket.Kind.CHAT
+	return (
+		kind == NetPacket.Kind.COMMANDS
+		or kind == NetPacket.Kind.HASH
+		or kind == NetPacket.Kind.CHAT
+		or kind == NetPacket.Kind.MARK
+	)
 
 
 func _handle_hello(sender: int, bytes: PackedByteArray) -> void:
@@ -319,6 +325,26 @@ func _start_client_match(bytes: PackedByteArray) -> void:
 	match_started.emit()
 
 
+func _handle_mark(sender: int, bytes: PackedByteArray) -> void:
+	## Una marca viaja por el mismo camino autoritativo que el chat: el anfitrión
+	## la valida contra el jugador del remitente y la reenvía al resto.
+	var data := NetPacket.decode_mark(bytes)
+	if data.is_empty():
+		return
+	var claimed := int(data[&"player_id"])
+	if is_host:
+		var sender_player := int(_peer_to_player.get(sender, 0))
+		if sender_player == 0 or sender_player != claimed:
+			return
+	elif claimed != 1 and not _is_relayed_ai(claimed):
+		return
+	mark_received.emit(claimed, int(data[&"cell_x"]), int(data[&"cell_y"]), int(data[&"mark_type"]))
+
+
+func _is_relayed_ai(player_id: int) -> bool:
+	return match_config != null and match_config.is_ai(player_id)
+
+
 func _handle_match_packet(sender: int, bytes: PackedByteArray, kind: int) -> void:
 	var player_id := int(_peer_to_player.get(sender, sender if not is_host else 0))
 	if is_host and player_id == 0:
@@ -331,6 +357,11 @@ func _handle_match_packet(sender: int, bytes: PackedByteArray, kind: int) -> voi
 				var claimed := int(incoming[&"player_id"])
 				if match_config.is_ai(claimed):
 					player_id = claimed
+	if kind == NetPacket.Kind.MARK:
+		_handle_mark(sender, bytes)
+		if is_host and sender != 1:
+			_relay(sender, bytes)
+		return
 	if kind == NetPacket.Kind.CHAT:
 		var chat_data := NetPacket.decode_chat(bytes)
 		if chat_data.is_empty():
@@ -530,6 +561,24 @@ func send_chat(text: String) -> void:
 	if is_host:
 		network_match.chat_log.append({&"player_id": local_player_id, &"text": text})
 		chat_received.emit(local_player_id, text)
+		link.broadcast(bytes)
+	else:
+		link.send_to_peer(1, bytes)
+
+
+func send_mark(cell_x: int, cell_y: int, mark_type: int = 0) -> void:
+	## Marca una celda para el equipo. No toca la simulación: es información de
+	## interfaz, por eso no viaja como comando ni altera el determinismo.
+	if not started or link == null:
+		return
+	var bytes := NetPacket.encode_mark(local_player_id, cell_x, cell_y, mark_type)
+	if is_host:
+		mark_received.emit(
+			local_player_id,
+			clampi(cell_x, 0, NetPacket.MAX_MARK_CELL),
+			clampi(cell_y, 0, NetPacket.MAX_MARK_CELL),
+			clampi(mark_type, 0, NetPacket.MAX_MARK_TYPE)
+		)
 		link.broadcast(bytes)
 	else:
 		link.send_to_peer(1, bytes)

@@ -351,6 +351,9 @@ func _run_demo() -> void:
 			_selected.append(entity_id)
 	_selected.sort()
 	units_view.set_selection(_selected)
+	if hud != null and hud.minimap != null:
+		# Marca de demostración para comprobar el dibujo del ping en la captura.
+		hud.minimap.add_ping(PLAYER_HUMAN, 40, 46, 0, 12000)
 	var origin := map.cell_at_raw(
 		state.entities[_selected[0]].position.x.raw,
 		state.entities[_selected[0]].position.y.raw
@@ -464,6 +467,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key_event := event as InputEventKey
 		if key_event.pressed and not key_event.echo:
+			if InputMap.has_action(&"mark") and event.is_action_pressed(&"mark"):
+				_mark_under_mouse()
+				return
 			match key_event.keycode:
 				KEY_A:
 					_train_villager()
@@ -480,6 +486,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		var motion := event as InputEventMouseMotion
 		_drag_current = motion.position
 		hud.set_selection_rect(_drag_start, _drag_current, true)
+
+
+func _mark_under_mouse() -> void:
+	## Marca sobre el mapa para señalar algo al equipo. No crea comandos: solo
+	## dibuja un aviso temporal en el minimapa.
+	if map == null or hud == null or hud.minimap == null:
+		return
+	var ground := _ground_point(get_viewport().get_mouse_position())
+	if ground.x < 0.0:
+		return
+	var cell := map.cell_at_raw(int(ground.x * 1000.0), int(ground.z * 1000.0))
+	hud.minimap.add_ping(PLAYER_HUMAN, map.cell_x(cell), map.cell_y(cell), 0)
 
 
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
@@ -519,6 +537,9 @@ func _select_at(screen_position: Vector2, additive: bool) -> void:
 		_selected.append(best_id)
 	_selected.sort()
 	units_view.set_selection(_selected)
+	if hud != null and hud.minimap != null:
+		# Marca de demostración para comprobar el dibujo del ping en la captura.
+		hud.minimap.add_ping(PLAYER_HUMAN, 40, 46, 0, 12000)
 
 
 func _select_in_box(rectangle: Rect2, additive: bool) -> void:
@@ -533,6 +554,9 @@ func _select_in_box(rectangle: Rect2, additive: bool) -> void:
 			_selected.append(entity_id)
 	_selected.sort()
 	units_view.set_selection(_selected)
+	if hud != null and hud.minimap != null:
+		# Marca de demostración para comprobar el dibujo del ping en la captura.
+		hud.minimap.add_ping(PLAYER_HUMAN, 40, 46, 0, 12000)
 
 
 func _issue_right_click(screen_position: Vector2) -> void:

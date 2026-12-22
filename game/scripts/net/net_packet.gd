@@ -26,6 +26,7 @@ enum Kind {
 	RESYNC_CHUNK = 14,
 	RESYNC_END = 15,
 	AI_SLOTS = 16,
+	MARK = 17,
 }
 
 ## Límites defensivos: un comando legítimo ocupa decenas de bytes.
@@ -34,6 +35,9 @@ const MAX_COMMAND_BYTES: int = 1024
 const MAX_BLOB_BYTES: int = 65536
 const MAX_TEXT_BYTES: int = 512
 const MAX_SLOTS: int = 16
+## Marcas sobre el mapa (pings). El tipo es una etiqueta corta, no texto libre.
+const MAX_MARK_TYPE: int = 3
+const MAX_MARK_CELL: int = 100000
 
 
 static func encode_command_batch(player_id: int, tick: int, commands: Array) -> PackedByteArray:
@@ -203,6 +207,44 @@ static func decode_chat(bytes: PackedByteArray) -> Dictionary:
 	if text.is_empty():
 		return {}
 	return {&"player_id": player_id, &"text": text}
+
+
+static func encode_mark(player_id: int, cell_x: int, cell_y: int, mark_type: int) -> PackedByteArray:
+	var buffer := StreamPeerBuffer.new()
+	buffer.put_8(VERSION)
+	buffer.put_8(Kind.MARK)
+	buffer.put_32(player_id)
+	buffer.put_32(clampi(cell_x, 0, MAX_MARK_CELL))
+	buffer.put_32(clampi(cell_y, 0, MAX_MARK_CELL))
+	buffer.put_8(clampi(mark_type, 0, MAX_MARK_TYPE))
+	return buffer.data_array
+
+
+static func decode_mark(bytes: PackedByteArray) -> Dictionary:
+	var buffer := StreamPeerBuffer.new()
+	buffer.data_array = bytes
+	if not _header_ok(buffer, Kind.MARK):
+		return {}
+	if buffer.get_available_bytes() < 13:
+		return {}
+	var player_id := buffer.get_32()
+	var cell_x := buffer.get_32()
+	var cell_y := buffer.get_32()
+	var mark_type := buffer.get_8()
+	if player_id < 1 or player_id > MAX_SLOTS:
+		return {}
+	if cell_x > MAX_MARK_CELL or cell_y > MAX_MARK_CELL:
+		return {}
+	if mark_type < 0 or mark_type > MAX_MARK_TYPE:
+		# StreamPeerBuffer.get_8 devuelve el byte como entero con signo, así que
+		# un valor alto llega negativo y hay que descartarlo también.
+		return {}
+	return {
+		&"player_id": player_id,
+		&"cell_x": cell_x,
+		&"cell_y": cell_y,
+		&"mark_type": mark_type,
+	}
 
 
 static func encode_lobby(players: Array) -> PackedByteArray:

@@ -235,6 +235,8 @@ func _action_name(action: StringName) -> String:
 			return "Centrar en el centro urbano"
 		&"idle_villager":
 			return "Aldeano ocioso"
+		&"mark":
+			return "Marcar posición"
 		&"advance_era":
 			return "Avanzar de era"
 		&"network_diagnostics":

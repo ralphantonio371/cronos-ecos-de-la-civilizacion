@@ -272,3 +272,23 @@ static func run(t: TestContext) -> void:
 	t.eq(NetPacket.decode_ai_slots(NetPacket.encode_ai_slots([])).size(), 0, "una sala sin IA no inventa huecos")
 	var long_slots: Array = [{&"difficulty": "x".repeat(NetPacket.MAX_TEXT_BYTES + 20), &"civ": &"romanos"}]
 	t.eq(NetPacket.decode_ai_slots(NetPacket.encode_ai_slots(long_slots)).size(), 1, "un texto largo se recorta sin romper")
+
+	t.begin("Red: las marcas del mapa viajan sin tocar la simulación")
+	var mark := NetPacket.encode_mark(2, 35, 47, 1)
+	t.eq(NetPacket.peek_kind(mark), NetPacket.Kind.MARK, "la marca se identifica como tal")
+	var decoded_mark := NetPacket.decode_mark(mark)
+	t.eq(int(decoded_mark[&"player_id"]), 2, "la marca conserva al jugador")
+	t.eq(int(decoded_mark[&"cell_x"]), 35, "la marca conserva la columna")
+	t.eq(int(decoded_mark[&"cell_y"]), 47, "la marca conserva la fila")
+	t.eq(int(decoded_mark[&"mark_type"]), 1, "la marca conserva el tipo")
+	t.eq(NetPacket.decode_mark(PackedByteArray()).size(), 0, "una marca vacía se descarta")
+	t.eq(NetPacket.decode_mark(NetPacket.encode_simple(NetPacket.Kind.READY)).size(), 0, "otro tipo no se confunde con una marca")
+	var clipped_mark := NetPacket.decode_mark(NetPacket.encode_mark(1, -50, 999999, 9))
+	t.eq(int(clipped_mark[&"cell_x"]), 0, "una columna negativa se recorta a cero")
+	t.eq(int(clipped_mark[&"cell_y"]), NetPacket.MAX_MARK_CELL, "una fila enorme se recorta al límite")
+	t.eq(int(clipped_mark[&"mark_type"]), NetPacket.MAX_MARK_TYPE, "un tipo fuera de rango se recorta")
+	var bad_mark := NetPacket.encode_mark(1, 5, 5, 0)
+	bad_mark[bad_mark.size() - 1] = 200
+	t.eq(NetPacket.decode_mark(bad_mark).size(), 0, "un tipo imposible invalida la marca")
+	var truncated := mark.slice(0, mark.size() - 3)
+	t.eq(NetPacket.decode_mark(truncated).size(), 0, "una marca truncada no se acepta")
