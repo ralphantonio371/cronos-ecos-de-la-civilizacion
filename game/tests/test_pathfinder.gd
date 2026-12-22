@@ -58,7 +58,11 @@ static func run(t: TestContext) -> void:
 
 	t.begin("A*: rendimiento")
 	var rng := DeterministicRng.new(99, 3)
-	var total_microseconds := 0
+	# Calentamiento: la primera búsqueda paga la creación de las estructuras
+	# internas y no representa el coste de una consulta normal.
+	for _warmup: int in range(3):
+		pathfinder.find_path(starts[0], starts[starts.size() - 1])
+	var durations: Array = []
 	var queries := 60
 	var found := 0
 	for _i: int in range(queries):
@@ -66,11 +70,13 @@ static func run(t: TestContext) -> void:
 		var goal := starts[rng.next_int(starts.size())]
 		var started := Time.get_ticks_usec()
 		var measured := pathfinder.find_path(from_cell, goal)
-		total_microseconds += Time.get_ticks_usec() - started
+		durations.append(Time.get_ticks_usec() - started)
 		if not measured.is_empty():
 			found += 1
-	var average := total_microseconds / queries
 	t.eq(found, queries, "todas las búsquedas encontraron ruta")
-	# Umbral holgado: en contenedores compartidos la medición oscila y no debe
-	# convertir una prueba de rendimiento en un fallo intermitente.
-	t.ok(average < 4000, "promedio por búsqueda por debajo de 4 ms (%d µs)" % average)
+	# Se compara la mediana y no la media: en contenedores compartidos una sola
+	# consulta lenta por una pausa del sistema no debe convertir una prueba de
+	# rendimiento en un fallo intermitente.
+	durations.sort()
+	var median: int = int(durations[queries / 2])
+	t.ok(median < 4000, "mediana por búsqueda por debajo de 4 ms (%d µs)" % median)
