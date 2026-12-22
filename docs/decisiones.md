@@ -54,3 +54,31 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
 - **Sin comando de construcción, la IA no construye.** No se inventa una vía alternativa ni se le
   regalan edificios. La limitación queda documentada y el gestor de construcción se añadirá cuando
   la simulación tenga `BuildCommand`, para que la IA siga jugando con las mismas reglas.
+
+## Fase 9 — Online y servidor dedicado
+
+- **El relay reenvía al puerto del anfitrión y no promete atravesar NAT cerrado.** Con
+  `ENetMultiplayerPeer` el socket del servidor lo gestiona el motor, así que no se puede usar para
+  abrir el agujero del router hacia el relay; un relay que entrara en un NAT cerrado exigiría un
+  `MultiplayerPeer` propio y reescribir la capa de red ya probada. Se prefirió un relay honesto, con
+  la limitación documentada, antes que una función que falle en silencio. El diagnóstico de
+  conectividad detecta el caso CGNAT y lo explica con pasos concretos.
+- **Una sesión de relay por jugador.** El motor abre un socket hacia el anfitrión por cada jugador,
+  de modo que el servidor del juego ve conexiones distintas y cada respuesta vuelve a su dueño. Con
+  un único socket compartido, ENet no podría distinguir a los jugadores y las respuestas se
+  cruzarían.
+- **El límite de ancho de banda descarta paquetes en lugar de acumularlos.** Guardar el excedente
+  añadiría retraso variable y rompería la puntualidad que exige el bloqueo determinista. Se mide en
+  una ventana de un segundo por jugador y en ambos sentidos.
+- **La dirección del anfitrión sale del origen del registro de control.** Es la dirección que el
+  router tiene abierta en ese momento; la que el proceso cree conocer puede ser una dirección local
+  inútil detrás de NAT. El campo de dirección del mensaje queda como información.
+- **El diagnóstico no consulta servicios externos.** La dirección externa proviene de UPnP y, si no
+  la hay, el estado lo dice. Evita depender de una API ajena y no filtra la dirección del jugador a
+  terceros.
+- **El registro del servidor rota por tamaño, no por fecha.** Un servidor de partidas largas puede
+  pasar días sin reiniciarse y un criterio temporal dejaría archivos enormes entre rotaciones. Con
+  un mebibyte y tres copias el consumo queda acotado.
+- **UPnP nunca bloquea la sala.** El mapeo es un intento con tiempo límite; si falla, la sesión se
+  abre igual y el jugador recibe el motivo. Bloquear el arranque por un router incompatible haría
+  inútil el modo LAN.

@@ -38,10 +38,13 @@ RTS, selección y órdenes), la economía (recolección, entrega, población y p
 (daño con bonificadores y veterania, muerte, niebla de guerra, minimapa y órdenes de ataque), las eras y
 tecnologías (quince eras, avance con requisito y cancelación, árbol tecnológico con dependencias y efectos
 rastreables) y las civilizaciones (veinticuatro culturas con bonificaciones, unidades y edificios únicos, regla
-de extinción y Condición de Legado) cubiertos por pruebas que corren en CI. Las fases 7 y 8 están completadas: el núcleo
-de red ya está implementado y probado (paquetes binarios, bloqueo determinista, detección de desincronización,
-sala de espera y descubrimiento en red local), y falta la interfaz de sala y la prueba de ocho clientes. El
-detalle de cada fase queda en [`docs/progreso/`](docs/progreso/).
+de extinción y Condición de Legado) cubiertos por pruebas que corren en CI. Las fases 7 a 9 están completadas:
+el núcleo de red (paquetes binarios, bloqueo determinista, detección de desincronización, sala de espera,
+descubrimiento en red local, partida sobre ENet entre procesos y reconexión), la IA determinista con cinco
+dificultades sin trampas, y la capa online (contraseña de sala, apertura de puerto UPnP, diagnóstico de
+conectividad, servidor dedicado sin ventana y relay con límite de ancho de banda). El detalle de cada fase queda
+en [`docs/progreso/`](docs/progreso/) y la guía de red en
+[`docs/12_red_y_conectividad.md`](docs/12_red_y_conectividad.md).
 
 También está registrado el [prompt maestro de jugabilidad](docs/25_prompt_maestro_jugabilidad.md), que amplía el
 alcance con partidas de 1v1 a 8v8, IA por dificultades, mapas y recalibración de balance, y se ejecutará después

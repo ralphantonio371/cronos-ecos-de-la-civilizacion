@@ -1,0 +1,24 @@
+[Unit]
+Description=CRONOS relay UDP
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cronos
+WorkingDirectory=/opt/cronos
+# Ajusta la ruta del binario de Godot y del proyecto a tu instalación.
+ExecStart=/usr/bin/godot --headless --path /opt/cronos/game \
+  --script res://scripts/main/relay_server.gd -- \
+  --port 27016 --rooms 2 --max-peers 8 --bandwidth 65536
+Restart=on-failure
+RestartSec=5
+# El relay no necesita escribir en disco ni escalar privilegios.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

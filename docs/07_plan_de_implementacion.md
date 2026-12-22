@@ -178,12 +178,12 @@ Este anexo convierte las fases de la Sección 13 en tareas concretas, con entreg
 
 ### Tareas
 
-- [ ] Conexión directa por IP con validación.
-- [ ] UPnP y prueba de conectividad.
-- [ ] Servidor dedicado headless.
-- [ ] Relay.
-- [ ] Reconexión.
-- [ ] Documentación de red.
+- [x] Conexión directa por IP con validación.
+- [x] UPnP y prueba de conectividad.
+- [x] Servidor dedicado headless.
+- [x] Relay.
+- [x] Reconexión.
+- [x] Documentación de red.
 
 ### Criterios de aceptación
 

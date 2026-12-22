@@ -30,11 +30,15 @@ var auto_start: bool = true
 var last_error: String = ""
 var reconnect_token: String = ""
 var match_config: MatchConfig
+## Contraseña opcional de la sala. Vacía significa sala abierta.
+var host_password: String = ""
+var upnp_mapper: UpnpPortMapper = null
 
 var _peer_to_player: Dictionary = {}
 var _player_to_peer: Dictionary = {}
 var _next_player_id: int = 2
 var _pending_civ: StringName = &""
+var _pending_password: String = ""
 var _accumulator_ms: int = 0
 var _sent_ticks: Dictionary = {}
 var _history: Dictionary = {}
@@ -47,7 +51,14 @@ var _last_resync_hash: int = 0
 var _hello_sent: bool = false
 
 
-func host(port: int = DEFAULT_PORT, room_name: String = "Partida CRONOS", civ_id: StringName = &"egipcios", max_players: int = MAX_PLAYERS) -> bool:
+func host(
+	port: int = DEFAULT_PORT,
+	room_name: String = "Partida CRONOS",
+	civ_id: StringName = &"egipcios",
+	max_players: int = MAX_PLAYERS,
+	password: String = "",
+	try_upnp: bool = false
+) -> bool:
 	if GameData.civilization(civ_id) == null:
 		_fail("Civilización desconocida")
 		return false
@@ -59,6 +70,10 @@ func host(port: int = DEFAULT_PORT, room_name: String = "Partida CRONOS", civ_id
 		return false
 	is_host = true
 	local_player_id = 1
+	host_password = password
+	if try_upnp:
+		upnp_mapper = UpnpPortMapper.new()
+		upnp_mapper.map_port(port)
 	if reconnect_token.is_empty():
 		reconnect_token = "%d-%d" % [Time.get_ticks_usec(), randi()]
 	lobby = LobbyState.new()
@@ -75,7 +90,12 @@ func host(port: int = DEFAULT_PORT, room_name: String = "Partida CRONOS", civ_id
 	return true
 
 
-func join(address: String, port: int = DEFAULT_PORT, civ_id: StringName = &"egipcios") -> bool:
+func join(
+	address: String,
+	port: int = DEFAULT_PORT,
+	civ_id: StringName = &"egipcios",
+	password: String = ""
+) -> bool:
 	if GameData.civilization(civ_id) == null:
 		_fail("Civilización desconocida")
 		return false
@@ -86,6 +106,7 @@ func join(address: String, port: int = DEFAULT_PORT, civ_id: StringName = &"egip
 		_fail("No se pudo conectar con %s:%d" % [address, port])
 		return false
 	_pending_civ = civ_id
+	_pending_password = password
 	_hello_sent = false
 	if reconnect_token.is_empty():
 		reconnect_token = "%d-%d" % [Time.get_ticks_usec(), randi()]
@@ -122,7 +143,10 @@ func _on_peer_connected(peer_id: int) -> void:
 		if _hello_sent:
 			return
 		_hello_sent = true
-		link.send_to_peer(1, NetPacket.encode_text(NetPacket.Kind.HELLO, "%s|%s" % [String(_pending_civ), reconnect_token]))
+		link.send_to_peer(1, NetPacket.encode_text(
+			NetPacket.Kind.HELLO,
+			"%s|%s|%s" % [String(_pending_civ), reconnect_token, _pending_password]
+		))
 		return
 	if _peer_to_player.has(peer_id):
 		return
@@ -206,9 +230,14 @@ func _handle_hello(sender: int, bytes: PackedByteArray) -> void:
 	if data.is_empty():
 		return
 	var text := String(data[&"text"])
-	var parts := text.split("|", true, 1)
+	var parts := text.split("|", true, 2)
 	var civ_id := StringName(parts[0])
 	var token := parts[1] if parts.size() > 1 else ""
+	var supplied_password := parts[2] if parts.size() > 2 else ""
+	if not host_password.is_empty() and supplied_password != host_password:
+		link.send_to_peer(sender, NetPacket.encode_simple(NetPacket.Kind.BYE))
+		print("CRONOS: contraseña incorrecta de un cliente")
+		return
 	if started:
 		_returning_hello(sender, token)
 		return

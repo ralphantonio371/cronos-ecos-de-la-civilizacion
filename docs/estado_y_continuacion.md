@@ -9,7 +9,7 @@ desde otra sesión sin depender del historial de conversación.
 - Juego: `game/` con Godot 4.8. La simulación está en `game/scripts/sim`, los datos en
   `game/scripts/data`, los comandos y el estado en `game/scripts/core`, la red en
   `game/scripts/net` y la interfaz en `game/scripts/presentation`.
-- Progreso por fase: `docs/progreso/fase_00.md` a `docs/progreso/fase_08.md`.
+- Progreso por fase: `docs/progreso/fase_00.md` a `docs/progreso/fase_09.md`.
 - Pruebas: `game/tests`, ejecutadas por `game/tests/run_tests.gd` en CI.
 
 ## Cómo comprobar que todo está sano
@@ -21,7 +21,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 954 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 1096 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -37,6 +37,17 @@ Las pruebas de red con procesos reales se lanzan desde la raíz del repositorio:
 GODOT_BIN=godot bash game/tests/run_enet_e2e.sh
 GODOT_BIN=godot bash game/tests/run_enet_reconnect.sh
 ```
+
+El servidor dedicado, el diagnóstico de conectividad y el relay se prueban así:
+
+```
+godot --headless --path game --script res://scripts/main/dedicated_server.gd -- --help
+godot --headless --path game --script res://scripts/tools/check_connectivity.gd -- --port 27015
+godot --headless --path game --script res://scripts/main/relay_server.gd -- --port 27016 --rooms 2
+```
+
+La guía de red completa está en `docs/12_red_y_conectividad.md` y el despliegue del relay en
+`relay/README.md`.
 
 La sala multijugador se abre como escena propia:
 
@@ -65,26 +76,32 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
   anfitrión ejecuta los cerebros y difunde sus lotes por el bloqueo determinista, con cliente
   sincronizado en la prueba de red. Ocho cerebros conviven en una partida y dos ejecuciones con la
   misma semilla terminan con el mismo hash.
+- Fase 9 completa: contraseña de sala en el saludo, apertura de puerto UPnP sin bloquear la partida,
+  diagnóstico de conectividad con estados y consejos, servidor dedicado sin ventana con
+  configuración validada y registro rotado, y relay UDP con salas por código, sesión por jugador y
+  límite de ancho de banda probado con paquetes reales. La guía está en
+  `docs/12_red_y_conectividad.md`.
 
 ## Qué falta y por dónde seguir
 
-1. Fase 9, multijugador online: relevo cuando el anfitrión no es accesible directamente, apertura
-   de puerto UPnP, servidor dedicado headless y pruebas de dos procesos a través de internet o de
-   un relay local. La base LAN y el bloqueo determinista ya están probados y no deben cambiarse.
-2. Exponer los huecos de IA en `LobbyScreen`: botón para añadir una IA, selector de dificultad,
-   mostrarla en la lista de jugadores y pasarla a `MatchConfig`. La configuración, la serialización
-   y la ejecución en red ya funcionan; solo falta el control de interfaz.
-3. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
+1. Fase 10, interfaz y accesibilidad: pantallas de menú completas, interfaz de partida completa,
+   tooltips con desglose, remapeo de teclas, escalado, modo daltónico, subtítulos y localización
+   español e inglés. Antes de cerrarla hay que exponer los huecos de IA en `LobbyScreen` (botón para
+   añadir una IA, selector de dificultad y paso a `MatchConfig`: la configuración, la serialización y
+   la ejecución en red ya funcionan), añadir el campo de contraseña al alojar, mostrar el resultado
+   del diagnóstico de conectividad y la caja de chat con su botón de ping, que ya viajan por la red.
+2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
    red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
    extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los
    dos modos.
-4. Chat y pings en la interfaz. El chat ya viaja y se prueba por red; falta la caja de texto y el
-   botón de ping.
-5. Fases siguientes del plan: interfaz completa, campaña y arte, más las fases del prompt maestro
-   de jugabilidad (emparejamiento 1v1 a 8v8 y FFA, mapas, recalibración de costes).
-6. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
+3. Fases siguientes del plan: campaña y tutorial, arte y audio, más las fases del prompt maestro de
+   jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más, recalibración de costes).
+4. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
    edificios únicos, varias bonificaciones y el gestor de construcción de la IA), reglas especiales
    de civilización, tecnologías únicas, proyectiles visuales, barras de vida y menú de construcción.
+5. El relay no atraviesa NAT cerrado: reenvía al puerto del anfitrión, así que este debe ser
+   alcanzable desde el relay. Está documentado en `docs/12_red_y_conectividad.md`; superarlo
+   exigiría un transporte propio en lugar de ENet.
 
 ## Convenciones que hay que mantener
 
