@@ -35,6 +35,7 @@ var hud: GameHud
 var era_panel: EraPanel
 var era_banner: EraBanner
 var civ_select: CivSelectScreen
+var pause_menu: PauseMenu
 
 var _selected: Array = []
 var _dragging: bool = false
@@ -44,6 +45,7 @@ var _sequence: int = 0
 var _capture_path: String = ""
 var _elapsed: float = 0.0
 var _demo: bool = false
+var _pause_demo: bool = false
 var _demo_done: bool = false
 var _last_era: int = 0
 var _civ_chosen: bool = false
@@ -68,6 +70,11 @@ func _ready() -> void:
 	era_panel.advance_requested.connect(_on_advance_era_requested)
 	era_panel.cancel_requested.connect(_on_cancel_era_requested)
 	era_panel.research_requested.connect(_on_research_requested)
+	pause_menu = PauseMenu.new()
+	add_child(pause_menu)
+	pause_menu.visible = false
+	pause_menu.resume_requested.connect(_on_resume_requested)
+	pause_menu.menu_requested.connect(_on_menu_requested)
 	var human := state.get_player(PLAYER_HUMAN)
 	if human != null:
 		_last_era = human.era
@@ -113,6 +120,8 @@ func _parse_capture_argument() -> void:
 			_capture_path = argument.substr("--captura=".length())
 		elif argument == "--demo":
 			_demo = true
+		elif argument == "--pausa-demo":
+			_pause_demo = true
 
 
 func _build_world() -> void:
@@ -276,6 +285,9 @@ func _process(delta: float) -> void:
 		era_panel.update_from()
 	_announce_era_change()
 	_elapsed += delta
+	if _pause_demo and not _demo_done and _elapsed >= 0.3:
+		_demo_done = true
+		_toggle_pause()
 	if _demo and not _demo_done and _elapsed >= 0.5:
 		_demo_done = true
 		_run_demo()
@@ -467,6 +479,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key_event := event as InputEventKey
 		if key_event.pressed and not key_event.echo:
+			if InputMap.has_action(&"pause_menu") and event.is_action_pressed(&"pause_menu"):
+				_toggle_pause()
+				return
 			if InputMap.has_action(&"mark") and event.is_action_pressed(&"mark"):
 				_mark_under_mouse()
 				return
@@ -486,6 +501,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		var motion := event as InputEventMouseMotion
 		_drag_current = motion.position
 		hud.set_selection_rect(_drag_start, _drag_current, true)
+
+
+func _toggle_pause() -> void:
+	## La pausa detiene el bucle de simulación sin tocar el estado ni el reloj
+	## determinista: al reanudar, la partida continúa exactamente igual.
+	if pause_menu == null or game_loop == null:
+		return
+	if pause_menu.visible:
+		_on_resume_requested()
+		return
+	pause_menu.visible = true
+	game_loop.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _on_resume_requested() -> void:
+	if pause_menu != null:
+		pause_menu.visible = false
+	if game_loop != null:
+		game_loop.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+func _on_menu_requested() -> void:
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _mark_under_mouse() -> void:
