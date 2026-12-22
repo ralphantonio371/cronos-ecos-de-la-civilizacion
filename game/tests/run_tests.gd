@@ -18,6 +18,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_civilizations.gd"),
 	preload("res://tests/test_netcode.gd"),
 	preload("res://tests/test_match_setup.gd"),
+	preload("res://tests/test_reconnect.gd"),
 ]
 
 

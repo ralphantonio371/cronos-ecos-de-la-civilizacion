@@ -21,7 +21,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 738 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 916 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -29,6 +29,19 @@ La prueba de larga duración del multijugador se ejecuta aparte y tarda unos die
 
 ```
 godot --headless --path game --script res://tests/soak_network.gd
+```
+
+Las pruebas de red con procesos reales se lanzan desde la raíz del repositorio:
+
+```
+GODOT_BIN=godot bash game/tests/run_enet_e2e.sh
+GODOT_BIN=godot bash game/tests/run_enet_reconnect.sh
+```
+
+La sala multijugador se abre como escena propia:
+
+```
+godot --path game res://scenes/multiplayer/lobby.tscn
 ```
 
 Para una captura de la interfaz:
@@ -42,23 +55,23 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 
 - Fases 0 a 6 completas: proyecto, núcleo determinista, mapa y movimiento, economía, combate y
   visión, eras y tecnologías, y civilizaciones con extinción y legado.
-- Fase 7 en curso: núcleo de red completo y probado (paquetes binarios, bloqueo determinista,
-  hashes, sala de espera, descubrimiento UDP, transporte ENet, configuración compartida,
-  construcción determinista del mundo y coordinador de partida). La prueba de ocho clientes
-  durante treinta minutos simulados ya pasa con transporte simulado. Falta la interfaz de sala, el
-  reparto de identificadores al empezar desde la interfaz, la reconexión y conectar ENet con
-  `NetworkMatch` para jugar entre procesos reales.
+- Fase 7 completa: paquetes binarios, bloqueo determinista, hashes, sala de espera con interfaz,
+  descubrimiento UDP, transporte ENet entre procesos reales, configuración compartida, construcción
+  determinista del mundo, coordinador de partida y reconexión con reconstrucción por historial. La
+  prueba de ocho clientes durante treinta minutos simulados pasa sin desincronizaciones, y las
+  pruebas de CI juegan sobre ENet real y reconectan un cliente con hash coincidente.
 
 ## Qué falta y por dónde seguir
 
-1. Interfaz de sala LAN: crear sala, listar salas descubiertas, unirse por IP, elegir civilización,
-   marcar listo y arrancar. Debe usar `LobbyState`, `LanDiscovery`, `NetworkLink` y `NetworkMatch`.
-2. Conectar `NetworkMatch` con `main_screen`: hoy la partida local arranca con `CivSelectScreen` y
-   un mundo construido aparte. El camino natural es sustituir esa construcción por `MatchBuilder`
-   con una configuración local, y añadir el modo red cuando haya sala.
-3. Fase 8, IA: gestores de economía, ejército, construcción, exploración y era, con cinco
+1. Fase 8, IA: gestores de economía, ejército, construcción, exploración y era, con cinco
    dificultades sin trampas y comportamiento por civilización. La IA debe ser determinista y
    ejecutarse igual en todos los clientes.
+2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
+   red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
+   extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los
+   dos modos.
+3. Chat y pings en la interfaz. El chat ya viaja y se prueba por red; falta la caja de texto y el
+   botón de ping.
 4. Fases siguientes del plan: online, interfaz completa, campaña y arte, más las fases del prompt
    maestro de jugabilidad (emparejamiento 1v1 a 8v8 y FFA, mapas, recalibración de costes).
 5. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los

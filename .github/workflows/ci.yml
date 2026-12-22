@@ -32,3 +32,9 @@ jobs:
 
       - name: Ejecutar las pruebas
         run: "$GODOT_BIN --headless --path game --script res://tests/run_tests.gd"
+
+      - name: Prueba ENet entre dos procesos
+        run: bash game/tests/run_enet_e2e.sh
+
+      - name: Prueba de reconexión sobre ENet
+        run: bash game/tests/run_enet_reconnect.sh

@@ -91,6 +91,18 @@ func take_local_batch(tick: int) -> PackedByteArray:
 	return NetPacket.encode_command_batch(local_player_id, tick, _outbox[tick] as Array)
 
 
+func import_local_batch(tick: int, commands: Array) -> bool:
+	## Repone un lote propio ya ejecutado en otro cliente. Se usa al reconectar:
+	## el cliente reconstruye su historia local sin volver a simular el pasado.
+	if tick < executed_tick:
+		return false
+	for command: GameCommand in commands:
+		if command.player_id != local_player_id or command.tick != tick:
+			return false
+	_outbox[tick] = commands.duplicate()
+	return true
+
+
 func outbox_commands(tick: int) -> Array:
 	return (_outbox.get(tick, []) as Array).duplicate()
 

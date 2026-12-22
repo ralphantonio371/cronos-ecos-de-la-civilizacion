@@ -1,6 +1,6 @@
 # Fase 7 — Multijugador LAN (en curso)
 
-Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho clientes.
+Estado: completada. Los criterios de aceptación están cubiertos: ocho clientes simulados durante treinta minutos sin desincronización, descubrimiento automático de salas y reconexión con hash coincidente.
 
 ## Qué se hizo
 
@@ -67,7 +67,21 @@ Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho
   cortes con diferencias y un único hash final en los ocho mundos, en unos diez minutos de
   ejecución. No está en la suite rápida porque tarda demasiado; se ejecuta a mano con
   `godot --headless --path game --script res://tests/soak_network.gd`.
-- El conjunto completo suma 738 comprobaciones sin fallos en la suite rápida.
+- `NetworkSession`: une enlace ENet, sala, configuración, mundo y bloqueo. El anfitrión asigna
+  identificadores, hace de relay de lotes, hashes y chat, y arranca la partida cuando la sala lo
+  permite. Los nodos de red tienen nombres fijos (`NetworkSession` y `NetworkLink`) porque las RPC
+  de Godot resuelven por ruta: con nombres automáticos cada proceso usaba una ruta distinta y los
+  paquetes se perdían.
+- `LobbyScreen`: pantalla de sala completa con nombre, civilización, puerto, creación de sala,
+  unión por IP, lista de salas descubiertas por doble clic, lista de jugadores con su civilización
+  y estado de listo, botón de listo, inicio por el anfitrión y salida. Se abre como escena propia
+  (`scenes/multiplayer/lobby.tscn`) y no toca la simulación: solo llama a `NetworkSession`.
+- Reconexión: el anfitrión archiva cada lote ejecutado y conserva el hueco del jugador caído
+  durante la partida. Un cliente que vuelve se identifica con el token que recibió al entrar; el
+  anfitrión le envía la configuración y todo el historial, y el cliente lo repite sin red hasta el
+  mismo tick. Después recibe los lotes del tramo aún no ejecutado y continúa. Un token inválido o
+  un historial truncado o con lotes de otro jugador se rechazan sin arrancar la partida.
+- El conjunto completo suma 916 comprobaciones sin fallos en la suite rápida.
 
 ## Decisiones tomadas
 
@@ -81,13 +95,23 @@ Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho
 - El hash se envía en sesenta y cuatro bits aunque el CRC32 ocupe treinta y dos. Es un byte extra
   por mensaje a cambio de no arrastrar un error de signo que ya provocó falsos positivos.
 
-## Pendiente para completar la fase
+## Pruebas de extremo a extremo con ENet real
 
-- Interfaz de sala: crear partida, unirse por descubrimiento o por IP, elegir civilización y
-  marcar listo, con el estado de la sala replicado en pantalla.
-- Coordinador de partida que conecte `NetworkLink` con `LockstepSession` y `GameLoop`, incluido el
-  reparto de identificadores de jugador y civilizaciones al empezar.
-- Prueba de ocho clientes con treinta minutos simulados: completada con transporte simulado en
-  proceso. Falta repetirla sobre ENet real entre procesos separados.
-- Reconexión de un cliente con restauración del estado por hash.
-- Chat y pings en la interfaz.
+- `tests/run_enet_e2e.sh` lanza dos procesos Godot, un anfitrión y un cliente, que crean la sala,
+  se ponen listos, arrancan y avanzan hasta el tick 160. Ambos terminan con el mismo hash y sin
+  desincronizaciones. La prueba forma parte de la CI.
+- `tests/run_enet_reconnect.sh` lanza un anfitrión y un cliente que juega hasta el tick 40, cierra
+  su enlace, vuelve con el mismo token y reconstruye el estado. El cliente registra el hash de la
+  reconstrucción y ambos procesos terminan el tick 120 con el mismo hash final. También está en la
+  CI.
+- `test_reconnect.gd` prueba la repetición del historial sin red: compara el hash reconstruido con
+  el original, rechaza un historial truncado y rechaza un historial con un lote atribuido a otro
+  jugador.
+
+## Pendiente menor
+
+- Chat y pings en la interfaz de la sala y de la partida. El chat ya viaja por la red y se prueba en
+  el núcleo; falta su caja de texto y el botón de ping en pantalla.
+- Repetir la soak de treinta minutos con ocho procesos ENet reales. La aceptación pide ocho
+  clientes simulados y esa prueba ya existe; la variante con procesos reales tarda treinta minutos
+  de reloj y queda como prueba manual.

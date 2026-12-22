@@ -21,11 +21,16 @@ enum Kind {
 	PONG = 9,
 	BYE = 10,
 	MATCH = 11,
+	READY = 12,
+	RESYNC_BEGIN = 13,
+	RESYNC_CHUNK = 14,
+	RESYNC_END = 15,
 }
 
 ## Límites defensivos: un comando legítimo ocupa decenas de bytes.
 const MAX_COMMANDS_PER_PACKET: int = 512
 const MAX_COMMAND_BYTES: int = 1024
+const MAX_BLOB_BYTES: int = 65536
 const MAX_TEXT_BYTES: int = 512
 const MAX_SLOTS: int = 16
 
@@ -108,6 +113,64 @@ static func decode_hash(bytes: PackedByteArray) -> Dictionary:
 		&"hash": hash_value,
 		&"tick_rate": tick_rate,
 	}
+
+
+static func encode_text(kind: int, text: String, player_id: int = 0) -> PackedByteArray:
+	## Texto corto para saludos y nombres de civilización. Comparte los mismos
+	## límites que el chat para que ningún paquete pueda crecer sin control.
+	var buffer := StreamPeerBuffer.new()
+	buffer.put_8(VERSION)
+	buffer.put_8(kind)
+	buffer.put_32(player_id)
+	var raw := text.to_utf8_buffer()
+	if raw.size() > MAX_TEXT_BYTES:
+		raw = raw.slice(0, MAX_TEXT_BYTES)
+	buffer.put_32(raw.size())
+	buffer.put_data(raw)
+	return buffer.data_array
+
+
+static func decode_text(bytes: PackedByteArray, expected_kind: int) -> Dictionary:
+	var buffer := StreamPeerBuffer.new()
+	buffer.data_array = bytes
+	if not _header_ok(buffer, expected_kind):
+		return {}
+	if buffer.get_available_bytes() < 8:
+		return {}
+	var player_id := buffer.get_32()
+	var size := buffer.get_32()
+	if size < 0 or size > MAX_TEXT_BYTES or buffer.get_available_bytes() < size:
+		return {}
+	var text := ""
+	if size > 0:
+		var raw: PackedByteArray = buffer.get_data(size)[1]
+		text = raw.get_string_from_utf8()
+	return {&"player_id": player_id, &"text": text}
+
+
+static func encode_blob(kind: int, data: PackedByteArray) -> PackedByteArray:
+	var buffer := StreamPeerBuffer.new()
+	buffer.put_8(VERSION)
+	buffer.put_8(kind)
+	buffer.put_32(data.size())
+	buffer.put_data(data)
+	return buffer.data_array
+
+
+static func decode_blob(bytes: PackedByteArray, expected_kind: int) -> PackedByteArray:
+	var buffer := StreamPeerBuffer.new()
+	buffer.data_array = bytes
+	if not _header_ok(buffer, expected_kind):
+		return PackedByteArray()
+	if buffer.get_available_bytes() < 4:
+		return PackedByteArray()
+	var size := buffer.get_32()
+	if size < 0 or size > MAX_BLOB_BYTES or buffer.get_available_bytes() < size:
+		return PackedByteArray()
+	if size == 0:
+		return PackedByteArray()
+	var raw: PackedByteArray = buffer.get_data(size)[1]
+	return raw
 
 
 static func encode_chat(player_id: int, text: String) -> PackedByteArray:
