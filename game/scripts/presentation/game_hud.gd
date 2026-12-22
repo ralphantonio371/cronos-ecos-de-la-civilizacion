@@ -11,6 +11,7 @@ var _selection_end: Vector2 = Vector2.ZERO
 var _selection_active: bool = false
 var minimap: MinimapView
 var resource_bar: ResourceBar
+var command_card: CommandCard
 var _selection_title: Label
 var _selection_body: Label
 
@@ -28,6 +29,9 @@ func _ready() -> void:
 
 	resource_bar = ResourceBar.new()
 	add_child(resource_bar)
+
+	command_card = CommandCard.new()
+	add_child(command_card)
 
 	_hint = Label.new()
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)

@@ -74,6 +74,8 @@ func _ready() -> void:
 	add_child(pause_menu)
 	pause_menu.visible = false
 	pause_menu.resume_requested.connect(_on_resume_requested)
+	hud.command_card.setup(state, PLAYER_HUMAN)
+	hud.command_card.train_requested.connect(_train_unit)
 	pause_menu.menu_requested.connect(_on_menu_requested)
 	var human := state.get_player(PLAYER_HUMAN)
 	if human != null:
@@ -283,6 +285,7 @@ func _process(delta: float) -> void:
 		hud.update_info(_info_text())
 		hud.update_selection(_selected, state)
 		hud.update_resources(state.get_player(PLAYER_HUMAN))
+		hud.command_card.update_from(state, _selected)
 	if era_panel != null:
 		era_panel.update_from()
 	_announce_era_change()

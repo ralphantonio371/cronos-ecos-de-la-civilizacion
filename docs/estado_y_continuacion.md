@@ -91,8 +91,9 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    civilización, el campo de contraseña y el chat de la partida, la pantalla de ajustes con escala, modo daltónico,
    audio, subtítulos y remapeo de teclas, y los tooltips con desglose de costes de `CostReport` el diagnóstico de conectividad dentro de la sala y las marcas sobre el mapa (ping con la tecla G,
    viajan por la red y se dibujan en el minimapa); el menú principal con Jugar, Multijugador, Ajustes y Salir; la pausa dentro de la partida con
-   Continuar, Ajustes y Volver al menú y el panel de selección con nombre, vida, ataque y carga y la barra de recursos con población; falta
-   la localización español e inglés, el menú de construcción y el resto de la fase.
+   Continuar, Ajustes y Volver al menú, el panel de selección con nombre, vida, ataque y carga, la barra de recursos con población y la tarjeta de órdenes
+   (`CommandCard`) que lista lo que produce el edificio seleccionado, con su coste ajustado por civilización, su tooltip y el botón que encola la unidad;
+   falta la localización español e inglés, el menú de construcción y el resto de la fase.
 2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
    red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
    extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los
