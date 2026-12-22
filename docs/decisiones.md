@@ -82,3 +82,9 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
 - **UPnP nunca bloquea la sala.** El mapeo es un intento con tiempo límite; si falla, la sesión se
   abre igual y el jugador recibe el motivo. Bloquear el arranque por un router incompatible haría
   inútil el modo LAN.
+- **Construir crea el edificio terminado.** El comando de construcción cobra el coste y coloca el
+  edificio completo, igual que hace el generador de partidas con los iniciales. La alternativa era
+  añadir obra por fases y obreros asignados, que toca el estado de las entidades, el hash
+  determinista y la red; se pospone a la fase de mecánicas de economía para no mezclar ese cambio con
+  el cierre de la interfaz. El campo `build_ticks` de los datos ya existe y quedará en uso cuando
+  llegue esa fase.

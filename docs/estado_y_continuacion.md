@@ -94,7 +94,8 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    Continuar, Ajustes y Volver al menú, el panel de selección con nombre, vida, ataque y carga, la barra de recursos con población y la tarjeta de órdenes
    (`CommandCard`) que lista lo que produce el edificio seleccionado, con su coste ajustado por civilización, su tooltip y el botón que encola la unidad;
    la localización con `Locale` (catálogo español e inglés, idioma en los ajustes y menú principal, pausa, HUD, barra de recursos y tarjeta de órdenes ya traducidos;
-   los textos internos de la pantalla de ajustes y los nombres de unidades y edificios siguen en español) y falta el menú de construcción y el resto de la fase.
+   los textos internos de la pantalla de ajustes y los nombres de unidades y edificios siguen en español), el menú de construcción con `BuildCommand`
+   (valida civilización, recursos y terreno, cobra el coste y coloca el edificio; la obra se crea terminada, ver `docs/decisiones.md`) y falta el resto de la fase.
 2. Conectar la sala con la partida visible: hoy `LobbyScreen` muestra el estado de la partida en
    red, pero la vista 3D sigue siendo la partida local de `main_screen`. El camino natural es
    extraer la presentación para que dibuje un `GameState` de `NetworkMatch` y reutilizarla en los

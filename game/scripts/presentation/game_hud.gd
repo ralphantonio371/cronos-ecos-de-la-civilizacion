@@ -12,6 +12,7 @@ var _selection_active: bool = false
 var minimap: MinimapView
 var resource_bar: ResourceBar
 var command_card: CommandCard
+var build_menu: BuildMenu
 var _selection_title: Label
 var _selection_body: Label
 
@@ -32,6 +33,9 @@ func _ready() -> void:
 
 	command_card = CommandCard.new()
 	add_child(command_card)
+
+	build_menu = BuildMenu.new()
+	add_child(build_menu)
 
 	_hint = Label.new()
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)

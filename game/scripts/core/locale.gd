@@ -50,6 +50,11 @@ const STRINGS := {
 		&"orders.select_building": "Selecciona un edificio para ver sus órdenes",
 		&"orders.no_production": "Este edificio no produce unidades",
 		&"orders.produce_in": "Producir en %s",
+		# Construcción
+		&"build.title": "Construir",
+		&"build.place_hint": "Coloca %s: clic izquierdo para construir, clic derecho para cancelar.",
+		&"build.started": "Obra iniciada: %s.",
+		&"build.blocked": "No se puede construir ahí: el terreno está ocupado o no es válido.",
 		# Ajustes
 		&"settings.title": "Ajustes",
 		&"settings.language": "Idioma",
@@ -91,6 +96,11 @@ const STRINGS := {
 		&"orders.select_building": "Select a building to see its orders",
 		&"orders.no_production": "This building does not produce units",
 		&"orders.produce_in": "Train at %s",
+		# Building
+		&"build.title": "Build",
+		&"build.place_hint": "Place %s: left click to build, right click to cancel.",
+		&"build.started": "Construction started: %s.",
+		&"build.blocked": "Cannot build there: the ground is taken or not valid.",
 		# Settings
 		&"settings.title": "Settings",
 		&"settings.language": "Language",

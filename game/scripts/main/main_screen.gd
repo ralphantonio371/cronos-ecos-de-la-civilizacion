@@ -42,6 +42,8 @@ var _dragging: bool = false
 var _drag_start: Vector2 = Vector2.ZERO
 var _drag_current: Vector2 = Vector2.ZERO
 var _sequence: int = 0
+## Edificio elegido en el menú de construcción mientras se elige dónde ponerlo.
+var _pending_build: StringName = &""
 var _capture_path: String = ""
 var _elapsed: float = 0.0
 var _demo: bool = false
@@ -76,6 +78,8 @@ func _ready() -> void:
 	pause_menu.resume_requested.connect(_on_resume_requested)
 	hud.command_card.setup(state, PLAYER_HUMAN)
 	hud.command_card.train_requested.connect(_train_unit)
+	hud.build_menu.setup(state, PLAYER_HUMAN)
+	hud.build_menu.build_requested.connect(_on_build_requested)
 	pause_menu.menu_requested.connect(_on_menu_requested)
 	var human := state.get_player(PLAYER_HUMAN)
 	if human != null:
@@ -286,6 +290,7 @@ func _process(delta: float) -> void:
 		hud.update_selection(_selected, state)
 		hud.update_resources(state.get_player(PLAYER_HUMAN))
 		hud.command_card.update_from(state, _selected)
+		hud.build_menu.update_from(state, _selected)
 	if era_panel != null:
 		era_panel.update_from()
 	_announce_era_change()
@@ -497,6 +502,52 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.set_selection_rect(_drag_start, _drag_current, true)
 
 
+func _on_build_requested(building_id: StringName) -> void:
+	## Entra en modo colocación: el edificio se elige en el menú y el sitio, en el
+	## mapa. El comando solo se crea cuando el jugador hace clic.
+	var definition := GameData.building(building_id)
+	if definition == null:
+		return
+	_pending_build = building_id
+	hud.update_info(Locale.t(&"build.place_hint", [definition.display_name]))
+
+
+func _cancel_pending_build() -> void:
+	if _pending_build == &"":
+		return
+	_pending_build = &""
+	if hud != null:
+		hud.update_info(_info_text())
+
+
+func _place_pending_build(screen_position: Vector2) -> void:
+	if _pending_build == &"":
+		return
+	var ground := _ground_point(screen_position)
+	if ground.x < 0.0:
+		_cancel_pending_build()
+		return
+	var cell := map.cell_at_raw(int(ground.x * 1000.0), int(ground.z * 1000.0))
+	if cell < 0:
+		_cancel_pending_build()
+		return
+	var command := BuildCommand.new()
+	command.player_id = PLAYER_HUMAN
+	command.building_id = _pending_build
+	command.cell_x = map.cell_x(cell)
+	command.cell_y = map.cell_y(cell)
+	command.sequence = _sequence
+	_sequence += 1
+	command.tick = state.tick + COMMAND_DELAY_TICKS
+	## La comprobación definitiva la hace la simulación al ejecutar el comando;
+	## aquí solo se avisa de que la orden salió.
+	var definition := GameData.building(_pending_build)
+	game_loop.command_queue.schedule(command, command.tick)
+	if hud != null and definition != null:
+		hud.update_info(Locale.t(&"build.started", [definition.display_name]))
+	_pending_build = &""
+
+
 func _toggle_pause() -> void:
 	## La pausa detiene el bucle de simulación sin tocar el estado ni el reloj
 	## determinista: al reanudar, la partida continúa exactamente igual.
@@ -533,6 +584,14 @@ func _mark_under_mouse() -> void:
 
 
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
+	if _pending_build != &"" and event.pressed:
+		## Mientras se coloca un edificio, el clic izquierdo construye y el derecho
+		## cancela: no se selecciona ni se mueven unidades por accidente.
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_place_pending_build(event.position)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_cancel_pending_build()
+		return
 	if event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_dragging = true

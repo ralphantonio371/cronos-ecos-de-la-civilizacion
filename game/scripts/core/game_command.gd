@@ -15,6 +15,7 @@ enum Type {
 	ADVANCE_ERA = 7,
 	CANCEL_ERA = 8,
 	RESEARCH_TECH = 9,
+	BUILD = 10,
 }
 
 var type: int = Type.NONE
