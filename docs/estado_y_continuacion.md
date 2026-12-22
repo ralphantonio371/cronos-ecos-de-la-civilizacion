@@ -21,9 +21,15 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite completa suma 738 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 738 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
+
+La prueba de larga duración del multijugador se ejecuta aparte y tarda unos diez minutos:
+
+```
+godot --headless --path game --script res://tests/soak_network.gd
+```
 
 Para una captura de la interfaz:
 
@@ -38,9 +44,10 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
   visión, eras y tecnologías, y civilizaciones con extinción y legado.
 - Fase 7 en curso: núcleo de red completo y probado (paquetes binarios, bloqueo determinista,
   hashes, sala de espera, descubrimiento UDP, transporte ENet, configuración compartida,
-  construcción determinista del mundo y coordinador de partida). Falta la interfaz de sala, el
-  reparto de identificadores al empezar desde la interfaz, la reconexión y la prueba de ocho
-  clientes durante treinta minutos simulados.
+  construcción determinista del mundo y coordinador de partida). La prueba de ocho clientes
+  durante treinta minutos simulados ya pasa con transporte simulado. Falta la interfaz de sala, el
+  reparto de identificadores al empezar desde la interfaz, la reconexión y conectar ENet con
+  `NetworkMatch` para jugar entre procesos reales.
 
 ## Qué falta y por dónde seguir
 

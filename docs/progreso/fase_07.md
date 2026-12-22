@@ -61,7 +61,13 @@ Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho
 - El coordinador se prueba con dos clientes reales simulados durante ochenta ticks: ambos
   construyen el mismo mundo, el chat llega, ninguno avanza sin el lote del otro y terminan con el
   mismo hash sin desincronizaciones.
-- El conjunto completo suma 738 comprobaciones sin fallos.
+- `tests/soak_network.gd` ejecuta la prueba de larga duración: ocho clientes simulados durante
+  treinta minutos de partida (36 000 ticks a 20 Hz), con un movimiento por jugador cada cierto
+  tiempo y comparación de hashes cada veinte ticks. El resultado fue cero desincronizaciones, cero
+  cortes con diferencias y un único hash final en los ocho mundos, en unos diez minutos de
+  ejecución. No está en la suite rápida porque tarda demasiado; se ejecuta a mano con
+  `godot --headless --path game --script res://tests/soak_network.gd`.
+- El conjunto completo suma 738 comprobaciones sin fallos en la suite rápida.
 
 ## Decisiones tomadas
 
@@ -81,7 +87,7 @@ Estado: núcleo de red completado; falta la interfaz de sala y la prueba de ocho
   marcar listo, con el estado de la sala replicado en pantalla.
 - Coordinador de partida que conecte `NetworkLink` con `LockstepSession` y `GameLoop`, incluido el
   reparto de identificadores de jugador y civilizaciones al empezar.
-- Prueba de ocho clientes con treinta minutos simulados sin desincronización: ya hay una de
-  cuatrocientos ticks con ocho clientes, falta la de duración completa.
+- Prueba de ocho clientes con treinta minutos simulados: completada con transporte simulado en
+  proceso. Falta repetirla sobre ENet real entre procesos separados.
 - Reconexión de un cliente con restauración del estado por hash.
 - Chat y pings en la interfaz.
