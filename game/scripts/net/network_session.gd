@@ -47,7 +47,7 @@ var _peer_to_player: Dictionary = {}
 var _player_to_peer: Dictionary = {}
 var _next_player_id: int = 2
 var _pending_civ: StringName = &""
-var _pending_password: String = ""
+var _pending_password_id: String = ""
 var _accumulator_ms: int = 0
 var _sent_ticks: Dictionary = {}
 var _history: Dictionary = {}
@@ -118,7 +118,7 @@ func join(
 		_fail("No se pudo conectar con %s:%d" % [address, port])
 		return false
 	_pending_civ = civ_id
-	_pending_password = password
+	_pending_password_id = SessionSecrets.digest(SessionSecrets.PURPOSE_PASSWORD, password)
 	_hello_sent = false
 	local_civ = civ_id
 	last_address = address
@@ -158,9 +158,10 @@ func _on_peer_connected(peer_id: int) -> void:
 		if _hello_sent:
 			return
 		_hello_sent = true
+		var token_id := SessionSecrets.digest(SessionSecrets.PURPOSE_RECONNECT, reconnect_token)
 		link.send_to_peer(1, NetPacket.encode_text(
 			NetPacket.Kind.HELLO,
-			"%s|%s|%s" % [String(_pending_civ), reconnect_token, _pending_password]
+			"%s|%s|%s" % [String(_pending_civ), token_id, _pending_password_id]
 		))
 		return
 	if _peer_to_player.has(peer_id):
@@ -256,20 +257,21 @@ func _handle_hello(sender: int, bytes: PackedByteArray) -> void:
 	var text := String(data[&"text"])
 	var parts := text.split("|", true, 2)
 	var civ_id := StringName(parts[0])
-	var token := parts[1] if parts.size() > 1 else ""
-	var supplied_password := parts[2] if parts.size() > 2 else ""
-	if not host_password.is_empty() and supplied_password != host_password:
+	var token_id := parts[1] if parts.size() > 1 else ""
+	var supplied_password_id := parts[2] if parts.size() > 2 else ""
+	var expected_password_id := SessionSecrets.digest(SessionSecrets.PURPOSE_PASSWORD, host_password)
+	if not host_password.is_empty() and supplied_password_id != expected_password_id:
 		link.send_to_peer(sender, NetPacket.encode_simple(NetPacket.Kind.BYE))
 		print("CRONOS: contraseña incorrecta de un cliente")
 		return
 	if started:
-		_returning_hello(sender, token)
+		_returning_hello(sender, token_id)
 		return
 	var player_id := int(_peer_to_player.get(sender, 0))
 	if player_id == 0:
 		return
-	if not token.is_empty():
-		_tokens[player_id] = token
+	if not token_id.is_empty():
+		_tokens[player_id] = token_id
 	if not lobby.join(player_id, civ_id):
 		lobby.set_civilization(player_id, civ_id)
 	link.send_to_peer(sender, NetPacket.encode_simple(NetPacket.Kind.WELCOME, player_id))
@@ -472,12 +474,12 @@ func start_match() -> bool:
 	return started
 
 
-func _returning_hello(sender: int, token: String) -> void:
-	## Un cliente que vuelve se identifica con el token que recibió al entrar.
-	## Sin token válido no se le entrega ningún hueco: no se puede suplantar.
+func _returning_hello(sender: int, token_id: String) -> void:
+	## Un cliente que vuelve demuestra que conserva el token con su verificador.
+	## Sin uno válido no se le entrega ningún hueco: no se puede suplantar.
 	var player_id := 0
 	for candidate: int in _disconnected.keys():
-		if token != "" and String(_disconnected[candidate]) == token:
+		if token_id != "" and String(_disconnected[candidate]) == token_id:
 			player_id = candidate
 			break
 	if player_id == 0:

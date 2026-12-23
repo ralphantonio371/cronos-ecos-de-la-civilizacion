@@ -35,6 +35,16 @@ static func _build_state(seed_value: int) -> Dictionary:
 
 
 static func run(t: TestContext) -> void:
+	t.begin("Red: los secretos de sesión no viajan en claro")
+	var password_id := SessionSecrets.digest(SessionSecrets.PURPOSE_PASSWORD, "secreta")
+	var token_id := SessionSecrets.digest(SessionSecrets.PURPOSE_RECONNECT, "token-local")
+	t.eq(password_id.length(), 64, "la contraseña se resume en SHA-256")
+	t.ok(password_id != "secreta", "el verificador no contiene la contraseña")
+	t.ok(token_id != "token-local", "el token tampoco viaja en claro")
+	t.eq(password_id, SessionSecrets.digest(SessionSecrets.PURPOSE_PASSWORD, "secreta"), "el verificador es estable")
+	t.ok(password_id != token_id, "el mismo secreto no se reutiliza entre campos")
+	t.eq(SessionSecrets.digest(SessionSecrets.PURPOSE_PASSWORD, ""), "", "un secreto vacío no genera verificador")
+
 	t.begin("Red: los lotes de comandos sobreviven al viaje binario")
 	var wire_command := MoveEntityCommand.new()
 	wire_command.player_id = 1
