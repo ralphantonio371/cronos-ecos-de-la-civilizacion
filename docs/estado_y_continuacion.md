@@ -21,7 +21,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1199 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 1271 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -111,12 +111,21 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    volver a entrar; `MatchReconnect` prepara una sesión nueva con el token heredado y la pantalla
    repite la conexión, recibe el historial y recarga la partida al día. La prueba de reconexión de
    la CI usa ese mismo camino.
-3. Fases siguientes del plan: campaña y tutorial, arte y audio, más las fases del prompt maestro de
+3. IA verificada de extremo a extremo: las cinco dificultades juegan partidas largas sin comandos
+   ilegales, respetan el determinismo y rinden en orden creciente (aldeanos 8, 10, 12, 14 y 16 a los
+   3000 ticks en la prueba `IA: cada dificultad rinde más que la anterior`). Al comprobarlo se
+   corrigieron fallos de fondo que dejaban la economía parada: el campamento inicial no tenía ninguna
+   fuente de comida, los aldeanos perseguían todos el mismo recurso, la IA atacaba nodos de recurso
+   como si fueran enemigos, metía aldeanos en el ejército, no construía casas ni ahorraba para la
+   siguiente era y encolaba investigaciones que luego se rechazaban. Además se ajustó la recolección
+   del aldeano (12 ticks por unidad y 12 de carga) porque con los valores anteriores ninguna
+   civilización llegaba a la era 2 dentro de una partida. Ver `docs/decisiones.md`.
+4. Fases siguientes del plan: campaña y tutorial, arte y audio, más las fases del prompt maestro de
    jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más, recalibración de costes).
-4. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
+5. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
    edificios únicos, varias bonificaciones y el gestor de construcción de la IA), reglas especiales
    de civilización, tecnologías únicas, proyectiles visuales, barras de vida y menú de construcción.
-5. El relay no atraviesa NAT cerrado: reenvía al puerto del anfitrión, así que este debe ser
+6. El relay no atraviesa NAT cerrado: reenvía al puerto del anfitrión, así que este debe ser
    alcanzable desde el relay. Está documentado en `docs/12_red_y_conectividad.md`; superarlo
    exigiría un transporte propio en lugar de ENet.
 

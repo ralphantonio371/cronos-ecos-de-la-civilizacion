@@ -88,3 +88,26 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
   determinista y la red; se pospone a la fase de mecánicas de economía para no mezclar ese cambio con
   el cierre de la interfaz. El campo `build_ticks` de los datos ya existe y quedará en uso cuando
   llegue esa fase.
+- **La base empieza con comida y el reparto de recursos se amplía.** El plan original de recursos
+  tenía madera, piedra y oro, pero ninguna comida. Como la comida es la que sostiene aldeanos y
+  ejército, la economía se agotaba en los primeros minutos y la partida quedaba sin salida, también
+  para un jugador humano. Se añadieron dos nodos de comida junto al centro urbano y se subieron las
+  cantidades para que una partida larga tenga sentido.
+- **El aldeano recolecta más rápido y carga más.** Con 20 ticks por unidad y 10 de carga, la renta
+  era tan baja que ninguna civilización llegaba a la era 2 ni en quince minutos de partida. Se
+  ajustó a 12 ticks y 12 de carga, sin tocar costes ni bonificaciones, para que el sistema de eras
+  completo sea alcanzable sin regalar recursos a nadie.
+- **La IA reparte aldeanos por recurso en lugar de perseguir uno solo.** Elegir siempre el recurso
+  más deficitario mandaba a todos los aldeanos al mismo nodo y dejaba la economía sin madera ni oro
+  aunque sobrara comida. El reparto es un porcentaje fijo por dificultad, con un plan de emergencia
+  cuando la comida baja del aviso, y depende solo del estado de la simulación.
+- **Los nodos de recurso y las entidades neutrales no son enemigos para la IA.** El ejército
+  golpeaba árboles y nodos porque solo se comprobaba que la entidad no fuera del propio jugador. Un
+  enemigo exige ahora otro jugador vivo del estado, así que la IA no se queda atascada atacando algo
+  que nunca muere.
+- **Los aldeanos no entran en el ejército de la IA.** Tienen ataque, pero sacarlos de la economía
+  arruinaba la partida en cuanto aparecía un enemigo a la vista. El ejército se forma con unidades
+  que no recolectan.
+- **La IA ahorra para la siguiente era antes de gastar en ejército.** Sin esa reserva gastaba todo
+  en unidades y nunca alcanzaba la era siguiente. Mientras ahorra mantiene solo una defensa mínima,
+  que es lo que haría un jugador que quiere pasar de era sin quedarse indefenso.
