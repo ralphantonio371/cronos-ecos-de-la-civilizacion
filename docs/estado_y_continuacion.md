@@ -153,6 +153,15 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    alcanzable desde el relay. Está documentado en `docs/12_red_y_conectividad.md`; superarlo
    exigiría un transporte propio en lugar de ENet.
 
+## Siguiente paso exacto
+
+Empezar la campaña: crear `game/scripts/data/campaign_data.gd` con una lista de misiones
+data-driven (identificador, título, civilización, era inicial, mapa, condiciones de victoria y
+texto de briefing), su validador, y una pantalla `CampaignScreen` que liste las misiones y arranque
+una partida con `MatchConfig` igual que hace el modo suelto. La primera misión debe jugarse de
+principio a fin con el jugador y una IA, y probarse que la condición de victoria se cumple en una
+simulación determinista. Después, arte y gráficos mejorados sobre esta base funcional.
+
 ## Convenciones que hay que mantener
 
 - Commits en español con Conventional Commits y el trailer
