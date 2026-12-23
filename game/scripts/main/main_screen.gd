@@ -75,6 +75,8 @@ func _ready() -> void:
 	hud.build_menu.setup(state, human_player)
 	hud.build_menu.build_requested.connect(_on_build_requested)
 	pause_menu.menu_requested.connect(_on_menu_requested)
+	pause_menu.save_replay_requested.connect(_on_save_replay_requested)
+	pause_menu.set_replay_available(_recording_local)
 	var human := state.get_player(human_player)
 	if human != null:
 		_last_era = human.era
@@ -516,6 +518,21 @@ func _dispatch(command: GameCommand) -> void:
 	game_loop.command_queue.schedule(command, command.tick)
 
 
+func _on_save_replay_requested() -> void:
+	if pause_menu == null:
+		return
+	var file_path := _new_replay_path()
+	if save_local_replay(file_path):
+		pause_menu.show_replay_saved(file_path.get_file())
+	else:
+		pause_menu.show_replay_error(Locale.t(last_replay_error))
+
+
+func _new_replay_path() -> String:
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
+	return ReplayDocument.DEFAULT_DIRECTORY.path_join("partida_%s.crn" % stamp)
+
+
 func save_local_replay(file_path: String) -> bool:
 	## Guarda el estado alcanzado y todas las órdenes locales. La repetición no
 	## contiene posiciones: al abrirla se reconstruye y se reejecuta igual.
@@ -523,6 +540,13 @@ func save_local_replay(file_path: String) -> bool:
 	if not _recording_local or state == null or map == null:
 		last_replay_error = &"replay.error.load"
 		return false
+	## Las órdenes con tick futuro siguen en la cola y todavía no forman parte
+	## del estado guardado. Incluirlas haría que el documento se rechazase o que
+	## la repetición intentara ejecutar órdenes que la partida original no aplicó.
+	var executed: Array = []
+	for command: GameCommand in _recorded_commands:
+		if command.tick < state.tick:
+			executed.append(command)
 	var document := ReplayDocument.create(
 		&"local",
 		LocalMatchBuilder.encode_config(local_config),
@@ -530,7 +554,7 @@ func save_local_replay(file_path: String) -> bool:
 		GameLoop.TICK_RATE,
 		state.tick,
 		state.compute_hash(),
-		_recorded_commands
+		executed
 	)
 	if document.last_error != &"":
 		last_replay_error = document.last_error

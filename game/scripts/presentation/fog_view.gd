@@ -47,6 +47,13 @@ func setup(map: MapDef, human_player: int) -> void:
 	add_child(mesh_instance)
 
 
+func set_human_player(player_id: int) -> void:
+	## Cambiar de perspectiva o reconstruir una repetición debe volver a pintar
+	## aunque el tick coincida con el último dibujado.
+	_human_player = player_id
+	_last_tick = -1
+
+
 func update_from(state: GameState) -> void:
 	if state == null or state.map == null or _image == null:
 		return

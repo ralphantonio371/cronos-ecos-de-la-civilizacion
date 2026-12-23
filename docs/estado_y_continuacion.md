@@ -22,9 +22,9 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1420 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
-`scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
-de GitHub ejecuta lo mismo en cada push a `main`.
+La suite rápida suma 1517 comprobaciones sin fallos y la comprobación de arquitectura revisa 16
+archivos de `scripts/sim`; prohíbe nodos, presentación, aleatoriedad global y relojes del sistema. La
+CI de GitHub ejecuta lo mismo en cada push a `main`.
 
 La prueba de larga duración del multijugador se ejecuta aparte y tarda unos diez minutos:
 
@@ -113,9 +113,10 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
   encadenadas desde `primeros_pasos` hasta `la_marea_de_polvora`. El tutorial añade cinco escenarios
   encadenados con progreso propio y reutiliza la misma selección, partida y evaluación de objetivos.
   El editor de mapas ya tiene un documento editable con guardado versionado, validación e interfaz
-  conectada al menú. El núcleo de repeticiones ya guarda configuración y comandos por tick, reconstruye
-  la partida y exige el mismo hash final; falta conectarlo con la interfaz jugable. Ver
-  `docs/progreso/fase_11.md`.
+  conectada al menú. Las repeticiones locales ya guardan configuración y comandos por tick desde el
+  menú de pausa, se listan y reproducen desde el menú principal sobre `MainScreen`, y exigen el mismo
+  hash final; la grabación sigue limitada a la partida local. Falta la auditoría de cierre de la Fase
+  11. Ver `docs/progreso/fase_11.md`.
 
 ## Qué falta y por dónde seguir
 
@@ -154,10 +155,10 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    siguiente era y encolaba investigaciones que luego se rechazaban. Además se ajustó la recolección
    del aldeano (12 ticks por unidad y 12 de carga) porque con los valores anteriores ninguna
    civilización llegaba a la era 2 dentro de una partida. Ver `docs/decisiones.md`.
-4. Fase 11 sigue incompleta: conectar el núcleo de repeticiones ya probado con la interfaz jugable,
-   y después avanzar con arte y audio y las fases del prompt maestro
-   de jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más,
-   recalibración de costes).
+4. Fase 11 pendiente de auditoría de cierre: campaña, tutorial, editor de mapas y repeticiones
+   locales ya están conectados y probados. Después, avanzar con arte y audio y las fases del prompt
+   maestro de jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más, recalibración de
+   costes).
 5. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
    edificios únicos, varias bonificaciones y el gestor de construcción de la IA), reglas especiales
    de civilización, tecnologías únicas, proyectiles visuales, barras de vida y menú de construcción.
@@ -170,11 +171,11 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 
 ## Siguiente paso exacto
 
-Continuar la Fase 11 desde la campaña, el tutorial, el editor de mapas y el núcleo de repeticiones
-ya entregados, sin crear otra campaña ni otro controlador de partida: conectar `ReplayDocument` y
-`ReplayPlayer` con la presentación existente para grabar partidas locales y reproducirlas con
-pausa, velocidades y salto de tick. No rehacer `CampaignScreen`, `CampaignMissionScreen`,
-`MapEditorScreen`, el evaluador ni el multijugador existentes.
+Auditar el cierre de la Fase 11 con la campaña, el tutorial, el editor de mapas y las repeticiones
+locales ya entregados, sin crear otra campaña ni otro controlador de partida. Revisar el recorrido
+completo, las pruebas, la arquitectura y la documentación antes de marcar la fase como terminada. No
+rehacer `CampaignScreen`, `CampaignMissionScreen`, `MapEditorScreen`, `MainScreen`, el evaluador ni
+el multijugador existentes.
 
 ## Convenciones que hay que mantener
 

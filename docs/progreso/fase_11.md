@@ -2,9 +2,9 @@
 
 Estado: avance parcial. La campaña tiene las ocho misiones definidas y encadenadas, el tutorial
 cinco escenarios jugables, el editor de mapas tiene documento, validación e interfaz conectada al
-menú y el núcleo de repeticiones ya guarda, carga y reproduce una partida con el mismo hash final.
-La Fase 11 todavía no está terminada: falta conectar las repeticiones con la interfaz jugable. No se
-sustituyó la escena de partida ni el controlador existentes y el multijugador no cambió.
+menú y las repeticiones ya se guardan, listan y reproducen desde la interfaz sobre la presentación
+local existente. La Fase 11 todavía no se marca terminada hasta completar su auditoría de cierre. No
+se sustituyó la escena de partida ni el controlador existentes y el multijugador no cambió.
 
 ## Qué se hizo
 
@@ -55,9 +55,17 @@ sustituyó la escena de partida ni el controlador existentes y el multijugador n
   reconstruye la partida con `MatchConfig` y `MatchBuilder`, reejecuta los comandos sobre los mismos
   sistemas y compara el hash final. Un archivo ausente, vacío, truncado, con versión desconocida,
   checksum distinto, comandos inválidos o hash divergente deja un diagnóstico localizado y no cierra
-  el juego. La interfaz y la grabación desde una partida quedan pendientes.
-- **Interfaz.** El menú principal abre Jugar, Tutorial, Campaña, Editor, Multijugador, Ajustes y
-  Salir; `CampaignScreen` lista misiones válidas, bloquea las que dependen de otra y abre un briefing
+  el juego.
+- **Repeticiones (interfaz).** La partida local ofrece Guardar repetición en el menú de pausa y el
+  menú principal abre un navegador de archivos `.crn` con validación y diagnóstico por entrada.
+  `ReplayScreen` reutiliza `MainScreen` para mostrar el mundo, el HUD, la cámara y el minimapa, sin
+  añadir un `GameLoop` a la escena: `ReplayPlayer` es el único que avanza el estado y la entrada de
+  la presentación no puede añadir órdenes. La reproducción permite pausa, velocidades 1×, 2×, 4× y
+  8×, salto de tick, cambio de perspectiva y comprobación del hash final. Al guardar se excluyen las
+  órdenes que todavía están en la cola con un tick futuro, porque aún no forman parte del estado
+  alcanzado. La grabación sigue limitada a la partida local; campaña y red no se alteran.
+- **Interfaz.** El menú principal abre Jugar, Tutorial, Campaña, Editor, Repeticiones, Multijugador,
+  Ajustes y Salir; `CampaignScreen` lista misiones válidas, bloquea las que dependen de otra y abre un briefing
   con objetivos y derrota. El panel de objetivos, el panel de resultado y los botones de reintentar o
   volver a la campaña o al tutorial se ajustan al espacio disponible y usan desplazamiento cuando la
   escala de interfaz reduce el alto lógico.
@@ -82,8 +90,9 @@ sustituyó la escena de partida ni el controlador existentes y el multijugador n
 - `test_replay.gd` cubre la serialización estable, el guardado y la carga versionados, la
   reconstrucción determinista, el avance, el retroceso y la comparación del hash final, además del
   diagnóstico de archivo vacío, truncado, versión desconocida, bytes sobrantes, configuración no
-  soportada, comando fuera del final, checksum de mapa distinto y hash divergente.
-- La suite completa suma 1469 comprobaciones sin fallos; la comprobación de arquitectura revisa 15
+  soportada, comando fuera del final, checksum de mapa distinto y hash divergente. También comprueba
+  que el guardado excluye órdenes todavía en cola y que el traspaso de la interfaz es de un solo uso.
+- La suite completa suma 1517 comprobaciones sin fallos; la comprobación de arquitectura revisa 16
   archivos de `scripts/sim` sin violaciones.
 - Se recorrió la escena real desde el menú normal: menú principal, Campaña, primera misión,
   introducción, partida, victoria con órdenes normales de recolección, construcción y
@@ -94,16 +103,25 @@ sustituyó la escena de partida ni el controlador existentes y el multijugador n
   tutorial y su acceso desde el menú también se revisaron al 100 % y al 200 %; el contenido largo
   queda dentro de un área desplazable. El editor de mapas y el nuevo botón del menú se revisaron al
   100 % y al 200 %: la paleta, las acciones, el mapa y el panel de estado caben sin recortes, y el
-  menú conserva el desplazamiento para los botones que no entran en el alto lógico.
+  menú conserva el desplazamiento para los botones que no entran en el alto lógico. El navegador de
+  repeticiones, los controles de reproducción y el menú de pausa con Guardar repetición se revisaron
+  también al 100 % y al 200 %: las tarjetas válidas y dañadas, el estado, los botones y la velocidad
+  caben sin recortes; el menú principal mantiene su desplazamiento con la nueva entrada.
+- La reproducción se ejercitó sobre las escenas reales: avance por tiempo de presentación, pausa,
+  salto de tick, reconstrucción al retroceder, cambio de perspectiva, comprobación del hash final y
+  diagnóstico de archivo dañado. Una orden enviada a la presentación no cambió el estado ni entró en
+  la repetición.
 
 ## Límites conocidos y siguiente paso
 
-- La Fase 11 sigue incompleta: las ocho misiones, el tutorial, el editor de mapas y el núcleo de
-  repeticiones están entregados, pero falta grabar y reproducir repeticiones desde la interfaz.
+- La Fase 11 todavía no se marca terminada: las ocho misiones, el tutorial, el editor de mapas y las
+  repeticiones locales están entregados y probados, pero falta la auditoría de cierre de la fase.
 - La campaña no incluye un sistema de diálogos; los briefings son texto de misión. El arte y las
   escenas siguen usando la presentación provisional existente.
+- Las repeticiones se limitan a la partida local. La campaña y las partidas en red no se graban para
+  no alterar su flujo ni el multijugador.
 - No se publicó ninguna Release nueva ni se cambió el multijugador, la escaramuza, la LAN o el modo
   online.
 - El recorrido jugable completo del tutorial se comprobará en la auditoría de cierre de la fase. El
-  siguiente paso es conectar el núcleo de repeticiones con `MainScreen`, grabar las partidas locales
-  y ofrecer reproducción, pausa, velocidades y salto de tick sin tocar el multijugador.
+  siguiente paso es revisar el conjunto de la Fase 11, actualizar la documentación de cierre y
+  decidir si puede marcarse terminada.

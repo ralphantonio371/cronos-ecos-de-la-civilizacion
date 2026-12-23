@@ -11,6 +11,8 @@ const TICKS: int = 60
 static func run(t: TestContext) -> void:
 	_test_round_trip(t)
 	_test_local_round_trip(t)
+	_test_save_filters_pending(t)
+	_test_launcher(t)
 	_test_invalid_documents(t)
 	_test_hash_mismatch(t)
 
@@ -90,6 +92,61 @@ static func _test_local_round_trip(t: TestContext) -> void:
 		t.ok(player.advance_to(document.final_tick), "tras rebobinar se vuelve al final local")
 		t.ok(player.hash_verified, "el hash local vuelve a coincidir")
 	player.dispose()
+
+
+static func _test_save_filters_pending(t: TestContext) -> void:
+	t.begin("Repeticiones: guardar no incluye órdenes futuras")
+	var config := LocalMatchBuilder.default_config()
+	var built := LocalMatchBuilder.build(config)
+	var map := built[&"map"] as MapDef
+	var state := built[&"state"] as GameState
+	var loop := GameLoop.new()
+	loop.setup(state)
+	loop.add_system(MovementSystem.new())
+	loop.add_system(GatherSystem.new())
+	loop.add_system(ProductionSystem.new())
+	loop.add_system(CombatSystem.new())
+	loop.add_system(VisionSystem.new())
+	loop.add_system(EraSystem.new())
+	loop.add_system(ResearchSystem.new())
+	loop.advance_ticks(3)
+	loop.free()
+	var pending := MoveToCommand.new()
+	pending.player_id = 1
+	pending.tick = 5
+	pending.entity_id = _first_unit(state, 1)
+	pending.target_cell = _walkable_cell(map)
+	var screen := MainScreen.new()
+	screen.map = map
+	screen.state = state
+	screen.local_config = config
+	screen._recording_local = true
+	screen._recorded_commands = [pending]
+	_remove(TEST_PATH)
+	t.ok(screen.save_local_replay(TEST_PATH), "una orden todavía en cola no impide guardar")
+	var saved := ReplayDocument.load_from(TEST_PATH)
+	t.eq(saved.last_error, &"", "la repetición guardada con una orden pendiente es válida")
+	t.eq(saved.commands.size(), 0, "la orden futura queda fuera del documento")
+	var player := ReplayPlayer.new()
+	t.ok(player.setup(saved), "la repetición guardada se reconstruye")
+	if player.state != null:
+		t.ok(player.advance_to(saved.final_tick), "la repetición guardada llega a su tick final")
+		t.ok(player.hash_verified, "la repetición guardada conserva el hash del estado alcanzado")
+	player.dispose()
+	screen.free()
+	_remove(TEST_PATH)
+
+
+static func _test_launcher(t: TestContext) -> void:
+	t.begin("Repeticiones: el traspaso de la interfaz es de un solo uso")
+	ReplayLauncher.clear()
+	ReplayLauncher.offer("user://primera.crn")
+	t.eq(ReplayLauncher.take(), "user://primera.crn", "el navegador entrega la repetición elegida")
+	t.eq(ReplayLauncher.take(), "", "una segunda escena no hereda la repetición anterior")
+	t.ok(not ReplayLauncher.has_pending(), "el traspaso queda vacío tras recogerlo")
+	ReplayLauncher.offer("user://segunda.crn")
+	ReplayLauncher.clear()
+	t.eq(ReplayLauncher.take(), "", "limpiar descarta una entrega pendiente")
 
 
 static func _test_invalid_documents(t: TestContext) -> void:

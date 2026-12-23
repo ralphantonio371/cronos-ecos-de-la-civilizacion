@@ -182,6 +182,20 @@ func update_info(text: String) -> void:
 		_info.text = text
 
 
+func set_replay_mode(enabled: bool) -> void:
+	## La reproducción reutiliza el HUD, pero oculta las ayudas y paneles que
+	## emitirían órdenes de jugador. La selección y el minimapa siguen siendo
+	## útiles para mirar la partida.
+	if _info != null:
+		_info.visible = not enabled
+	if _hint != null:
+		_hint.visible = not enabled
+	if command_card != null:
+		command_card.visible = not enabled
+	if build_menu != null:
+		build_menu.visible = not enabled
+
+
 func set_selection_rect(start: Vector2, end_point: Vector2, active: bool) -> void:
 	_selection_start = start
 	_selection_end = end_point
