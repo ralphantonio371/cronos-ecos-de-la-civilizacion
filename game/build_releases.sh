@@ -4,8 +4,8 @@
 # Uso:
 #   GODOT_BIN=/ruta/a/godot bash game/build_releases.sh
 #
-# Genera en build/: CRONOS-windows.zip, CRONOS-linux.zip y CRONOS-macos.zip si
-# las plantillas de exportación de esa plataforma están instaladas.
+# Genera en build/: CRONOS-windows.zip y CRONOS-linux.zip, los dos presets de
+# exportación definidos en export_presets.cfg.
 set -euo pipefail
 
 GODOT_BIN="${GODOT_BIN:-godot}"
