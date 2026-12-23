@@ -30,6 +30,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_match_handoff.gd"),
 	preload("res://tests/test_match_reconnect.gd"),
 	preload("res://tests/test_campaign.gd"),
+	preload("res://tests/test_map_editor.gd"),
 ]
 
 

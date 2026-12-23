@@ -1,9 +1,9 @@
 # Fase 11 — Campaña (avance parcial, no completada)
 
-Estado: avance parcial. La campaña tiene las ocho misiones definidas y encadenadas y el tutorial
-cinco escenarios jugables, pero la Fase 11 no está terminada: faltan el editor de mapas y las
-repeticiones reproducibles. No se sustituyó la escena de partida ni el controlador existentes y el
-multijugador no cambió.
+Estado: avance parcial. La campaña tiene las ocho misiones definidas y encadenadas, el tutorial
+cinco escenarios jugables y el editor de mapas ya tiene su documento y su validación, pero la Fase
+11 no está terminada: faltan la interfaz del editor y las repeticiones reproducibles. No se
+sustituyó la escena de partida ni el controlador existentes y el multijugador no cambió.
 
 ## Qué se hizo
 
@@ -37,6 +37,11 @@ multijugador no cambió.
   interfaz mediante `catalog = &"tutorial"` y `CampaignMissionScreen` usa el mismo controlador y la
   misma partida; solo cambian el catálogo, el progreso y la vuelta a la selección. El objetivo
   `era_at_least` se evalúa sobre el estado determinista, sin depender del reloj ni de la interfaz.
+- **Editor de mapas (núcleo).** `MapEditorDocument` guarda un mapa editable con terreno y puntos de
+  inicio en un JSON versionado de `user://`. Valida tamaño, tipos de celda, número de inicios,
+  duplicados y transitabilidad, y convierte a `MapDef` para reutilizar la simulación y la vista. Un
+  archivo ausente no es corrupción; un JSON dañado, una versión desconocida o un terreno inválido
+  dejan diagnóstico y no cierran la aplicación. La interfaz del editor todavía no está conectada.
 - **Interfaz.** El menú principal abre Campaña y Tutorial; `CampaignScreen` lista misiones válidas,
   bloquea las que dependen de otra y abre un briefing con objetivos y derrota. El panel de objetivos,
   el panel de resultado y los botones de reintentar o volver a la campaña o al tutorial se ajustan al
@@ -56,7 +61,10 @@ multijugador no cambió.
   archivo dañado y traspaso de misión de un solo uso. Para el tutorial comprueba el catálogo
   separado, los cinco escenarios y su cadena, el progreso propio, la construcción determinista del
   escenario de combate y el objetivo de era.
-- La suite completa suma 1367 comprobaciones sin fallos; la comprobación de arquitectura revisa 15
+- `test_map_editor.gd` cubre la generación determinista del documento, la edición de terreno, los
+  límites de los puntos de inicio, la conversión repetible a `MapDef`, el guardado y la carga
+  versionados y el diagnóstico de JSON dañado, versión desconocida o terreno inválido.
+- La suite completa suma 1420 comprobaciones sin fallos; la comprobación de arquitectura revisa 15
   archivos de `scripts/sim` sin violaciones.
 - Se recorrió la escena real desde el menú normal: menú principal, Campaña, primera misión,
   introducción, partida, victoria con órdenes normales de recolección, construcción y
@@ -69,12 +77,12 @@ multijugador no cambió.
 
 ## Límites conocidos y siguiente paso
 
-- La Fase 11 sigue incompleta: las ocho misiones y el tutorial están definidos, pero no hay editor
-  de mapas ni sistema de repeticiones.
+- La Fase 11 sigue incompleta: las ocho misiones y el tutorial están definidos y el editor tiene su
+  núcleo, pero faltan su interfaz y el sistema de repeticiones.
 - La campaña no incluye un sistema de diálogos; los briefings son texto de misión. El arte y las
   escenas siguen usando la presentación provisional existente.
 - No se publicó ninguna Release nueva ni se cambió el multijugador, la escaramuza, la LAN o el modo
   online.
 - El recorrido jugable completo del tutorial se comprobará en la auditoría de cierre de la fase. El
-  siguiente paso es el editor de mapas y después las repeticiones, sin crear implementaciones
-  paralelas.
+  siguiente paso es conectar el editor de mapas a la interfaz existente y después implementar las
+  repeticiones, sin crear implementaciones paralelas.

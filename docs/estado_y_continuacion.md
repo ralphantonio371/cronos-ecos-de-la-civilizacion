@@ -22,7 +22,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1367 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 1420 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -112,7 +112,9 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
   vuelta a la campaña y progreso guardado solo al ganar. Las ocho misiones están definidas y
   encadenadas desde `primeros_pasos` hasta `la_marea_de_polvora`. El tutorial añade cinco escenarios
   encadenados con progreso propio y reutiliza la misma selección, partida y evaluación de objetivos.
-  Faltan el editor de mapas y las repeticiones. Ver `docs/progreso/fase_11.md`.
+  El editor de mapas ya tiene un documento editable con guardado versionado y validación, pero aún
+  no tiene interfaz. Faltan la interfaz del editor y las repeticiones. Ver
+  `docs/progreso/fase_11.md`.
 
 ## Qué falta y por dónde seguir
 
@@ -151,10 +153,10 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    siguiente era y encolaba investigaciones que luego se rechazaban. Además se ajustó la recolección
    del aldeano (12 ticks por unidad y 12 de carga) porque con los valores anteriores ninguna
    civilización llegaba a la era 2 dentro de una partida. Ver `docs/decisiones.md`.
-4. Fase 11 sigue incompleta: continuar la campaña desde su base y el tutorial ya entregados, con el
-   editor de mapas y las repeticiones, y después avanzar con arte y audio y las fases del prompt
-   maestro de jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más, recalibración de
-   costes).
+4. Fase 11 sigue incompleta: continuar la campaña desde su base y el tutorial ya entregados, con la
+   interfaz del editor de mapas y las repeticiones, y después avanzar con arte y audio y las fases
+   del prompt maestro de jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más,
+   recalibración de costes).
 5. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
    edificios únicos, varias bonificaciones y el gestor de construcción de la IA), reglas especiales
    de civilización, tecnologías únicas, proyectiles visuales, barras de vida y menú de construcción.
@@ -167,11 +169,12 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 
 ## Siguiente paso exacto
 
-Continuar la Fase 11 desde la campaña y el tutorial ya entregados, sin crear otra campaña ni otro
-controlador de partida: implementar el editor de mapas y después las repeticiones reproducibles. El
-bloque más pequeño verificable del editor es guardar y cargar un documento de mapa con validación y
-diagnóstico, sin abrir una implementación paralela de la partida. No rehacer `CampaignScreen`,
-`CampaignMissionScreen` ni el evaluador existentes.
+Continuar la Fase 11 desde la campaña, el tutorial y el documento del editor ya entregados, sin
+crear otra campaña ni otro controlador de partida: conectar el editor de mapas a la interfaz
+existente y después implementar las repeticiones reproducibles. El bloque más pequeño verificable
+del editor es pintar terreno y colocar puntos de inicio sobre `MapEditorDocument`, con acceso desde
+el menú y revisión al 100 % y al 200 %. No rehacer `CampaignScreen`, `CampaignMissionScreen` ni el
+evaluador existentes.
 
 ## Convenciones que hay que mantener
 
