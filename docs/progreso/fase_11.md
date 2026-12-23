@@ -1,9 +1,10 @@
 # Fase 11 — Campaña (avance parcial, no completada)
 
 Estado: avance parcial. La campaña tiene las ocho misiones definidas y encadenadas, el tutorial
-cinco escenarios jugables y el editor de mapas ya tiene documento, validación e interfaz conectada
-al menú, pero la Fase 11 no está terminada: faltan las repeticiones reproducibles. No se sustituyó
-la escena de partida ni el controlador existentes y el multijugador no cambió.
+cinco escenarios jugables, el editor de mapas tiene documento, validación e interfaz conectada al
+menú y el núcleo de repeticiones ya guarda, carga y reproduce una partida con el mismo hash final.
+La Fase 11 todavía no está terminada: falta conectar las repeticiones con la interfaz jugable. No se
+sustituyó la escena de partida ni el controlador existentes y el multijugador no cambió.
 
 ## Qué se hizo
 
@@ -48,6 +49,13 @@ la escena de partida ni el controlador existentes y el multijugador no cambió.
   o quitar puntos de inicio; los botones Nuevo mapa, Cargar, Guardar y Validar muestran el estado o
   los diagnósticos dentro de la pantalla. Un archivo dañado no cierra el juego: deja el mensaje y el
   botón Nuevo mapa sigue disponible.
+- **Repeticiones (núcleo).** `ReplayDocument` guarda en un archivo binario versionado el tipo y los
+  bytes de la configuración inicial, el checksum del mapa, la frecuencia de simulación, el tick y el
+  hash finales y los comandos con su tick; no guarda posiciones ni entidades. `ReplayPlayer`
+  reconstruye la partida con `MatchConfig` y `MatchBuilder`, reejecuta los comandos sobre los mismos
+  sistemas y compara el hash final. Un archivo ausente, vacío, truncado, con versión desconocida,
+  checksum distinto, comandos inválidos o hash divergente deja un diagnóstico localizado y no cierra
+  el juego. La interfaz y la grabación desde una partida quedan pendientes.
 - **Interfaz.** El menú principal abre Jugar, Tutorial, Campaña, Editor, Multijugador, Ajustes y
   Salir; `CampaignScreen` lista misiones válidas, bloquea las que dependen de otra y abre un briefing
   con objetivos y derrota. El panel de objetivos, el panel de resultado y los botones de reintentar o
@@ -71,7 +79,11 @@ la escena de partida ni el controlador existentes y el multijugador no cambió.
 - `test_map_editor.gd` cubre la generación determinista del documento, la edición de terreno, los
   límites de los puntos de inicio, la conversión repetible a `MapDef`, el guardado y la carga
   versionados y el diagnóstico de JSON dañado, versión desconocida o terreno inválido.
-- La suite completa suma 1420 comprobaciones sin fallos; la comprobación de arquitectura revisa 15
+- `test_replay.gd` cubre la serialización estable, el guardado y la carga versionados, la
+  reconstrucción determinista, el avance, el retroceso y la comparación del hash final, además del
+  diagnóstico de archivo vacío, truncado, versión desconocida, bytes sobrantes, configuración no
+  soportada, comando fuera del final, checksum de mapa distinto y hash divergente.
+- La suite completa suma 1469 comprobaciones sin fallos; la comprobación de arquitectura revisa 15
   archivos de `scripts/sim` sin violaciones.
 - Se recorrió la escena real desde el menú normal: menú principal, Campaña, primera misión,
   introducción, partida, victoria con órdenes normales de recolección, construcción y
@@ -86,12 +98,12 @@ la escena de partida ni el controlador existentes y el multijugador no cambió.
 
 ## Límites conocidos y siguiente paso
 
-- La Fase 11 sigue incompleta: las ocho misiones, el tutorial y el editor de mapas están entregados,
-  pero falta el sistema de repeticiones reproducibles.
+- La Fase 11 sigue incompleta: las ocho misiones, el tutorial, el editor de mapas y el núcleo de
+  repeticiones están entregados, pero falta grabar y reproducir repeticiones desde la interfaz.
 - La campaña no incluye un sistema de diálogos; los briefings son texto de misión. El arte y las
   escenas siguen usando la presentación provisional existente.
 - No se publicó ninguna Release nueva ni se cambió el multijugador, la escaramuza, la LAN o el modo
   online.
 - El recorrido jugable completo del tutorial se comprobará en la auditoría de cierre de la fase. El
-  siguiente paso es implementar las repeticiones sobre la simulación existente, sin crear
-  implementaciones paralelas ni tocar el multijugador.
+  siguiente paso es conectar el núcleo de repeticiones con `MainScreen`, grabar las partidas locales
+  y ofrecer reproducción, pausa, velocidades y salto de tick sin tocar el multijugador.

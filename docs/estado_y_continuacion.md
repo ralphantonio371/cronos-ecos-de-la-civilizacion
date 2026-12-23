@@ -113,7 +113,9 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
   encadenadas desde `primeros_pasos` hasta `la_marea_de_polvora`. El tutorial añade cinco escenarios
   encadenados con progreso propio y reutiliza la misma selección, partida y evaluación de objetivos.
   El editor de mapas ya tiene un documento editable con guardado versionado, validación e interfaz
-  conectada al menú. Faltan las repeticiones. Ver `docs/progreso/fase_11.md`.
+  conectada al menú. El núcleo de repeticiones ya guarda configuración y comandos por tick, reconstruye
+  la partida y exige el mismo hash final; falta conectarlo con la interfaz jugable. Ver
+  `docs/progreso/fase_11.md`.
 
 ## Qué falta y por dónde seguir
 
@@ -152,8 +154,8 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    siguiente era y encolaba investigaciones que luego se rechazaban. Además se ajustó la recolección
    del aldeano (12 ticks por unidad y 12 de carga) porque con los valores anteriores ninguna
    civilización llegaba a la era 2 dentro de una partida. Ver `docs/decisiones.md`.
-4. Fase 11 sigue incompleta: continuar desde la campaña, el tutorial y el editor de mapas ya
-   entregados con las repeticiones, y después avanzar con arte y audio y las fases del prompt maestro
+4. Fase 11 sigue incompleta: conectar el núcleo de repeticiones ya probado con la interfaz jugable,
+   y después avanzar con arte y audio y las fases del prompt maestro
    de jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más,
    recalibración de costes).
 5. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
@@ -168,11 +170,11 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 
 ## Siguiente paso exacto
 
-Continuar la Fase 11 desde la campaña, el tutorial y el editor de mapas ya entregados, sin crear
-otra campaña ni otro controlador de partida: implementar las repeticiones reproducibles sobre la
-simulación existente. Las repeticiones deben guardar semilla, configuración y comandos por tick, y
-reproducir el mismo estado final sin depender del reloj real. No rehacer `CampaignScreen`,
-`CampaignMissionScreen`, `MapEditorScreen` ni el evaluador existentes.
+Continuar la Fase 11 desde la campaña, el tutorial, el editor de mapas y el núcleo de repeticiones
+ya entregados, sin crear otra campaña ni otro controlador de partida: conectar `ReplayDocument` y
+`ReplayPlayer` con la presentación existente para grabar partidas locales y reproducirlas con
+pausa, velocidades y salto de tick. No rehacer `CampaignScreen`, `CampaignMissionScreen`,
+`MapEditorScreen`, el evaluador ni el multijugador existentes.
 
 ## Convenciones que hay que mantener
 
