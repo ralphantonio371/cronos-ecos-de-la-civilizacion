@@ -49,6 +49,16 @@ godot --headless --path game --script res://scripts/main/relay_server.gd -- --po
 La guía de red completa está en `docs/12_red_y_conectividad.md` y el despliegue del relay en
 `relay/README.md`.
 
+Las descargas del juego se compilan con las plantillas de exportación de Godot 4.8 instaladas:
+
+```
+GODOT_BIN=godot bash game/build_releases.sh
+```
+
+Deja en `build/` los zips de Windows y Linux, que son los que se publican como Release en GitHub.
+La versión 0.1.0 está publicada con ambos ejecutables y la guía del jugador en
+`docs/LEEME_juego.md`. El ejecutable de Linux se comprobó arrancando y dibujando el menú principal.
+
 La sala multijugador se abre como escena propia:
 
 ```
@@ -125,7 +135,10 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 5. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
    edificios únicos, varias bonificaciones y el gestor de construcción de la IA), reglas especiales
    de civilización, tecnologías únicas, proyectiles visuales, barras de vida y menú de construcción.
-6. El relay no atraviesa NAT cerrado: reenvía al puerto del anfitrión, así que este debe ser
+6. Lanzamiento: Windows y Linux ya están publicados como Release v0.1.0 con instrucciones. Falta
+   macOS (necesita sus plantillas de exportación y una máquina o CI de macOS), firma de código y
+   una revisión de los textos de la ficha de la tienda si algún día se publica fuera de GitHub.
+7. El relay no atraviesa NAT cerrado: reenvía al puerto del anfitrión, así que este debe ser
    alcanzable desde el relay. Está documentado en `docs/12_red_y_conectividad.md`; superarlo
    exigiría un transporte propio en lugar de ENet.
 
