@@ -10,10 +10,12 @@ const TITLE_COLOR := Color(0.96, 0.92, 0.76)
 const MUTED_COLOR := Color(0.70, 0.78, 0.76)
 const GAME_SCENE: String = "res://scenes/main/main.tscn"
 const LOBBY_SCENE: String = "res://scenes/multiplayer/lobby.tscn"
+const CAMPAIGN_SCENE: String = "res://scenes/campaign/campaign.tscn"
 const SETTINGS_SCENE := preload("res://scripts/presentation/settings_screen.gd")
 
 var _capture_path: String = ""
 var _elapsed: float = 0.0
+var _menu_panel: PanelContainer
 
 
 func _ready() -> void:
@@ -23,6 +25,8 @@ func _ready() -> void:
 		if argument.begins_with("--captura="):
 			_capture_path = argument.trim_prefix("--captura=")
 	_build_ui()
+	get_viewport().size_changed.connect(_fit_menu_panel)
+	_fit_menu_panel()
 
 
 func _build_ui() -> void:
@@ -36,12 +40,21 @@ func _build_ui() -> void:
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(backdrop)
 
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.offset_left = 24
+	center.offset_top = 24
+	center.offset_right = -24
+	center.offset_bottom = -24
+	root.add_child(center)
+
 	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -260
-	panel.offset_right = 260
-	panel.offset_top = -260
-	panel.offset_bottom = 260
+	## El alto se limita al espacio disponible y el contenido se desplaza: así
+	## ninguna escala de interfaz deja botones fuera de la pantalla.
+	panel.custom_minimum_size = Vector2(520, 620)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_menu_panel = panel
 	var style := StyleBoxFlat.new()
 	style.bg_color = MENU_COLOR
 	style.border_color = Color(0.32, 0.52, 0.48, 0.9)
@@ -49,11 +62,16 @@ func _build_ui() -> void:
 	style.set_corner_radius_all(10)
 	style.set_content_margin_all(24)
 	panel.add_theme_stylebox_override("panel", style)
-	root.add_child(panel)
+	center.add_child(panel)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
 
 	var layout := VBoxContainer.new()
+	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout.add_theme_constant_override("separation", 12)
-	panel.add_child(layout)
+	scroll.add_child(layout)
 
 	var title := Label.new()
 	title.text = "CRONOS"
@@ -85,6 +103,11 @@ func _build_ui() -> void:
 		_on_play_pressed
 	))
 	layout.add_child(_menu_button(
+		Locale.t(&"menu.campaign"),
+		Locale.t(&"menu.campaign_tooltip"),
+		_on_campaign_pressed
+	))
+	layout.add_child(_menu_button(
 		Locale.t(&"menu.multiplayer"),
 		Locale.t(&"menu.multiplayer_tooltip"),
 		_on_multiplayer_pressed
@@ -106,6 +129,16 @@ func _build_ui() -> void:
 	layout.add_child(version)
 
 
+func _fit_menu_panel() -> void:
+	if _menu_panel == null or not is_instance_valid(_menu_panel):
+		return
+	var available := get_viewport().get_visible_rect().size
+	_menu_panel.custom_minimum_size = Vector2(
+		clampf(available.x - 48.0, 280.0, 520.0),
+		clampf(available.y - 48.0, 240.0, 620.0)
+	)
+
+
 func _menu_button(text: String, tooltip: String, handler: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
@@ -124,6 +157,10 @@ func _separator() -> HSeparator:
 
 func _on_play_pressed() -> void:
 	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+func _on_campaign_pressed() -> void:
+	get_tree().change_scene_to_file(CAMPAIGN_SCENE)
 
 
 func _on_multiplayer_pressed() -> void:
