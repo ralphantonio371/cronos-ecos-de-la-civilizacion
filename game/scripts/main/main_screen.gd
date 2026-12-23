@@ -269,17 +269,48 @@ func _build_views() -> void:
 
 
 func _build_camera() -> void:
+	## La cámara se ajusta al mapa que se está jugando, que en red puede no ser el
+	## local, y arranca sobre el centro urbano del jugador humano.
 	rts_camera = RtsCamera.new()
-	rts_camera.map_bounds = float(MAP_SIZE)
+	rts_camera.map_bounds = float(maxi(map.width, map.height))
+	rts_camera.focus = _camera_focus()
+	add_child(rts_camera)
+	rts_camera.current = true
+
+
+func _camera_focus() -> Vector3:
+	var entity_id := _first_owned_entity(human_player, true)
+	if entity_id == 0:
+		entity_id = _first_owned_entity(human_player, false)
+	if entity_id != 0:
+		var entity: SimEntity = state.entities[entity_id]
+		return Vector3(
+			float(entity.position.x.raw) / 1000.0,
+			0.0,
+			float(entity.position.y.raw) / 1000.0
+		)
 	var starts := MapGenerator.start_cells(map)
+	if starts.is_empty():
+		return Vector3.ZERO
 	var focus_cell := starts[0]
-	rts_camera.focus = Vector3(
+	return Vector3(
 		float(map.cell_x(focus_cell)) + 6.0,
 		0.0,
 		float(map.cell_y(focus_cell)) + 6.0
 	)
-	add_child(rts_camera)
-	rts_camera.current = true
+
+
+func _first_owned_entity(player_id: int, buildings_only: bool) -> int:
+	## Primera entidad viva del jugador, con preferencia por un edificio: es el
+	## punto estable donde debe abrirse la vista al empezar.
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.owner_id != player_id:
+			continue
+		if buildings_only and not entity.is_building:
+			continue
+		return entity_id
+	return 0
 
 
 func _process(delta: float) -> void:
