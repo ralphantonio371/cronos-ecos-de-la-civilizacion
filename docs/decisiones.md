@@ -111,3 +111,36 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
 - **La IA ahorra para la siguiente era antes de gastar en ejército.** Sin esa reserva gastaba todo
   en unidades y nunca alcanzaba la era siguiente. Mientras ahorra mantiene solo una defensa mínima,
   que es lo que haría un jugador que quiere pasar de era sin quedarse indefenso.
+
+## Fase 11 — Campaña (avance parcial)
+
+- **Las misiones se escriben como datos en GDScript, no como escenas por misión.** `CampaignData`
+  usa diccionarios como el resto de datos del proyecto y una sola escena de partida reutiliza
+  `MainScreen`. Así la segunda misión se añade sin duplicar la escena de arranque ni reescribir el
+  controlador, que era una condición expresa de la fase.
+- **Una definición inválida se descarta con diagnóstico.** `CampaignMissionDef` valida todos los
+  campos antes de que la interfaz use la misión y `CampaignScreen` muestra los errores sin cerrar el
+  juego. Se prefiere una campaña incompleta y visible a una pantalla vacía o un cierre por datos
+  mal escritos.
+- **Los objetivos se evalúan sobre el estado determinista, no sobre la presentación.** El evaluador
+  lee recursos, edificios y unidades en cada tick de la simulación. No usa el reloj real, los cuadros
+  renderizados ni el idioma, de modo que la misma partida decide igual en cualquier equipo y se
+  puede probar sin abrir una ventana.
+- **La victoria tiene prioridad si coincide con la derrota.** Se comprueba primero el cumplimiento
+  de todos los objetivos obligatorios y después las condiciones de derrota. Sin un orden definido,
+  un mismo tick podría cerrar la misión de forma distinta según el orden de evaluación.
+- **El progreso solo se guarda al ganar.** Perder o abandonar no completa una misión. El archivo es
+  versionado y un contenido dañado se aparta como `.corrupt` para no bloquear la campaña ni borrar
+  silenciosamente el original.
+- **El traspaso a la partida es de un solo uso.** `CampaignLauncher` entrega la misión una vez, igual
+  que `MatchHandoff` en red. Evita que una escena nueva reciba por accidente una selección anterior
+  o que dos pantallas compartan estado de campaña.
+- **Reintentar reconstruye la escena y el estado inicial.** No se reutiliza el `GameState` de la
+  partida terminada: se vuelve a construir desde los datos y se recarga el progreso del disco. Así no
+  quedan objetivos cumplidos, eventos ni unidades de la partida anterior.
+- **La interfaz de campaña se adapta a la escala disponible.** El menú y los paneles usan
+  desplazamiento cuando el alto lógico no alcanza; los objetivos y botones no dependen de una
+  resolución fija. Se comprobó a escala normal y al 200 %.
+- **La campaña no toca el multijugador.** La escena y el controlador nuevos son locales y la lógica
+  de red, escaramuza, LAN y online sigue por el mismo camino. No se detectó ni se introdujo una
+  regresión atribuible a este trabajo.

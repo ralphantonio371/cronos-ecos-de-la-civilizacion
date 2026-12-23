@@ -9,7 +9,8 @@ desde otra sesión sin depender del historial de conversación.
 - Juego: `game/` con Godot 4.8. La simulación está en `game/scripts/sim`, los datos en
   `game/scripts/data`, los comandos y el estado en `game/scripts/core`, la red en
   `game/scripts/net` y la interfaz en `game/scripts/presentation`.
-- Progreso por fase: `docs/progreso/fase_00.md` a `docs/progreso/fase_09.md`.
+- Progreso por fase: `docs/progreso/fase_00.md` a `docs/progreso/fase_09.md`, y
+  `docs/progreso/fase_11.md` como avance parcial de campaña.
 - Pruebas: `game/tests`, ejecutadas por `game/tests/run_tests.gd` en CI.
 
 ## Cómo comprobar que todo está sano
@@ -21,7 +22,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1271 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 1326 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -104,6 +105,14 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
   límite de ancho de banda probado con paquetes reales. La guía está en
   `docs/12_red_y_conectividad.md`.
 
+## Avances parciales
+
+- Fase 11, campaña, no completada: ya existe una base jugable desde el menú principal con selección
+  de misión, briefing, partida 3D, objetivos deterministas, victoria o derrota, reintento limpio,
+  vuelta a la campaña y progreso guardado solo al ganar. La primera misión se puede jugar de
+  principio a fin y la segunda se define solo con datos, pero faltan las otras seis misiones, el
+  tutorial, el editor de mapas y las repeticiones. Ver `docs/progreso/fase_11.md`.
+
 ## Qué falta y por dónde seguir
 
 1. Fase 10, interfaz y accesibilidad: pantallas de menú completas, interfaz de partida completa,
@@ -141,7 +150,8 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    siguiente era y encolaba investigaciones que luego se rechazaban. Además se ajustó la recolección
    del aldeano (12 ticks por unidad y 12 de carga) porque con los valores anteriores ninguna
    civilización llegaba a la era 2 dentro de una partida. Ver `docs/decisiones.md`.
-4. Fases siguientes del plan: campaña y tutorial, arte y audio, más las fases del prompt maestro de
+4. Fase 11 sigue incompleta: continuar la campaña desde su base, completar el tutorial, el editor
+   de mapas y las repeticiones, y después avanzar con arte y audio y las fases del prompt maestro de
    jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más, recalibración de costes).
 5. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
    edificios únicos, varias bonificaciones y el gestor de construcción de la IA), reglas especiales
@@ -155,12 +165,12 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 
 ## Siguiente paso exacto
 
-Empezar la campaña: crear `game/scripts/data/campaign_data.gd` con una lista de misiones
-data-driven (identificador, título, civilización, era inicial, mapa, condiciones de victoria y
-texto de briefing), su validador, y una pantalla `CampaignScreen` que liste las misiones y arranque
-una partida con `MatchConfig` igual que hace el modo suelto. La primera misión debe jugarse de
-principio a fin con el jugador y una IA, y probarse que la condición de victoria se cumple en una
-simulación determinista. Después, arte y gráficos mejorados sobre esta base funcional.
+Continuar la Fase 11 desde la base de campaña ya entregada, sin crear otra campaña ni otro
+controlador de partida: añadir las misiones 3 a 8 en `CampaignData` con sus textos ES/EN y pruebas de
+datos, y después completar el tutorial de cinco escenarios, el editor de mapas y las repeticiones
+reproducibles. El bloque más pequeño verificable es añadir una misión nueva solo con datos y probar
+que se desbloquea y se juega por el mismo recorrido. No rehacer `CampaignScreen`,
+`CampaignMissionScreen` ni el evaluador existentes.
 
 ## Convenciones que hay que mantener
 
