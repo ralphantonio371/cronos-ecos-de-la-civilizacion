@@ -6,9 +6,11 @@ extends RefCounted
 ## final con el de la partida original. No interviene en la red ni en la escena.
 
 const SETUP_MATCH: StringName = &"match"
+const SETUP_LOCAL: StringName = &"local"
 
 var document: ReplayDocument
 var config: MatchConfig
+var local_config: Dictionary = {}
 var map: MapDef
 var state: GameState
 var loop: GameLoop
@@ -27,14 +29,22 @@ func setup(p_document: ReplayDocument) -> bool:
 	if document.last_error != &"":
 		last_error = document.last_error
 		return false
-	if document.setup_kind != SETUP_MATCH:
+	var built: Dictionary = {}
+	if document.setup_kind == SETUP_MATCH:
+		config = MatchConfig.decode(document.setup_bytes)
+		if config == null or not config.validate().is_empty():
+			last_error = &"replay.error.config"
+			return false
+		built = MatchBuilder.build(config)
+	elif document.setup_kind == SETUP_LOCAL:
+		local_config = LocalMatchBuilder.decode_config(document.setup_bytes)
+		if local_config.is_empty():
+			last_error = &"replay.error.config"
+			return false
+		built = LocalMatchBuilder.build(local_config)
+	else:
 		last_error = &"replay.error.setup_kind"
 		return false
-	config = MatchConfig.decode(document.setup_bytes)
-	if config == null or not config.validate().is_empty():
-		last_error = &"replay.error.config"
-		return false
-	var built := MatchBuilder.build(config)
 	if built.is_empty():
 		last_error = &"replay.error.build"
 		return false
@@ -96,6 +106,7 @@ func dispose() -> void:
 	state = null
 	map = null
 	config = null
+	local_config = {}
 
 
 func _create_loop() -> void:

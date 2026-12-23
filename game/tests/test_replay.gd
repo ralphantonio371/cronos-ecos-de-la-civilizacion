@@ -10,6 +10,7 @@ const TICKS: int = 60
 
 static func run(t: TestContext) -> void:
 	_test_round_trip(t)
+	_test_local_round_trip(t)
 	_test_invalid_documents(t)
 	_test_hash_mismatch(t)
 
@@ -64,6 +65,31 @@ static func _test_round_trip(t: TestContext) -> void:
 		t.ok(player.hash_verified, "el hash vuelve a coincidir tras retroceder")
 	player.dispose()
 	_remove(TEST_PATH)
+
+
+static func _test_local_round_trip(t: TestContext) -> void:
+	t.begin("Repeticiones: partida local determinista")
+	var recorded := _record_local()
+	var document: ReplayDocument = recorded[&"document"]
+	t.eq(document.last_error, &"", "la partida local produce un documento válido")
+	t.eq(document.setup_kind, &"local", "la configuración local conserva su tipo")
+	t.eq(document.commands.size(), 2, "se guardan los comandos de la partida local")
+	var player := ReplayPlayer.new()
+	t.ok(player.setup(document), "el reproductor reconstruye la partida local")
+	t.eq(player.last_error, &"", "la reconstrucción local no deja error")
+	t.ok(not player.local_config.is_empty(), "se conserva la configuración local")
+	if player.state != null:
+		t.eq(player.state.tick, 0, "la reconstrucción local empieza desde cero")
+		t.eq(player.state.players.size(), 2, "la reconstrucción local conserva los jugadores")
+		t.ok(player.advance_to(document.final_tick), "la partida local llega al final")
+		t.ok(player.hash_verified, "el hash local coincide con el original")
+		t.eq(player.state.compute_hash(), document.final_hash, "el estado local final se reproduce")
+		t.ok(player.seek_to(4), "la partida local se puede rebobinar")
+		if player.state != null:
+			t.eq(player.state.tick, 4, "el salto local reconstruye el estado")
+		t.ok(player.advance_to(document.final_tick), "tras rebobinar se vuelve al final local")
+		t.ok(player.hash_verified, "el hash local vuelve a coincidir")
+	player.dispose()
 
 
 static func _test_invalid_documents(t: TestContext) -> void:
@@ -143,6 +169,56 @@ static func _test_hash_mismatch(t: TestContext) -> void:
 	t.ok(not map_player.setup(map_document), "un checksum de mapa distinto no se acepta")
 	t.eq(map_player.last_error, &"replay.error.map", "el mapa divergente se diagnostica")
 	map_player.dispose()
+
+
+static func _record_local() -> Dictionary:
+	var config := LocalMatchBuilder.default_config()
+	config[&"human_civ"] = &"egipcios"
+	config[&"human_tech_version"] = 1
+	var built := LocalMatchBuilder.build(config)
+	var map := built[&"map"] as MapDef
+	var state := built[&"state"] as GameState
+	var loop := GameLoop.new()
+	loop.setup(state)
+	loop.add_system(MovementSystem.new())
+	loop.add_system(GatherSystem.new())
+	loop.add_system(ProductionSystem.new())
+	loop.add_system(CombatSystem.new())
+	loop.add_system(VisionSystem.new())
+	loop.add_system(EraSystem.new())
+	loop.add_system(ResearchSystem.new())
+	var target_cell := _walkable_cell(map)
+	var commands: Array = []
+	var first := MoveToCommand.new()
+	first.player_id = 1
+	first.tick = 2
+	first.sequence = 0
+	first.entity_id = _first_unit(state, 1)
+	first.target_cell = target_cell
+	commands.append(first)
+	var second := MoveToCommand.new()
+	second.player_id = 2
+	second.tick = 20
+	second.sequence = 0
+	second.entity_id = _first_unit(state, 2)
+	second.target_cell = target_cell
+	commands.append(second)
+	for command: GameCommand in commands:
+		loop.command_queue.schedule(command, command.tick)
+	loop.advance_ticks(TICKS)
+	var final_hash := state.compute_hash()
+	var final_tick := state.tick
+	var document := ReplayDocument.create(
+		&"local",
+		LocalMatchBuilder.encode_config(config),
+		map.checksum,
+		GameLoop.TICK_RATE,
+		final_tick,
+		final_hash,
+		commands
+	)
+	loop.free()
+	return {&"document": document}
 
 
 static func _record_match() -> Dictionary:

@@ -40,12 +40,17 @@ var _civ_chosen: bool = false
 ## Configuración y mundo local ya construidos, reutilizados al crear el bucle.
 var local_config: Dictionary = {}
 var _local_built: Dictionary = {}
+## Solo la partida rápida graba sus órdenes para poder guardar una repetición.
+var _recording_local: bool = false
+var _recorded_commands: Array = []
+var last_replay_error: StringName = &""
 
 
 func _ready() -> void:
 	_parse_capture_argument()
 	GameSettings.apply_saved()
 	_build_world()
+	_recording_local = not local_config.is_empty()
 	_build_simulation()
 	_build_views()
 	_build_camera()
@@ -98,6 +103,9 @@ func _apply_civilization(civ_id: StringName) -> void:
 	_civ_chosen = true
 	human.civilization = civ_id
 	human.tech_version += 1
+	if not local_config.is_empty():
+		local_config[&"human_civ"] = civ_id
+		local_config[&"human_tech_version"] = human.tech_version
 	game_loop.process_mode = Node.PROCESS_MODE_INHERIT
 	if civ_select != null:
 		civ_select.queue_free()
@@ -503,7 +511,34 @@ func _dispatch(command: GameCommand) -> void:
 	## Único punto por el que salen las órdenes del jugador. La partida local las
 	## encola en el bucle; la partida en red lo sustituye para enviarlas por la
 	## sesión de bloqueo.
+	if _recording_local:
+		_recorded_commands.append(command)
 	game_loop.command_queue.schedule(command, command.tick)
+
+
+func save_local_replay(file_path: String) -> bool:
+	## Guarda el estado alcanzado y todas las órdenes locales. La repetición no
+	## contiene posiciones: al abrirla se reconstruye y se reejecuta igual.
+	last_replay_error = &""
+	if not _recording_local or state == null or map == null:
+		last_replay_error = &"replay.error.load"
+		return false
+	var document := ReplayDocument.create(
+		&"local",
+		LocalMatchBuilder.encode_config(local_config),
+		map.checksum,
+		GameLoop.TICK_RATE,
+		state.tick,
+		state.compute_hash(),
+		_recorded_commands
+	)
+	if document.last_error != &"":
+		last_replay_error = document.last_error
+		return false
+	if not document.save_to(file_path):
+		last_replay_error = document.last_error
+		return false
+	return true
 
 
 func _toggle_pause() -> void:
