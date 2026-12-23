@@ -50,6 +50,10 @@ También está registrado el [prompt maestro de jugabilidad](docs/25_prompt_maes
 alcance con partidas de 1v1 a 8v8, IA por dificultades, mapas y recalibración de balance, y se ejecutará después
 de cerrar las fases base.
 
+## Licencia
+
+El código y la documentación se distribuyen bajo la licencia MIT. Consulta [`LICENSE`](LICENSE).
+
 ## Verificar el código
 
 ```bash
