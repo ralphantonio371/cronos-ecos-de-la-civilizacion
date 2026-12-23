@@ -19,8 +19,20 @@ jobs:
       - name: Descargar Godot headless
         run: |
           mkdir -p godot
-          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          unzip -q godot.zip -d godot
+          ASSET="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl --fail --location --silent --show-error \
+            -o SHA512-SUMS.txt \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/SHA512-SUMS.txt"
+          curl --fail --location --silent --show-error \
+            -o "$ASSET" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${ASSET}"
+          CHECKSUM_LINE="$(awk -v asset="$ASSET" '$2 == asset { print; exit }' SHA512-SUMS.txt)"
+          if [ -z "$CHECKSUM_LINE" ]; then
+            echo "No hay suma SHA-512 oficial para $ASSET" >&2
+            exit 1
+          fi
+          printf '%s\n' "$CHECKSUM_LINE" | sha512sum --check --strict -
+          unzip -q "$ASSET" -d godot
           chmod +x "$GODOT_BIN"
           "$GODOT_BIN" --version
 
