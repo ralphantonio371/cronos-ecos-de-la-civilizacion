@@ -345,18 +345,37 @@ func _is_relayed_ai(player_id: int) -> bool:
 	return match_config != null and match_config.is_ai(player_id)
 
 
+func _claimed_player(bytes: PackedByteArray, kind: int) -> int:
+	## Jugador que el propio paquete declara. El anfitrión lo comprueba contra el
+	## remitente real; a los clientes solo les llega tráfico del anfitrión, que o
+	## es suyo o es de otro jugador ya validado y reenviado tal cual.
+	match kind:
+		NetPacket.Kind.COMMANDS:
+			var batch := NetPacket.decode_command_batch(bytes)
+			if not batch.is_empty():
+				return int(batch[&"player_id"])
+		NetPacket.Kind.HASH:
+			var hash_data := NetPacket.decode_hash(bytes)
+			if not hash_data.is_empty():
+				return int(hash_data[&"player_id"])
+		NetPacket.Kind.CHAT:
+			var chat_data := NetPacket.decode_chat(bytes)
+			if not chat_data.is_empty():
+				return int(chat_data[&"player_id"])
+	return 0
+
+
 func _handle_match_packet(sender: int, bytes: PackedByteArray, kind: int) -> void:
 	var player_id := int(_peer_to_player.get(sender, sender if not is_host else 0))
 	if is_host and player_id == 0:
 		return
 	if not is_host:
 		player_id = 1
-		if kind == NetPacket.Kind.COMMANDS and match_config != null:
-			var incoming := NetPacket.decode_command_batch(bytes)
-			if not incoming.is_empty():
-				var claimed := int(incoming[&"player_id"])
-				if match_config.is_ai(claimed):
-					player_id = claimed
+		if match_config != null:
+			var claimed := _claimed_player(bytes, kind)
+			if claimed > 0 and claimed != local_player_id \
+					and match_config.player_ids().has(claimed):
+				player_id = claimed
 	if kind == NetPacket.Kind.MARK:
 		_handle_mark(sender, bytes)
 		if is_host and sender != 1:
@@ -371,11 +390,15 @@ func _handle_match_packet(sender: int, bytes: PackedByteArray, kind: int) -> voi
 		chat_received.emit(int(chat_data[&"player_id"]), text)
 	else:
 		var accepted := network_match.receive_packet(player_id, bytes)
-		if is_host and kind == NetPacket.Kind.COMMANDS:
-			if accepted:
-				var batch := NetPacket.decode_command_batch(bytes)
-				if not batch.is_empty():
-					_history_record(int(batch[&"player_id"]), int(batch[&"tick"]), bytes)
+		if is_host and accepted and kind == NetPacket.Kind.COMMANDS:
+			var batch := NetPacket.decode_command_batch(bytes)
+			if not batch.is_empty():
+				_history_record(int(batch[&"player_id"]), int(batch[&"tick"]), bytes)
+		if not accepted:
+			# Un lote rechazado no se propaga: el resto de la mesa no debe
+			# ejecutar nada que el anfitrión no haya dado por bueno.
+			if is_host and sender != 1:
+				return
 	if is_host and sender != 1:
 		_relay(sender, bytes)
 

@@ -38,3 +38,6 @@ jobs:
 
       - name: Prueba de reconexión sobre ENet
         run: bash game/tests/run_enet_reconnect.sh
+
+      - name: Prueba con ocho procesos sobre ENet
+        run: bash game/tests/run_enet_many.sh

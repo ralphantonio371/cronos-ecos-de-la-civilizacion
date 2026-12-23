@@ -100,7 +100,12 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    sesión con `MatchHandoff` y cambia a `scenes/multiplayer/network_match.tscn`, donde
    `NetworkMatchScreen` hereda la presentación de la partida local y dibuja el `GameState` de
    `NetworkMatch`, manda las órdenes por la sesión de bloqueo y muestra el chat y las marcas del
-   equipo. Queda comprobar con la prueba de 8 clientes y la reconexión desde la interfaz.
+   equipo. La prueba de ocho clientes ya pasa sobre ENet real (`game/tests/run_enet_many.sh`, en la
+   CI): los ocho procesos llegan al tick 160 con el mismo hash y sin desincronizaciones. Al montarla
+   se corrigió un fallo grave: el anfitrión reenviaba los lotes de un cliente con el identificador del
+   anfitrión, así que los demás los descartaban y la partida se congelaba en el tick 4 en cuanto había
+   tres o más jugadores; ahora cada cliente toma el jugador que declara el paquete reenviado y el
+   anfitrión solo reenvía lo que ha aceptado. Queda la reconexión desde la interfaz.
 3. Fases siguientes del plan: campaña y tutorial, arte y audio, más las fases del prompt maestro de
    jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más, recalibración de costes).
 4. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
