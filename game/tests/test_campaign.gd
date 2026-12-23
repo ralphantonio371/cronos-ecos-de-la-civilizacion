@@ -21,7 +21,7 @@ static func _test_data(t: TestContext) -> void:
 	t.begin("Campaña: datos válidos y ordenados")
 	var missions := CampaignData.missions()
 	t.eq(CampaignData.errors().size(), 0, "las misiones de campaña validan sin errores")
-	t.eq(missions.size(), 2, "hay dos misiones de campaña")
+	t.eq(missions.size(), 5, "hay cinco misiones de campaña")
 	if missions.size() < 2:
 		return
 	var first: CampaignMissionDef = missions[0]
@@ -36,6 +36,11 @@ static func _test_data(t: TestContext) -> void:
 	t.ok(Locale.has_in("en", first.title_key), "el título existe en inglés")
 	t.ok(Locale.has_in("es", second.intro_key), "la introducción existe en español")
 	t.ok(Locale.has_in("en", second.intro_key), "la introducción existe en inglés")
+	var expected := [&"primeros_pasos", &"valle_de_las_cosechas", &"el_paso_de_las_caravanas", &"las_minas_del_norte", &"la_puerta_de_bronce"]
+	for index: int in range(expected.size()):
+		t.eq(missions[index].id, expected[index], "la misión %d conserva su orden" % index)
+		if index > 0:
+			t.eq(missions[index].requires, [expected[index - 1]], "la misión %d desbloquea a la siguiente" % index)
 
 
 static func _test_validation(t: TestContext) -> void:

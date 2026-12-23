@@ -22,7 +22,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1326 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
+La suite rápida suma 1335 comprobaciones sin fallos y la comprobación de arquitectura prohíbe en
 `scripts/sim` los nodos, la presentación, la aleatoriedad global y los relojes del sistema. La CI
 de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -109,9 +109,9 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 
 - Fase 11, campaña, no completada: ya existe una base jugable desde el menú principal con selección
   de misión, briefing, partida 3D, objetivos deterministas, victoria o derrota, reintento limpio,
-  vuelta a la campaña y progreso guardado solo al ganar. La primera misión se puede jugar de
-  principio a fin y la segunda se define solo con datos, pero faltan las otras seis misiones, el
-  tutorial, el editor de mapas y las repeticiones. Ver `docs/progreso/fase_11.md`.
+  vuelta a la campaña y progreso guardado solo al ganar. Hay cinco misiones encadenadas desde
+  `primeros_pasos` hasta `la_puerta_de_bronce`, pero faltan las misiones 6 a 8, el tutorial, el
+  editor de mapas y las repeticiones. Ver `docs/progreso/fase_11.md`.
 
 ## Qué falta y por dónde seguir
 
@@ -166,7 +166,7 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 ## Siguiente paso exacto
 
 Continuar la Fase 11 desde la base de campaña ya entregada, sin crear otra campaña ni otro
-controlador de partida: añadir las misiones 3 a 8 en `CampaignData` con sus textos ES/EN y pruebas de
+controlador de partida: añadir las misiones 6 a 8 en `CampaignData` con sus textos ES/EN y pruebas de
 datos, y después completar el tutorial de cinco escenarios, el editor de mapas y las repeticiones
 reproducibles. El bloque más pequeño verificable es añadir una misión nueva solo con datos y probar
 que se desbloquea y se juega por el mismo recorrido. No rehacer `CampaignScreen`,

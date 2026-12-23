@@ -1,17 +1,17 @@
 # Fase 11 — Campaña (avance parcial, no completada)
 
-Estado: avance parcial. La campaña ya tiene una base jugable de principio a fin para la primera
-misión y una segunda misión definida solo con datos, pero la Fase 11 no está terminada: faltan las
-misiones restantes hasta ocho, el tutorial de cinco escenarios, el editor de mapas y las
-repeticiones reproducibles. No se sustituyó la escena de partida ni el controlador existentes y el
+Estado: avance parcial. La campaña tiene cinco misiones definidas y una base jugable de principio a
+fin, pero la Fase 11 no está terminada: faltan las misiones 6 a 8, el tutorial de cinco escenarios,
+el editor de mapas y las repeticiones reproducibles. No se sustituyó la escena de partida ni el controlador existentes y el
 multijugador no cambió.
 
 ## Qué se hizo
 
 - **Datos de campaña.** `CampaignData` contiene las misiones como diccionarios de GDScript, igual
-  que el resto de datos del proyecto, y `CampaignMissionDef` los normaliza y valida. La primera
-  misión, `primeros_pasos`, es jugable; la segunda, `valle_de_las_cosechas`, depende de la primera y
-  demuestra que se puede añadir una misión sin duplicar escena ni controlador.
+  que el resto de datos del proyecto, y `CampaignMissionDef` los normaliza y valida. Las cinco
+  primeras misiones están definidas y encadenadas por sus prerrequisitos, desde `primeros_pasos`
+  hasta `la_puerta_de_bronce`; las misiones 3 a 5 reutilizan la misma escena y el mismo controlador
+  sin duplicarlos.
 - **Validación sin cierres.** Una misión inválida se descarta con un diagnóstico que identifica
   misión y campo, y la pantalla de campaña sigue abriendo. Se validan identificadores, orden,
   prerrequisitos, traducciones ES/EN, mapa, jugadores, civilización y era, dificultad de IA,
@@ -43,12 +43,12 @@ multijugador no cambió.
 
 ## Pruebas
 
-- `test_campaign.gd` añade 55 comprobaciones a la suite. Cubre datos válidos y ordenados, paridad de
-  claves ES/EN, rechazo de una definición inválida sin catálogo parcial, prerrequisito inexistente,
-  construcción repetible y entidades iniciales, objetivos deterministas, prioridad de victoria
-  sobre derrota, derrota por pérdida del centro urbano, progreso versionado, recuperación de archivo
-  dañado y traspaso de misión de un solo uso.
-- La suite completa suma 1326 comprobaciones sin fallos; la comprobación de arquitectura revisa 15
+- `test_campaign.gd` añade 64 comprobaciones a la suite. Cubre datos válidos y ordenados, la cadena
+  de desbloqueo de las cinco misiones, paridad de claves ES/EN, rechazo de una definición inválida
+  sin catálogo parcial, prerrequisito inexistente, construcción repetible y entidades iniciales,
+  objetivos deterministas, prioridad de victoria sobre derrota, derrota por pérdida del centro
+  urbano, progreso versionado, recuperación de archivo dañado y traspaso de misión de un solo uso.
+- La suite completa suma 1335 comprobaciones sin fallos; la comprobación de arquitectura revisa 15
   archivos de `scripts/sim` sin violaciones.
 - Se recorrió la escena real desde el menú normal: menú principal, Campaña, primera misión,
   introducción, partida, victoria con órdenes normales de recolección, construcción y
@@ -59,12 +59,12 @@ multijugador no cambió.
 
 ## Límites conocidos y siguiente paso
 
-- La Fase 11 sigue incompleta: hay dos misiones de campaña de las ocho previstas, no hay tutorial,
+- La Fase 11 sigue incompleta: hay cinco misiones de campaña de las ocho previstas, no hay tutorial,
   editor de mapas ni sistema de repeticiones.
 - La campaña no incluye un sistema de diálogos; los briefings son texto de misión. El arte y las
   escenas siguen usando la presentación provisional existente.
 - No se publicó ninguna Release nueva ni se cambió el multijugador, la escaramuza, la LAN o el modo
   online.
-- El siguiente paso es continuar esta misma base: añadir las misiones restantes en `CampaignData`
-  con sus textos ES/EN y pruebas de datos, y después completar el tutorial, el editor y las
-  repeticiones de la Fase 11 sin crear una implementación paralela.
+- El siguiente paso es continuar esta misma base: añadir las misiones 6 a 8 en `CampaignData` con
+  sus textos ES/EN y pruebas de datos, y después completar el tutorial, el editor y las repeticiones
+  de la Fase 11 sin crear una implementación paralela.
