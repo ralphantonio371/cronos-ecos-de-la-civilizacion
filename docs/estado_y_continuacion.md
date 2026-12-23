@@ -105,7 +105,9 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
    se corrigió un fallo grave: el anfitrión reenviaba los lotes de un cliente con el identificador del
    anfitrión, así que los demás los descartaban y la partida se congelaba en el tick 4 en cuanto había
    tres o más jugadores; ahora cada cliente toma el jugador que declara el paquete reenviado y el
-   anfitrión solo reenvía lo que ha aceptado. Queda la reconexión desde la interfaz.
+   anfitrión solo reenvía lo que ha aceptado. La cámara de la partida ya se abre sobre el centro
+   urbano del jugador local con el tamaño real del mapa, así que en red enfoca al jugador correcto.
+   Queda la reconexión desde la interfaz.
 3. Fases siguientes del plan: campaña y tutorial, arte y audio, más las fases del prompt maestro de
    jugabilidad (emparejamiento 1v1 a 8v8 y FFA, veinte mapas o más, recalibración de costes).
 4. Sistemas que hoy son datos sin mecánica: construcción y colocación de edificios (bloquea los
