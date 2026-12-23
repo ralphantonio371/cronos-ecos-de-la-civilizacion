@@ -30,7 +30,7 @@ func _init(p_width: int = 0, p_height: int = 0) -> void:
 static func from_generated(p_width: int = 64, p_height: int = 64, seed_value: int = 1) -> MapEditorDocument:
 	var document := MapEditorDocument.new()
 	if p_width < MIN_SIZE or p_height < MIN_SIZE or p_width > MAX_SIZE or p_height > MAX_SIZE:
-		document.last_error = "el tamaño debe estar entre %d y %d celdas" % [MIN_SIZE, MAX_SIZE]
+		document.last_error = Locale.t(&"editor.error.size", [MIN_SIZE, MAX_SIZE])
 		return document
 	var map := MapGenerator.generate(p_width, p_height, seed_value)
 	document._adopt_map(map, MapGenerator.start_cells(map))
@@ -40,7 +40,7 @@ static func from_generated(p_width: int = 64, p_height: int = 64, seed_value: in
 func resize(p_width: int, p_height: int) -> bool:
 	last_error = ""
 	if p_width < MIN_SIZE or p_height < MIN_SIZE or p_width > MAX_SIZE or p_height > MAX_SIZE:
-		last_error = "el tamaño debe estar entre %d y %d celdas" % [MIN_SIZE, MAX_SIZE]
+		last_error = Locale.t(&"editor.error.size", [MIN_SIZE, MAX_SIZE])
 		return false
 	width = p_width
 	height = p_height
@@ -110,10 +110,10 @@ static func terrain_is_walkable(terrain_type: int) -> bool:
 func validate() -> PackedStringArray:
 	var problems := PackedStringArray()
 	if width < MIN_SIZE or height < MIN_SIZE or width > MAX_SIZE or height > MAX_SIZE:
-		problems.append("el tamaño debe estar entre %d y %d celdas" % [MIN_SIZE, MAX_SIZE])
+		problems.append(Locale.t(&"editor.error.size", [MIN_SIZE, MAX_SIZE]))
 		return problems
 	if terrain.size() != width * height:
-		problems.append("el terreno no coincide con el tamaño %dx%d" % [width, height])
+		problems.append(Locale.t(&"editor.error.terrain_size", [width, height]))
 		return problems
 	var invalid_terrain := false
 	for value: int in terrain:
@@ -121,22 +121,22 @@ func validate() -> PackedStringArray:
 			invalid_terrain = true
 			break
 	if invalid_terrain:
-		problems.append("el terreno contiene tipos de celda desconocidos")
+		problems.append(Locale.t(&"editor.error.terrain_unknown"))
 	if start_cells.size() < MIN_START_POINTS:
-		problems.append("se necesitan al menos %d puntos de inicio" % MIN_START_POINTS)
+		problems.append(Locale.t(&"editor.error.starts_min", [MIN_START_POINTS]))
 	if start_cells.size() > MAX_START_POINTS:
-		problems.append("se admiten como máximo %d puntos de inicio" % MAX_START_POINTS)
+		problems.append(Locale.t(&"editor.error.starts_max", [MAX_START_POINTS]))
 	var seen: Dictionary = {}
 	for cell: int in start_cells:
 		if not index_in_bounds(cell):
-			problems.append("el punto de inicio %d está fuera del mapa" % cell)
+			problems.append(Locale.t(&"editor.error.start_outside", [cell]))
 			continue
 		if seen.has(cell):
-			problems.append("el punto de inicio %d está repetido" % cell)
+			problems.append(Locale.t(&"editor.error.start_duplicate", [cell]))
 			continue
 		seen[cell] = true
 		if not terrain_is_walkable(terrain_at_cell(cell)):
-			problems.append("el punto de inicio %d no es transitable" % cell)
+			problems.append(Locale.t(&"editor.error.start_blocked", [cell]))
 	return problems
 
 
@@ -177,12 +177,12 @@ func save_to(file_path: String = "") -> bool:
 	last_error = ""
 	var problems := validate()
 	if not problems.is_empty():
-		last_error = "no se puede guardar el mapa:\n%s" % "\n".join(problems)
+		last_error = Locale.t(&"editor.error.save_blocked", ["\n".join(problems)])
 		push_warning("Editor de mapas: %s" % last_error)
 		return false
 	var file := FileAccess.open(target, FileAccess.WRITE)
 	if file == null:
-		last_error = "no se pudo abrir %s para escribir" % target
+		last_error = Locale.t(&"editor.error.save_open", [target])
 		push_warning("Editor de mapas: %s" % last_error)
 		return false
 	file.store_string(JSON.stringify(to_dict(), "\t"))
@@ -198,12 +198,12 @@ static func load_from(file_path: String = DEFAULT_FILE_PATH) -> MapEditorDocumen
 		return document
 	var text := FileAccess.get_file_as_string(file_path)
 	if text.is_empty():
-		document.last_error = "el archivo del mapa está vacío"
+		document.last_error = Locale.t(&"editor.error.empty")
 		push_warning("Editor de mapas: %s" % document.last_error)
 		return document
 	var parsed: Variant = JSON.parse_string(text)
 	if typeof(parsed) != TYPE_DICTIONARY:
-		document.last_error = "el contenido no es un objeto JSON válido"
+		document.last_error = Locale.t(&"editor.error.json")
 		push_warning("Editor de mapas: %s" % document.last_error)
 		return document
 	document._load_dict(parsed as Dictionary)
@@ -213,23 +213,23 @@ static func load_from(file_path: String = DEFAULT_FILE_PATH) -> MapEditorDocumen
 func _load_dict(data: Dictionary) -> void:
 	var version := _integer_value(data.get("version", -1))
 	if version != VERSION:
-		last_error = "versión no soportada: %d" % version
+		last_error = Locale.t(&"editor.error.version", [version])
 		push_warning("Editor de mapas: %s" % last_error)
 		return
 	var loaded_width := _integer_value(data.get("width", -1))
 	var loaded_height := _integer_value(data.get("height", -1))
 	if loaded_width < MIN_SIZE or loaded_height < MIN_SIZE or loaded_width > MAX_SIZE or loaded_height > MAX_SIZE:
-		last_error = "el tamaño guardado no es válido"
+		last_error = Locale.t(&"editor.error.saved_size")
 		push_warning("Editor de mapas: %s" % last_error)
 		return
 	var raw_terrain: Variant = data.get("terrain")
 	if typeof(raw_terrain) != TYPE_ARRAY:
-		last_error = "el campo 'terrain' no es una lista"
+		last_error = Locale.t(&"editor.error.terrain_field")
 		push_warning("Editor de mapas: %s" % last_error)
 		return
 	var raw_cells: Array = raw_terrain as Array
 	if raw_cells.size() != loaded_width * loaded_height:
-		last_error = "el terreno guardado no coincide con el tamaño"
+		last_error = Locale.t(&"editor.error.saved_terrain_size")
 		push_warning("Editor de mapas: %s" % last_error)
 		return
 	var loaded_terrain := PackedByteArray()
@@ -237,20 +237,20 @@ func _load_dict(data: Dictionary) -> void:
 	for index: int in range(raw_cells.size()):
 		var cell_value := _integer_value(raw_cells[index])
 		if cell_value < 0 or cell_value >= MapDef.TERRAIN_COUNT:
-			last_error = "el terreno guardado contiene tipos de celda desconocidos"
+			last_error = Locale.t(&"editor.error.saved_terrain_unknown")
 			push_warning("Editor de mapas: %s" % last_error)
 			return
 		loaded_terrain[index] = cell_value
 	var raw_starts: Variant = data.get("start_cells")
 	if typeof(raw_starts) != TYPE_ARRAY:
-		last_error = "el campo 'start_cells' no es una lista"
+		last_error = Locale.t(&"editor.error.starts_field")
 		push_warning("Editor de mapas: %s" % last_error)
 		return
 	var loaded_starts := PackedInt32Array()
 	for raw_start: Variant in raw_starts as Array:
 		var cell := _integer_value(raw_start)
 		if cell < 0 or cell >= loaded_width * loaded_height:
-			last_error = "un punto de inicio guardado está fuera del mapa"
+			last_error = Locale.t(&"editor.error.saved_start_outside")
 			push_warning("Editor de mapas: %s" % last_error)
 			return
 		loaded_starts.append(cell)

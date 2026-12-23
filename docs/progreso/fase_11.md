@@ -1,9 +1,9 @@
 # Fase 11 — Campaña (avance parcial, no completada)
 
 Estado: avance parcial. La campaña tiene las ocho misiones definidas y encadenadas, el tutorial
-cinco escenarios jugables y el editor de mapas ya tiene su documento y su validación, pero la Fase
-11 no está terminada: faltan la interfaz del editor y las repeticiones reproducibles. No se
-sustituyó la escena de partida ni el controlador existentes y el multijugador no cambió.
+cinco escenarios jugables y el editor de mapas ya tiene documento, validación e interfaz conectada
+al menú, pero la Fase 11 no está terminada: faltan las repeticiones reproducibles. No se sustituyó
+la escena de partida ni el controlador existentes y el multijugador no cambió.
 
 ## Qué se hizo
 
@@ -41,14 +41,21 @@ sustituyó la escena de partida ni el controlador existentes y el multijugador n
   inicio en un JSON versionado de `user://`. Valida tamaño, tipos de celda, número de inicios,
   duplicados y transitabilidad, y convierte a `MapDef` para reutilizar la simulación y la vista. Un
   archivo ausente no es corrupción; un JSON dañado, una versión desconocida o un terreno inválido
-  dejan diagnóstico y no cierran la aplicación. La interfaz del editor todavía no está conectada.
-- **Interfaz.** El menú principal abre Campaña y Tutorial; `CampaignScreen` lista misiones válidas,
-  bloquea las que dependen de otra y abre un briefing con objetivos y derrota. El panel de objetivos,
-  el panel de resultado y los botones de reintentar o volver a la campaña o al tutorial se ajustan al
-  espacio disponible y usan desplazamiento cuando la escala de interfaz reduce el alto lógico.
-- **Localización.** Todos los textos nuevos de menú, campaña, tutorial, briefing, objetivos y
-  resultado están en español e inglés; las claves de misión también pasan por el validador
-  correspondiente.
+  dejan diagnóstico y no cierran la aplicación.
+- **Editor de mapas (interfaz).** `MapEditorScreen` y `MapEditorView` se abren desde el botón Editor
+  del menú principal y usan `MapEditorDocument` sin duplicar la simulación. La vista pinta el terreno
+  con los colores de `TerrainView`, permite elegir agua, arena, hierba, bosque, roca u oro y colocar
+  o quitar puntos de inicio; los botones Nuevo mapa, Cargar, Guardar y Validar muestran el estado o
+  los diagnósticos dentro de la pantalla. Un archivo dañado no cierra el juego: deja el mensaje y el
+  botón Nuevo mapa sigue disponible.
+- **Interfaz.** El menú principal abre Jugar, Tutorial, Campaña, Editor, Multijugador, Ajustes y
+  Salir; `CampaignScreen` lista misiones válidas, bloquea las que dependen de otra y abre un briefing
+  con objetivos y derrota. El panel de objetivos, el panel de resultado y los botones de reintentar o
+  volver a la campaña o al tutorial se ajustan al espacio disponible y usan desplazamiento cuando la
+  escala de interfaz reduce el alto lógico.
+- **Localización.** Todos los textos nuevos de menú, editor, campaña, tutorial, briefing, objetivos y
+  resultado están en español e inglés; las claves de misión y los diagnósticos del editor también
+  pasan por la localización correspondiente.
 - **Traspaso de un solo uso.** `CampaignLauncher` entrega la misión seleccionada a la escena
   jugable una sola vez, sin compartir estado con la selección ni con una partida anterior.
 
@@ -73,16 +80,18 @@ sustituyó la escena de partida ni el controlador existentes y el multijugador n
 - Se revisaron capturas de la selección, el briefing, los objetivos y el resultado a escala normal y
   al 200 % para comprobar que no hay textos ni botones recortados. La pantalla de selección del
   tutorial y su acceso desde el menú también se revisaron al 100 % y al 200 %; el contenido largo
-  queda dentro de un área desplazable.
+  queda dentro de un área desplazable. El editor de mapas y el nuevo botón del menú se revisaron al
+  100 % y al 200 %: la paleta, las acciones, el mapa y el panel de estado caben sin recortes, y el
+  menú conserva el desplazamiento para los botones que no entran en el alto lógico.
 
 ## Límites conocidos y siguiente paso
 
-- La Fase 11 sigue incompleta: las ocho misiones y el tutorial están definidos y el editor tiene su
-  núcleo, pero faltan su interfaz y el sistema de repeticiones.
+- La Fase 11 sigue incompleta: las ocho misiones, el tutorial y el editor de mapas están entregados,
+  pero falta el sistema de repeticiones reproducibles.
 - La campaña no incluye un sistema de diálogos; los briefings son texto de misión. El arte y las
   escenas siguen usando la presentación provisional existente.
 - No se publicó ninguna Release nueva ni se cambió el multijugador, la escaramuza, la LAN o el modo
   online.
 - El recorrido jugable completo del tutorial se comprobará en la auditoría de cierre de la fase. El
-  siguiente paso es conectar el editor de mapas a la interfaz existente y después implementar las
-  repeticiones, sin crear implementaciones paralelas.
+  siguiente paso es implementar las repeticiones sobre la simulación existente, sin crear
+  implementaciones paralelas ni tocar el multijugador.

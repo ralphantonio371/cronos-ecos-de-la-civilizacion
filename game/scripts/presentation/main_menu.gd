@@ -12,6 +12,7 @@ const GAME_SCENE: String = "res://scenes/main/main.tscn"
 const LOBBY_SCENE: String = "res://scenes/multiplayer/lobby.tscn"
 const CAMPAIGN_SCENE: String = "res://scenes/campaign/campaign.tscn"
 const TUTORIAL_SCENE: String = "res://scenes/tutorial/tutorial.tscn"
+const EDITOR_SCENE: String = "res://scenes/editor/map_editor.tscn"
 const SETTINGS_SCENE := preload("res://scripts/presentation/settings_screen.gd")
 
 var _capture_path: String = ""
@@ -114,6 +115,11 @@ func _build_ui() -> void:
 		_on_campaign_pressed
 	))
 	layout.add_child(_menu_button(
+		Locale.t(&"menu.editor"),
+		Locale.t(&"menu.editor_tooltip"),
+		_on_editor_pressed
+	))
+	layout.add_child(_menu_button(
 		Locale.t(&"menu.multiplayer"),
 		Locale.t(&"menu.multiplayer_tooltip"),
 		_on_multiplayer_pressed
@@ -171,6 +177,10 @@ func _on_tutorial_pressed() -> void:
 
 func _on_campaign_pressed() -> void:
 	get_tree().change_scene_to_file(CAMPAIGN_SCENE)
+
+
+func _on_editor_pressed() -> void:
+	get_tree().change_scene_to_file(EDITOR_SCENE)
 
 
 func _on_multiplayer_pressed() -> void:
