@@ -4,26 +4,9 @@ extends Node3D
 ## Escena principal jugable. Construye el mundo a partir del mapa determinista,
 ## arranca la simulación y conecta la entrada del jugador con comandos.
 
-const MAP_SIZE: int = 96
-const MAP_SEED: int = 20261221
 const PLAYER_HUMAN: int = 1
 const PLAYER_RIVAL: int = 2
-const VILLAGERS_PER_PLAYER: int = 6
 const COMMAND_DELAY_TICKS: int = 2
-const STARTING_FOOD: int = 300
-const STARTING_WOOD: int = 300
-const STARTING_STONE: int = 100
-const STARTING_GOLD: int = 50
-## Nodos de recursos que se reparten alrededor de cada punto de partida.
-const RESOURCE_PLAN := [
-	{&"kind": &"wood", &"amount": 400},
-	{&"kind": &"wood", &"amount": 400},
-	{&"kind": &"wood", &"amount": 400},
-	{&"kind": &"wood", &"amount": 400},
-	{&"kind": &"stone", &"amount": 300},
-	{&"kind": &"stone", &"amount": 300},
-	{&"kind": &"gold", &"amount": 200},
-]
 
 var map: MapDef
 ## Jugador que controla esta pantalla. En red puede no ser el 1.
@@ -54,6 +37,9 @@ var _pause_demo: bool = false
 var _demo_done: bool = false
 var _last_era: int = 0
 var _civ_chosen: bool = false
+## Configuración y mundo local ya construidos, reutilizados al crear el bucle.
+var local_config: Dictionary = {}
+var _local_built: Dictionary = {}
 
 
 func _ready() -> void:
@@ -134,18 +120,15 @@ func _parse_capture_argument() -> void:
 
 
 func _build_world() -> void:
-	map = MapGenerator.generate(MAP_SIZE, MAP_SIZE, MAP_SEED)
+	local_config = LocalMatchBuilder.default_config()
+	local_config[&"human_player"] = human_player
+	_local_built = LocalMatchBuilder.build(local_config)
+	map = _local_built[&"map"]
 
 
 func _build_simulation() -> void:
-	state = GameState.new()
-	state.reset(MAP_SEED)
-	state.set_map(map)
-	state.add_player(human_player, "Jugador")
-	state.add_player(PLAYER_RIVAL, "Rival")
-	var starts := MapGenerator.start_cells(map)
-	_spawn_company(human_player, starts[0])
-	_spawn_company(PLAYER_RIVAL, starts[starts.size() - 1])
+	state = _local_built[&"state"]
+	_local_built = {}
 	game_loop = GameLoop.new()
 	add_child(game_loop)
 	game_loop.setup(state)
@@ -158,74 +141,8 @@ func _build_simulation() -> void:
 	game_loop.add_system(ResearchSystem.new())
 
 
-func _spawn_company(owner_id: int, origin_cell: int) -> void:
-	## Cada jugador empieza con su centro urbano, unos aldeanos y recursos
-	## alrededor, que es lo mínimo para que la economía arranque sola.
-	var player := state.get_player(owner_id)
-	if player != null:
-		player.set_resource(&"food", STARTING_FOOD)
-		player.set_resource(&"wood", STARTING_WOOD)
-		player.set_resource(&"stone", STARTING_STONE)
-		player.set_resource(&"gold", STARTING_GOLD)
-	var center := map.world_center_raw(origin_cell)
-	Spawner.spawn_building(state, owner_id, &"centro_urbano", FixedVec2.from_raw(center.x, center.y))
-	var cells := _nearby_walkable_cells(origin_cell, VILLAGERS_PER_PLAYER + 1)
-	for index: int in range(1, cells.size()):
-		var spawn_center := map.world_center_raw(cells[index])
-		Spawner.spawn_unit(state, owner_id, &"aldeano", FixedVec2.from_raw(spawn_center.x, spawn_center.y))
-	_spawn_resource_cluster(origin_cell)
-
-
-func _spawn_resource_cluster(origin_cell: int) -> void:
-	## Reparte los nodos en anillos alrededor del punto de partida para que
-	## queden cerca pero sin tapar el centro urbano.
-	var cells: Array = []
-	var radius := 5
-	while cells.size() < RESOURCE_PLAN.size() and radius <= 16:
-		for offset_y: int in range(-radius, radius + 1):
-			for offset_x: int in range(-radius, radius + 1):
-				if maxi(absi(offset_x), absi(offset_y)) != radius:
-					continue
-				var x := map.cell_x(origin_cell) + offset_x
-				var y := map.cell_y(origin_cell) + offset_y
-				if not map.is_walkable_xy(x, y):
-					continue
-				cells.append(map.index(x, y))
-				if cells.size() >= RESOURCE_PLAN.size():
-					break
-		radius += 1
-	for index: int in range(mini(cells.size(), RESOURCE_PLAN.size())):
-		var plan: Dictionary = RESOURCE_PLAN[index]
-		var node_center := map.world_center_raw(cells[index])
-		Spawner.spawn_resource_node(
-			state,
-			plan[&"kind"],
-			FixedVec2.from_raw(node_center.x, node_center.y),
-			plan[&"amount"]
-		)
-
-
 func _nearby_walkable_cells(center_cell: int, count: int) -> Array:
-	var cells: Array = []
-	if map.is_walkable_index(center_cell):
-		cells.append(center_cell)
-	var center_x := map.cell_x(center_cell)
-	var center_y := map.cell_y(center_cell)
-	var radius := 1
-	while cells.size() < count and radius <= 14:
-		for offset_y: int in range(-radius, radius + 1):
-			for offset_x: int in range(-radius, radius + 1):
-				if maxi(absi(offset_x), absi(offset_y)) != radius:
-					continue
-				var x := center_x + offset_x
-				var y := center_y + offset_y
-				if not map.is_walkable_xy(x, y):
-					continue
-				cells.append(map.index(x, y))
-				if cells.size() >= count:
-					return cells
-		radius += 1
-	return cells
+	return LocalMatchBuilder.nearby_walkable_cells(map, center_cell, count)
 
 
 func _build_views() -> void:
