@@ -30,6 +30,11 @@ var started: bool = false
 var auto_start: bool = true
 var last_error: String = ""
 var reconnect_token: String = ""
+## Datos de la última conexión. La interfaz los necesita para ofrecer la
+## reconexión cuando la conexión cae a mitad de partida.
+var last_address: String = ""
+var last_port: int = 0
+var local_civ: StringName = &"egipcios"
 var match_config: MatchConfig
 ## Contraseña opcional de la sala. Vacía significa sala abierta.
 var host_password: String = ""
@@ -74,6 +79,9 @@ func host(
 		return false
 	is_host = true
 	local_player_id = 1
+	local_civ = civ_id
+	last_address = ""
+	last_port = port
 	host_password = password
 	if try_upnp:
 		upnp_mapper = UpnpPortMapper.new()
@@ -112,6 +120,9 @@ func join(
 	_pending_civ = civ_id
 	_pending_password = password
 	_hello_sent = false
+	local_civ = civ_id
+	last_address = address
+	last_port = port
 	if reconnect_token.is_empty():
 		reconnect_token = "%d-%d" % [Time.get_ticks_usec(), randi()]
 	lobby = LobbyState.new()

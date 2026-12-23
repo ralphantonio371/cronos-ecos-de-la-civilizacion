@@ -20,20 +20,29 @@ func _run() -> void:
 		quit(1)
 		return
 	print("FASE: desconexión en el tick %d" % first.network_match.state.tick)
+	# La vuelta se prepara con el mismo camino que usa la interfaz: los datos de
+	# destino y el token salen de la sesión caída.
+	if not MatchReconnect.can_reconnect(first):
+		print("FALLO cliente: la sesión caída no se puede reconectar")
+		quit(1)
+		return
+	var target := MatchReconnect.target(first)
+	var session := MatchReconnect.prepare(first)
+	if session == null:
+		print("FALLO cliente: no se pudo preparar la sesión nueva")
+		quit(1)
+		return
 	first.link.close()
 	first.queue_free()
 	await create_timer(1.0).timeout
-
-	var session := NetworkSession.new()
-	session.name = "NetworkSession"
 	root.add_child(session)
 	await process_frame
-	session.reconnect_token = TOKEN
 	session.session_failed.connect(func(message: String) -> void: print("SESION: %s" % message))
-	if not session.join("127.0.0.1", PORT, &"romanos"):
+	if not session.join(String(target[&"address"]), int(target[&"port"]), target[&"civ"] as StringName):
 		print("FALLO cliente: %s" % session.last_error)
 		quit(1)
 		return
+	print("FASE: reconexión con el token %s" % String(target[&"token"]))
 	var deadline := Time.get_ticks_msec() + 90000
 	var last_tick := -1
 	var last_change := Time.get_ticks_msec()

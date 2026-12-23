@@ -28,6 +28,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_locale.gd"),
 	preload("res://tests/test_build.gd"),
 	preload("res://tests/test_match_handoff.gd"),
+	preload("res://tests/test_match_reconnect.gd"),
 ]
 
 

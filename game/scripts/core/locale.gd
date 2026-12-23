@@ -37,6 +37,14 @@ const STRINGS := {
 		&"pause.resume": "Continuar",
 		&"pause.settings": "Ajustes",
 		&"pause.menu": "Volver al menú",
+		# Conexión perdida
+		&"net.disconnected.title": "Conexión perdida",
+		&"net.disconnected.hint": "La partida sigue en el anfitrión. Puedes volver a entrar y recuperar tu lugar.",
+		&"net.disconnected.detail": "Detalle: %s",
+		&"net.reconnect": "Reconectar",
+		&"net.reconnect.busy": "Reconectando…",
+		&"net.reconnect.failed": "No se pudo reconectar: %s",
+		&"net.back_to_lobby": "Volver a la sala",
 		# Interfaz de partida
 		&"hud.hint": "Clic izquierdo: seleccionar  |  Clic derecho: mover, recolectar o atacar  |  A/S/D/F: aldeano, guerrero, arquero, lancero  |  WASD: cámara  |  Rueda: zoom",
 		&"hud.nothing_selected": "Nada seleccionado",
@@ -83,6 +91,14 @@ const STRINGS := {
 		&"pause.resume": "Resume",
 		&"pause.settings": "Settings",
 		&"pause.menu": "Back to menu",
+		# Connection lost
+		&"net.disconnected.title": "Connection lost",
+		&"net.disconnected.hint": "The match is still running on the host. You can come back and reclaim your place.",
+		&"net.disconnected.detail": "Detail: %s",
+		&"net.reconnect": "Reconnect",
+		&"net.reconnect.busy": "Reconnecting…",
+		&"net.reconnect.failed": "Could not reconnect: %s",
+		&"net.back_to_lobby": "Back to lobby",
 		# Match interface
 		&"hud.hint": "Left click: select  |  Right click: move, gather or attack  |  A/S/D/F: villager, warrior, archer, spearman  |  WASD: camera  |  Wheel: zoom",
 		&"hud.nothing_selected": "Nothing selected",

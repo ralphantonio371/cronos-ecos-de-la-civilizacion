@@ -7,8 +7,13 @@ extends MainScreen
 ## dibuja el estado, manda las órdenes del jugador por la sesión y muestra los
 ## avisos del equipo.
 
+const RECONNECT_TIMEOUT_MS: int = 30000
+
 var session: NetworkSession
 var network_match: NetworkMatch
+var disconnect_panel: DisconnectPanel = null
+var reconnecting_session: NetworkSession = null
+var reconnect_in_progress: bool = false
 
 
 func _ready() -> void:
@@ -67,8 +72,67 @@ func _on_network_mark(player_id: int, cell_x: int, cell_y: int, mark_type: int) 
 
 
 func _on_network_failed(message: String) -> void:
-	## Si la conexión cae, la partida no puede seguir: se avisa y se vuelve a la
-	## sala para poder reconectar.
+	## Si la conexión cae, la partida local no puede seguir, pero el anfitrión la
+	## mantiene en marcha: se ofrece volver a entrar con el mismo token antes que
+	## abandonar la partida.
 	if hud != null:
 		hud.update_info("Conexión perdida: %s" % message)
+	if disconnect_panel == null:
+		disconnect_panel = DisconnectPanel.new()
+		disconnect_panel.name = "DisconnectPanel"
+		add_child(disconnect_panel)
+		disconnect_panel.reconnect_requested.connect(_on_reconnect_requested)
+		disconnect_panel.back_requested.connect(_on_back_to_lobby_requested)
+	disconnect_panel.show_disconnect(message)
+
+
+func _on_reconnect_requested() -> void:
+	## Se prepara una sesión nueva con el token heredado y se repite la conexión.
+	## Al arrancar, la sesión reconstruye el estado por repetición de historial y
+	## la pantalla se recarga ya con la partida al día.
+	if disconnect_panel == null or reconnect_in_progress:
+		return
+	var fresh := MatchReconnect.prepare(session)
+	if fresh == null:
+		disconnect_panel.show_status(Locale.t(&"net.reconnect.failed", ["sin datos de conexión"]), true)
+		return
+	var target := MatchReconnect.target(session)
+	reconnect_in_progress = true
+	disconnect_panel.set_busy(true)
+	disconnect_panel.show_status(Locale.t(&"net.reconnect.busy"))
+	if not fresh.join(String(target[&"address"]), int(target[&"port"]), target[&"civ"] as StringName):
+		reconnect_in_progress = false
+		disconnect_panel.set_busy(false)
+		disconnect_panel.show_status(Locale.t(&"net.reconnect.failed", [fresh.last_error]), true)
+		fresh.queue_free()
+		return
+	reconnecting_session = fresh
+	add_child(fresh)
+	fresh.session_failed.connect(_on_reconnect_failed)
+	var deadline := Time.get_ticks_msec() + RECONNECT_TIMEOUT_MS
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		if fresh.started:
+			MatchHandoff.offer(fresh)
+			get_tree().change_scene_to_file("res://scenes/multiplayer/network_match.tscn")
+			return
+	reconnect_in_progress = false
+	if disconnect_panel != null:
+		disconnect_panel.set_busy(false)
+		disconnect_panel.show_status(Locale.t(&"net.reconnect.failed", [fresh.last_error]), true)
+	fresh.queue_free()
+	reconnecting_session = null
+
+
+func _on_reconnect_failed(message: String) -> void:
+	## Un fallo durante el intento no debe dejar el botón bloqueado para siempre.
+	if not reconnect_in_progress:
+		return
+	reconnect_in_progress = false
+	if disconnect_panel != null:
+		disconnect_panel.set_busy(false)
+		disconnect_panel.show_status(Locale.t(&"net.reconnect.failed", [message]), true)
+
+
+func _on_back_to_lobby_requested() -> void:
 	get_tree().change_scene_to_file("res://scenes/multiplayer/lobby.tscn")
