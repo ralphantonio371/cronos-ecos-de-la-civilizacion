@@ -684,6 +684,10 @@ Requisitos de configuración que deben implementarse y documentarse:
 
 Todo lo de esta sección se ejecuta **al final**, en la Fase 12 del plan. Antes de eso, el juego usa primitivas. Pero la arquitectura debe prepararse desde el principio para recibir arte final sin refactorizaciones: nombres de huesos y animaciones estandarizados, escalas consistentes, materiales por parámetro y no por código.
 
+> **Propuesta exploratoria no normativa.** `docs/16_direccion_grafica_fotorrealista.md` explora un overhaul
+> fotorrealista de máxima calidad. No forma parte de esta especificación, no sustituye la dirección de arte
+> de esta sección y no autoriza cambios de renderizador, assets o rendimiento sin una validación acotada.
+
 ### 10.1 Dirección de arte
 
 **Estilo: realismo estilizado con proporciones creíbles y siluetas exageradas.** No es cartoon, no es fotorrealismo. La referencia mental es un modelo de juego de miniaturas pintadas con iluminación moderna: materiales con rugosidad y desgaste, pero formas limpias y legibles.

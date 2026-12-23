@@ -2,6 +2,11 @@
 
 Este anexo amplía la Sección 10 con especificaciones de producción, presupuestos y criterios de revisión.
 
+> **Dirección vigente y propuesta exploratoria.** Este anexo sigue siendo la referencia normativa de arte
+> y audio. Existe una propuesta fotorrealista no adoptada en
+> `docs/16_direccion_grafica_fotorrealista.md`; no sustituye este documento, no cambia la fase actual y no
+> debe aplicarse sin una validación técnica y de rendimiento.
+
 ## 1. Estilo visual
 
 **Realismo estilizado.** Proporciones creíbles, materiales con desgaste, formas limpias. La cámara de RTS ve las unidades a entre 12 y 40 metros, así que el detalle fino importa menos que la silueta y el color.
