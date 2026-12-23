@@ -132,12 +132,24 @@ func _handle_control(code: String, payload: PackedByteArray, address: String, po
 		# El código del mensaje debe coincidir con el puerto de la sala.
 		stats[&"packets_dropped"] = int(stats[&"packets_dropped"]) + 1
 		return
-	match StringName(message[&"type"]):
+	var source_key := "%s:%d" % [address, port]
+	var kind := StringName(message[&"type"])
+	if kind != RelayProtocol.TYPE_REGISTER:
+		# Solo el socket que registró al anfitrión puede mantenerlo o retirarlo.
+		# El código de sala es público para los jugadores y no autentica control.
+		if String(_host_keys.get(code, "")) != source_key:
+			stats[&"packets_dropped"] = int(stats[&"packets_dropped"]) + 1
+			return
+	match kind:
 		RelayProtocol.TYPE_REGISTER:
 			# Se usa la dirección de origen del mensaje: es la que el router del
-			# anfitrión tiene abierta ahora mismo.
+			# anfitrión tiene abierta ahora mismo. Un registro nuevo no puede
+			# desplazar al anfitrión que ya está al mando de la sala.
+			if _host_keys.has(code) and String(_host_keys[code]) != source_key:
+				stats[&"packets_dropped"] = int(stats[&"packets_dropped"]) + 1
+				return
 			if core.register_host(code, address, int(message[&"port"])) == RelayCore.OK:
-				_host_keys[code] = "%s:%d" % [address, port]
+				_host_keys[code] = source_key
 		RelayProtocol.TYPE_BYE:
 			_host_keys.erase(code)
 			core.unregister_host(code)
