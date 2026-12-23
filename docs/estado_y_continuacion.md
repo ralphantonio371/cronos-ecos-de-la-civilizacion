@@ -49,6 +49,17 @@ godot --headless --path game --script res://scripts/main/relay_server.gd -- --po
 La guía de red completa está en `docs/12_red_y_conectividad.md` y el despliegue del relay en
 `relay/README.md`.
 
+El rendimiento de la simulación se mide con una partida de ocho jugadores con IA en un mapa de
+96×96 durante 4000 ticks:
+
+```
+godot --headless --path game --script res://tests/bench_sim.gd
+```
+
+En esta máquina da unos 13,7 ms por tick con 201 entidades, muy por debajo de los 50 ms que exige
+la frecuencia de 20 Hz, así que hay margen de sobra antes de optimizar. La medida depende del
+equipo, por eso no forma parte de la suite de CI.
+
 Las descargas del juego se compilan con las plantillas de exportación de Godot 4.8 instaladas:
 
 ```
