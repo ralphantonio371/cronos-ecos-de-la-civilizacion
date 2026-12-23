@@ -223,7 +223,8 @@ El shader de terreno debe componerse de:
 
 ## 13. Anexo: configuración del fork Mariner
 
-- Clonar `shibisty/godot` en la rama `4.8-stable`.
+- Clonar `shibisty/godot` y fijar un commit verificado. El repositorio público existe con licencia MIT
+  y `master` declara Godot 4.8-stable, pero no publica la rama `4.8-stable` que citaba esta propuesta.
 - Compilar con `scons platform=linuxbsd target=editor production=yes` o el equivalente de Windows.
 - Verificar que `rendering/rendering_device/driver` use Vulkan o D3D12.
 - Activar en `project.godot`:
@@ -240,3 +241,16 @@ El shader de terreno debe componerse de:
 Esta propuesta no está adoptada. No hay que presentarla como una capacidad existente del juego, como una
 fase terminada ni como una promesa de rendimiento. Cualquier trabajo futuro debe empezar por una evaluación
 de viabilidad y por una comparación medida contra la dirección vigente de `docs/08_graficos_arte_audio.md`.
+
+## 15. Verificación y base aplicada (2026-12-23)
+
+- El fork `shibisty/godot` es público y MIT. Su `master` declara Godot 4.8-stable y el README enumera
+  las capacidades avanzadas, pero no hay una rama `4.8-stable` publicada ni una compilación integrada
+  en este repositorio. Cualquier uso futuro debe fijar un commit y validar la compilación.
+- El repositorio sigue sin assets de arte, materiales, texturas o modelos. Por tanto no se puede
+  producir el overhaul fotorrealista ni afirmar que existe.
+- Se añadió una base de presentación con Godot 4.8 oficial: oclusión ambiental, luz indirecta, brillo,
+  niebla de profundidad y ajuste de color moderados en `GraphicsQuality`. No usa el fork, no carga
+  assets externos, no introduce ray tracing ni path tracing y no toca la simulación.
+- La propuesta completa continúa sin adoptarse. Esta base no cambia los presupuestos de arte de
+  `docs/08_graficos_arte_audio.md` ni convierte la fase gráfica en terminada.

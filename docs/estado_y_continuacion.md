@@ -25,7 +25,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1573 comprobaciones sin fallos y la comprobación de arquitectura revisa 16
+La suite rápida suma 1584 comprobaciones sin fallos y la comprobación de arquitectura revisa 16
 archivos de `scripts/sim`; prohíbe nodos, presentación, aleatoriedad global y relojes del sistema. La
 CI de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -110,6 +110,10 @@ timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" env LIBGL_ALWAYS_SOFTWARE=1 g
 
 ## Avances parciales
 
+- Gráficos, base parcial: `GraphicsQuality` activa oclusión ambiental, luz indirecta, brillo, niebla
+  de profundidad y ajuste de color moderados sobre Godot 4.8 oficial. No usa el fork Mariner, no
+  carga assets y no es el overhaul fotorrealista; la propuesta completa sigue sin adoptarse en
+  `docs/16_direccion_grafica_fotorrealista.md`.
 - Fase 11, campaña, no completada: ya existe una base jugable desde el menú principal con selección
   de misión, briefing, partida 3D, objetivos deterministas, victoria o derrota, reintento limpio,
   vuelta a la campaña y progreso guardado solo al ganar. Las ocho misiones están definidas y

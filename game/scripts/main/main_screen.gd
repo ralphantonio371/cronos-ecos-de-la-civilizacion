@@ -172,6 +172,7 @@ func _build_views() -> void:
 	world_environment.ambient_light_color = Color(0.62, 0.66, 0.74)
 	world_environment.ambient_light_energy = 1.1
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	GraphicsQuality.apply_to_environment(world_environment)
 	environment.environment = world_environment
 	add_child(environment)
 
