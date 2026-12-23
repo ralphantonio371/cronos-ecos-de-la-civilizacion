@@ -8,6 +8,7 @@ extends RefCounted
 
 const VERSION: int = 1
 const FILE_PATH: String = "user://campaign_progress.json"
+const TUTORIAL_FILE_PATH: String = "user://tutorial_progress.json"
 
 var completed: Array = []
 var last_error: String = ""

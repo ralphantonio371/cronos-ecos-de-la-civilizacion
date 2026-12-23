@@ -78,7 +78,7 @@ func _condition_met(condition: Dictionary, state: GameState) -> bool:
 	var target := int(condition.get(&"count", 0))
 	var current := _condition_value(condition, state)
 	match kind:
-		&"resource_at_least", &"building_count_at_least", &"unit_count_at_least":
+		&"resource_at_least", &"building_count_at_least", &"unit_count_at_least", &"era_at_least":
 			return current >= target
 		&"building_count_at_most", &"unit_count_at_most":
 			return current <= target
@@ -95,6 +95,8 @@ func _condition_value(condition: Dictionary, state: GameState) -> int:
 	var kind: StringName = condition.get(&"kind", &"")
 	if kind == &"resource_at_least":
 		return player.get_resource(condition.get(&"resource", &""))
+	if kind == &"era_at_least":
+		return player.era
 	if kind.begins_with("building_count"):
 		return _count_entities(state, owner_id, condition.get(&"building", &""), true)
 	if kind.begins_with("unit_count"):

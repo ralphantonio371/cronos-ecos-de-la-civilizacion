@@ -109,7 +109,12 @@ func setup(
 	layout.add_child(buttons)
 	var retry := _button(Locale.t(&"campaign.result.retry"), _on_retry_pressed)
 	buttons.add_child(retry)
-	var back := _button(Locale.t(&"campaign.result.back"), _on_campaign_pressed)
+	var back_key := (
+		&"tutorial.result.back"
+		if mission != null and mission.mode == &"tutorial"
+		else &"campaign.result.back"
+	)
+	var back := _button(Locale.t(back_key), _on_campaign_pressed)
 	buttons.add_child(back)
 
 

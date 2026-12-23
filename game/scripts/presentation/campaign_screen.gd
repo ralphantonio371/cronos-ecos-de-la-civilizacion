@@ -14,6 +14,8 @@ const TITLE_COLOR := Color(0.96, 0.92, 0.76)
 const MUTED_COLOR := Color(0.70, 0.78, 0.76)
 const WARNING_COLOR := Color(0.95, 0.72, 0.45)
 
+@export var catalog: StringName = &"campaign"
+
 var progress: CampaignProgress
 var _mission_buttons: Dictionary = {}
 var _mission_order: Array = []
@@ -23,7 +25,12 @@ var _intro_root: Control = null
 func _ready() -> void:
 	layer = 20
 	GameSettings.apply_saved()
-	progress = CampaignProgress.load_from()
+	var progress_path := (
+		CampaignProgress.TUTORIAL_FILE_PATH
+		if catalog == &"tutorial"
+		else CampaignProgress.FILE_PATH
+	)
+	progress = CampaignProgress.load_from(progress_path)
 	_build_ui()
 
 
@@ -63,13 +70,13 @@ func _build_ui() -> void:
 	titles.add_theme_constant_override("separation", 2)
 	header.add_child(titles)
 	var title := Label.new()
-	title.text = Locale.t(&"campaign.title")
+	title.text = Locale.t(StringName("%s.title" % catalog))
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", TITLE_COLOR)
 	titles.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = Locale.t(&"campaign.subtitle")
+	subtitle.text = Locale.t(StringName("%s.subtitle" % catalog))
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_font_size_override("font_size", 13)
 	subtitle.add_theme_color_override("font_color", MUTED_COLOR)
@@ -91,7 +98,11 @@ func _build_ui() -> void:
 	list.add_theme_constant_override("separation", 10)
 	scroll.add_child(list)
 
-	var errors := CampaignData.errors()
+	var errors := (
+		CampaignData.tutorial_errors()
+		if catalog == &"tutorial"
+		else CampaignData.errors()
+	)
 	if not errors.is_empty():
 		var warning := Label.new()
 		warning.text = "%s\n%s" % [Locale.t(&"campaign.load_warnings"), "\n".join(errors)]
@@ -100,7 +111,11 @@ func _build_ui() -> void:
 		warning.add_theme_color_override("font_color", WARNING_COLOR)
 		list.add_child(warning)
 
-	var missions := CampaignData.missions()
+	var missions := (
+		CampaignData.tutorial_missions()
+		if catalog == &"tutorial"
+		else CampaignData.missions()
+	)
 	if missions.is_empty():
 		var empty := Label.new()
 		empty.text = Locale.t(&"campaign.no_missions")

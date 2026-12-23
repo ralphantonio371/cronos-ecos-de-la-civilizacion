@@ -16,9 +16,12 @@ const OBJECTIVE_KINDS := [
 	&"building_count_at_most",
 	&"unit_count_at_least",
 	&"unit_count_at_most",
+	&"era_at_least",
 ]
+const CATALOGS := [&"campaign", &"tutorial"]
 
 var id: StringName = &""
+var mode: StringName = &"campaign"
 var order: int = 0
 var requires: Array = []
 var title_key: StringName = &""
@@ -39,6 +42,7 @@ var defeat: Array = []
 static func from_dict(data: Dictionary) -> CampaignMissionDef:
 	var mission := CampaignMissionDef.new()
 	mission.id = StringName(data.get("id", &""))
+	mission.mode = StringName(data.get("mode", &"campaign"))
 	mission.order = int(data.get("order", 0))
 	for raw_require: Variant in data.get("requires", []):
 		mission.requires.append(StringName(raw_require))
@@ -161,6 +165,8 @@ func validate(known_ids: Array, order_by_id: Dictionary = {}) -> PackedStringArr
 		_validate_key(title_key, "title_key", errors)
 		_validate_key(description_key, "description_key", errors)
 		_validate_key(intro_key, "intro_key", errors)
+	if not CATALOGS.has(mode):
+		errors.append(_message("mode", "catálogo desconocido: %s" % mode))
 	if order <= 0:
 		errors.append(_message("order", "debe ser un entero positivo"))
 	if map_width < MIN_MAP_SIZE or map_width > MAX_MAP_SIZE:
@@ -334,6 +340,8 @@ func _validate_conditions(
 				errors.append(_message("%s.condition.unit" % field, "unidad inexistente: %s" % unit_id))
 			else:
 				_validate_civ_entity(unit.civilization, owner_id, "%s.condition.unit" % field, errors)
+		elif kind == &"era_at_least" and count < 1:
+			errors.append(_message("%s.condition.count" % field, "debe ser mayor que cero"))
 	if require_one_required and required_count == 0:
 		errors.append(_message(field_name, "necesita al menos un objetivo obligatorio"))
 

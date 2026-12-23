@@ -1,8 +1,8 @@
 # Fase 11 — Campaña (avance parcial, no completada)
 
-Estado: avance parcial. La campaña tiene las ocho misiones definidas y encadenadas, pero la Fase 11
-no está terminada: faltan el tutorial de cinco escenarios, el editor de mapas y las repeticiones
-reproducibles. No se sustituyó la escena de partida ni el controlador existentes y el
+Estado: avance parcial. La campaña tiene las ocho misiones definidas y encadenadas y el tutorial
+cinco escenarios jugables, pero la Fase 11 no está terminada: faltan el editor de mapas y las
+repeticiones reproducibles. No se sustituyó la escena de partida ni el controlador existentes y el
 multijugador no cambió.
 
 ## Qué se hizo
@@ -30,39 +30,51 @@ multijugador no cambió.
   eventos ni progreso de la partida anterior.
 - **Progreso.** `CampaignProgress` guarda un archivo versionado en `user://campaign_progress.json`.
   Solo se marca una misión al ganar, nunca al perder o abandonar. Un archivo dañado se aparta como
-  `.corrupt`, no impide abrir la campaña y no aporta misiones completadas.
-- **Interfaz.** El menú principal abre Campaña; `CampaignScreen` lista misiones válidas, bloquea las
-  que dependen de otra y abre un briefing con objetivos y derrota. El panel de objetivos, el panel de
-  resultado y los botones de reintentar o volver a la campaña se ajustan al espacio disponible y
-  usan desplazamiento cuando la escala de interfaz reduce el alto lógico.
-- **Localización.** Todos los textos nuevos de menú, campaña, briefing, objetivos y resultado están
-  en español e inglés; las claves de misión también pasan por el validador de campaña.
+  `.corrupt`, no impide abrir la campaña y no aporta misiones completadas. El tutorial usa
+  `user://tutorial_progress.json`, también versionado y separado del progreso de campaña.
+- **Tutorial.** `CampaignData` mantiene un catálogo independiente de cinco escenarios encadenados:
+  moverse, recolectar, construir, combatir y avanzar de era. `CampaignScreen` reutiliza la misma
+  interfaz mediante `catalog = &"tutorial"` y `CampaignMissionScreen` usa el mismo controlador y la
+  misma partida; solo cambian el catálogo, el progreso y la vuelta a la selección. El objetivo
+  `era_at_least` se evalúa sobre el estado determinista, sin depender del reloj ni de la interfaz.
+- **Interfaz.** El menú principal abre Campaña y Tutorial; `CampaignScreen` lista misiones válidas,
+  bloquea las que dependen de otra y abre un briefing con objetivos y derrota. El panel de objetivos,
+  el panel de resultado y los botones de reintentar o volver a la campaña o al tutorial se ajustan al
+  espacio disponible y usan desplazamiento cuando la escala de interfaz reduce el alto lógico.
+- **Localización.** Todos los textos nuevos de menú, campaña, tutorial, briefing, objetivos y
+  resultado están en español e inglés; las claves de misión también pasan por el validador
+  correspondiente.
 - **Traspaso de un solo uso.** `CampaignLauncher` entrega la misión seleccionada a la escena
   jugable una sola vez, sin compartir estado con la selección ni con una partida anterior.
 
 ## Pruebas
 
-- `test_campaign.gd` añade 70 comprobaciones a la suite. Cubre datos válidos y ordenados, la cadena
-  de desbloqueo de las ocho misiones, paridad de claves ES/EN, rechazo de una definición inválida
-  sin catálogo parcial, prerrequisito inexistente, construcción repetible y entidades iniciales,
-  objetivos deterministas, prioridad de victoria sobre derrota, derrota por pérdida del centro
-  urbano, progreso versionado, recuperación de archivo dañado y traspaso de misión de un solo uso.
-- La suite completa suma 1341 comprobaciones sin fallos; la comprobación de arquitectura revisa 15
+- `test_campaign.gd` cubre datos válidos y ordenados, la cadena de desbloqueo de las ocho misiones,
+  paridad de claves ES/EN, rechazo de una definición inválida sin catálogo parcial, prerrequisito
+  inexistente, construcción repetible y entidades iniciales, objetivos deterministas, prioridad de
+  victoria sobre derrota, derrota por pérdida del centro urbano, progreso versionado, recuperación de
+  archivo dañado y traspaso de misión de un solo uso. Para el tutorial comprueba el catálogo
+  separado, los cinco escenarios y su cadena, el progreso propio, la construcción determinista del
+  escenario de combate y el objetivo de era.
+- La suite completa suma 1367 comprobaciones sin fallos; la comprobación de arquitectura revisa 15
   archivos de `scripts/sim` sin violaciones.
 - Se recorrió la escena real desde el menú normal: menú principal, Campaña, primera misión,
   introducción, partida, victoria con órdenes normales de recolección, construcción y
   entrenamiento, reintento con estado inicial limpio, vuelta a la campaña y desbloqueo de la
   segunda misión. También se abrió la segunda misión desde la interfaz.
 - Se revisaron capturas de la selección, el briefing, los objetivos y el resultado a escala normal y
-  al 200 % para comprobar que no hay textos ni botones recortados.
+  al 200 % para comprobar que no hay textos ni botones recortados. La pantalla de selección del
+  tutorial y su acceso desde el menú también se revisaron al 100 % y al 200 %; el contenido largo
+  queda dentro de un área desplazable.
 
 ## Límites conocidos y siguiente paso
 
-- La Fase 11 sigue incompleta: las ocho misiones están definidas, pero no hay tutorial, editor de
-  mapas ni sistema de repeticiones.
+- La Fase 11 sigue incompleta: las ocho misiones y el tutorial están definidos, pero no hay editor
+  de mapas ni sistema de repeticiones.
 - La campaña no incluye un sistema de diálogos; los briefings son texto de misión. El arte y las
   escenas siguen usando la presentación provisional existente.
 - No se publicó ninguna Release nueva ni se cambió el multijugador, la escaramuza, la LAN o el modo
   online.
-- El siguiente paso es completar el tutorial de cinco escenarios reutilizando la base de campaña, y
-  después el editor y las repeticiones de la Fase 11 sin crear una implementación paralela.
+- El recorrido jugable completo del tutorial se comprobará en la auditoría de cierre de la fase. El
+  siguiente paso es el editor de mapas y después las repeticiones, sin crear implementaciones
+  paralelas.

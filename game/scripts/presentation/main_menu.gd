@@ -11,6 +11,7 @@ const MUTED_COLOR := Color(0.70, 0.78, 0.76)
 const GAME_SCENE: String = "res://scenes/main/main.tscn"
 const LOBBY_SCENE: String = "res://scenes/multiplayer/lobby.tscn"
 const CAMPAIGN_SCENE: String = "res://scenes/campaign/campaign.tscn"
+const TUTORIAL_SCENE: String = "res://scenes/tutorial/tutorial.tscn"
 const SETTINGS_SCENE := preload("res://scripts/presentation/settings_screen.gd")
 
 var _capture_path: String = ""
@@ -103,6 +104,11 @@ func _build_ui() -> void:
 		_on_play_pressed
 	))
 	layout.add_child(_menu_button(
+		Locale.t(&"menu.tutorial"),
+		Locale.t(&"menu.tutorial_tooltip"),
+		_on_tutorial_pressed
+	))
+	layout.add_child(_menu_button(
 		Locale.t(&"menu.campaign"),
 		Locale.t(&"menu.campaign_tooltip"),
 		_on_campaign_pressed
@@ -157,6 +163,10 @@ func _separator() -> HSeparator:
 
 func _on_play_pressed() -> void:
 	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+func _on_tutorial_pressed() -> void:
+	get_tree().change_scene_to_file(TUTORIAL_SCENE)
 
 
 func _on_campaign_pressed() -> void:

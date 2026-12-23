@@ -10,6 +10,7 @@ const TEST_PROGRESS_CORRUPT := "user://test_campaign_progress.json.corrupt"
 
 static func run(t: TestContext) -> void:
 	_test_data(t)
+	_test_tutorial(t)
 	_test_validation(t)
 	_test_builder(t)
 	_test_runtime(t)
@@ -41,6 +42,55 @@ static func _test_data(t: TestContext) -> void:
 		t.eq(missions[index].id, expected[index], "la misión %d conserva su orden" % index)
 		if index > 0:
 			t.eq(missions[index].requires, [expected[index - 1]], "la misión %d desbloquea a la siguiente" % index)
+
+
+static func _test_tutorial(t: TestContext) -> void:
+	t.begin("Tutorial: cinco escenarios encadenados y progreso propio")
+	var missions := CampaignData.tutorial_missions()
+	t.eq(CampaignData.tutorial_errors().size(), 0, "los escenarios del tutorial validan sin errores")
+	t.eq(missions.size(), 5, "hay cinco escenarios de tutorial")
+	if missions.size() != 5:
+		return
+	var expected := [
+		&"tutorial_moverse",
+		&"tutorial_recolectar",
+		&"tutorial_construir",
+		&"tutorial_combatir",
+		&"tutorial_avanzar",
+	]
+	for index: int in range(expected.size()):
+		t.eq(missions[index].id, expected[index], "el escenario %d conserva su orden" % index)
+		t.eq(missions[index].mode, &"tutorial", "el escenario %d usa el catálogo de tutorial" % index)
+		if index > 0:
+			t.eq(missions[index].requires, [expected[index - 1]], "el escenario %d desbloquea al siguiente" % index)
+	t.eq(CampaignData.missions().has(missions[0]), false, "el tutorial no contamina el catálogo de campaña")
+	t.ok(CampaignData.mission(&"tutorial_moverse") != null, "la búsqueda compartida encuentra el tutorial")
+	t.eq(CampaignProgress.TUTORIAL_FILE_PATH, "user://tutorial_progress.json", "el tutorial guarda un progreso separado")
+	var combat := CampaignData.mission(&"tutorial_combatir")
+	t.ok(combat != null, "el escenario de combate está disponible")
+	if combat != null:
+		var built := CampaignMatchBuilder.build(combat)
+		t.ok(not built.is_empty(), "el escenario de combate se construye")
+		if not built.is_empty():
+			var combat_state_a: GameState = built[&"state"]
+			var rebuilt := CampaignMatchBuilder.build(combat)
+			var combat_state_b: GameState = rebuilt[&"state"]
+			t.eq(
+				combat_state_a.compute_hash(),
+				combat_state_b.compute_hash(),
+				"el escenario de combate es determinista"
+			)
+	var advance := CampaignData.mission(&"tutorial_avanzar")
+	t.ok(advance != null, "el escenario de era está disponible")
+	if advance != null:
+		var built := CampaignMatchBuilder.build(advance)
+		t.ok(not built.is_empty(), "el escenario de era se construye")
+		if not built.is_empty():
+			var state: GameState = built[&"state"]
+			var runtime := CampaignRuntime.new(advance, 1)
+			t.eq(runtime.evaluate(state), CampaignRuntime.NONE, "la era inicial no cumple el objetivo")
+			state.get_player(1).era = 3
+			t.eq(runtime.evaluate(state), CampaignRuntime.VICTORY, "alcanzar la era objetivo da la victoria")
 
 
 static func _test_validation(t: TestContext) -> void:
