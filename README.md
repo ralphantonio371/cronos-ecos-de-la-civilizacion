@@ -1,8 +1,8 @@
-# CRONOS: Ecos de la Civilización — Documentación y Prompt Maestro
+# CRONOS: Ecos de la Civilización — Documentación, código y prompt maestro
 
-Repositorio de especificación para un juego de estrategia en tiempo real (RTS) inspirado en **Age of Empires II**, desarrollado en **Godot 4.x**, con **15 eras** que van desde los cavernícolas hasta la actualidad, **más de 20 civilizaciones** con tropas y edificios propios, y **multijugador LAN y online**.
+Repositorio de un juego de estrategia en tiempo real (RTS) inspirado en **Age of Empires II**, desarrollado en **Godot 4.x**, con **15 eras** que van desde los cavernícolas hasta la actualidad, **más de 20 civilizaciones** con tropas y edificios propios, y **multijugador LAN y online**.
 
-Este repositorio no contiene todavía el código del juego: contiene el **prompt maestro** que se le entrega a un agente de IA (o a un equipo humano) para construir el juego **desde cero, paso a paso**, empezando por lo más básico y dejando los gráficos para el final.
+Contiene la especificación completa y el proyecto jugable en [`game/`](game/), además del **prompt maestro** que se le entrega a un agente de IA (o a un equipo humano) para continuar el desarrollo **paso a paso**.
 
 ## Qué hay aquí
 

@@ -9,8 +9,8 @@ desde otra sesión sin depender del historial de conversación.
 - Juego: `game/` con Godot 4.8. La simulación está en `game/scripts/sim`, los datos en
   `game/scripts/data`, los comandos y el estado en `game/scripts/core`, la red en
   `game/scripts/net` y la interfaz en `game/scripts/presentation`.
-- Progreso por fase: `docs/progreso/fase_00.md` a `docs/progreso/fase_09.md`, y
-  `docs/progreso/fase_11.md` como avance parcial de campaña.
+- Progreso por fase: `docs/progreso/` contiene las fases 2 a 9 y `fase_11.md` como
+  avance parcial de campaña.
 - Pruebas: `game/tests`, ejecutadas por `game/tests/run_tests.gd` en CI.
 
 ## Cómo comprobar que todo está sano
