@@ -11,6 +11,9 @@ desde otra sesión sin depender del historial de conversación.
   `game/scripts/net` y la interfaz en `game/scripts/presentation`.
 - Progreso por fase: `docs/progreso/` contiene las fases 2 a 9 y `fase_11.md` como
   avance parcial de campaña.
+- Continuación autónoma: `docs/26_prompt_autonomo_fases_siguientes.md`.
+- Propuesta gráfica exploratoria: `docs/16_direccion_grafica_fotorrealista.md`; la dirección vigente
+  sigue siendo `docs/08_graficos_arte_audio.md`.
 - Pruebas: `game/tests`, ejecutadas por `game/tests/run_tests.gd` en CI.
 
 ## Cómo comprobar que todo está sano
@@ -22,7 +25,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma 1517 comprobaciones sin fallos y la comprobación de arquitectura revisa 16
+La suite rápida suma 1526 comprobaciones sin fallos y la comprobación de arquitectura revisa 16
 archivos de `scripts/sim`; prohíbe nodos, presentación, aleatoriedad global y relojes del sistema. La
 CI de GitHub ejecuta lo mismo en cada push a `main`.
 

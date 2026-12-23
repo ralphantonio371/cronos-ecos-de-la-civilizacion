@@ -92,8 +92,9 @@ se sustituyó la escena de partida ni el controlador existentes y el multijugado
   diagnóstico de archivo vacío, truncado, versión desconocida, bytes sobrantes, configuración no
   soportada, comando fuera del final, checksum de mapa distinto y hash divergente. También comprueba
   que el guardado excluye órdenes todavía en cola y que el traspaso de la interfaz es de un solo uso.
-- La suite completa suma 1517 comprobaciones sin fallos; la comprobación de arquitectura revisa 16
-  archivos de `scripts/sim` sin violaciones.
+- La suite completa actual suma 1526 comprobaciones sin fallos; incluye las pruebas de seguridad de red
+  posteriores a este bloque. La comprobación de arquitectura revisa 16 archivos de `scripts/sim` sin
+  violaciones.
 - Se recorrió la escena real desde el menú normal: menú principal, Campaña, primera misión,
   introducción, partida, victoria con órdenes normales de recolección, construcción y
   entrenamiento, reintento con estado inicial limpio, vuelta a la campaña y desbloqueo de la

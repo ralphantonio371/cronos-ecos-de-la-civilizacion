@@ -36,6 +36,13 @@ Un conjunto de documentos que describen, con el máximo detalle posible, un jueg
 3. Un cambio de arquitectura requiere un ADR y la validación de que las repeticiones antiguas siguen funcionando o de que se declaran incompatibles.
 4. Nada de arte binario sin Git LFS.
 
-## Qué no esperar aquí
+## Qué hay más allá de la especificación
 
-Este repositorio no contiene código de juego todavía. Es una especificación. El código aparecerá a medida que se ejecuten las fases del anexo F, empezando por la Fase 0.
+El repositorio ya contiene el proyecto jugable en `game/`, además de la especificación. Las fases 0 a 9
+están cerradas, la Fase 11 tiene un avance parcial pendiente de auditoría y la Fase 10 conserva trabajo
+pendiente según `docs/estado_y_continuacion.md`.
+
+Para retomar el desarrollo sin depender del historial de conversación, usa
+`docs/26_prompt_autonomo_fases_siguientes.md`. La propuesta gráfica fotorrealista de
+`docs/16_direccion_grafica_fotorrealista.md` es exploratoria y no sustituye la dirección vigente de
+`docs/08_graficos_arte_audio.md`.
