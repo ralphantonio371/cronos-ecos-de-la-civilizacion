@@ -67,7 +67,7 @@ func _advance_tick() -> void:
 		if command.validate(state):
 			command.apply(state)
 		else:
-			push_warning("Comando rechazado: tipo %d, jugador %d" % [command.type, command.player_id])
+			push_warning("Comando rechazado en tick %d: tipo %d, jugador %d" % [state.tick, command.type, command.player_id])
 	for system: RefCounted in _systems:
 		system.step(state)
 	state.tick += 1

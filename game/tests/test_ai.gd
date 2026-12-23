@@ -85,6 +85,7 @@ static func run(t: TestContext) -> void:
 	var expected_keys := [
 		&"nombre", &"decision_ticks", &"villager_target", &"army_target",
 		&"attack_threshold", &"max_queue", &"research", &"advance_era", &"scout",
+		&"population_target",
 	]
 	var no_cheats := true
 	var ordered := true
@@ -153,6 +154,33 @@ static func run(t: TestContext) -> void:
 			all_active = false
 	t.ok(all_active, "los ocho jugadores de la IA están activos")
 	t.ok(eight_state.tick == 260, "la simulación avanzó exactamente los ticks pedidos")
+
+	t.begin("IA: cada dificultad rinde más que la anterior")
+	var previous_villagers := -1
+	var increasing := true
+	var all_legal := true
+	var all_alive := true
+	var measured := {}
+	for difficulty_id: StringName in ids:
+		var run_world := _world(_config(2, 4242, 48))
+		var outcome := _run(run_world, {2: _brain_for(2, difficulty_id)}, 3000)
+		var run_state: GameState = run_world[&"state"]
+		var villagers := _count(run_state, 2, false, true)
+		measured[difficulty_id] = villagers
+		if villagers <= previous_villagers:
+			increasing = false
+		previous_villagers = villagers
+		if int(outcome[&"invalid"]) != 0:
+			all_legal = false
+		if not run_state.get_player(2).alive:
+			all_alive = false
+	t.ok(increasing, "los aldeanos de la IA crecen con cada dificultad: %s" % str(measured))
+	t.ok(all_legal, "ninguna dificultad emite comandos ilegales en una partida larga")
+	t.ok(all_alive, "la IA sobrevive y sigue jugando en las cinco dificultades")
+	t.ok(
+		int(measured[&"legendaria"]) >= int(measured[&"muy_facil"]) + 4,
+		"la diferencia entre la IA más dura y la más blanda es amplia"
+	)
 
 	t.begin("IA: la configuración guarda los huecos de IA")
 	var ai_config := MatchConfig.new()

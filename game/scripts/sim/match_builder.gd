@@ -11,14 +11,17 @@ const STARTING_FOOD: int = 300
 const STARTING_WOOD: int = 300
 const STARTING_STONE: int = 100
 const STARTING_GOLD: int = 50
+## Reparto de recursos alrededor de cada base. La comida va primero para que
+## quede junto al centro urbano: sin una fuente de comida la economía se agota y
+## la partida se queda sin salida, ni para la IA ni para un jugador humano.
 const RESOURCE_PLAN := [
-	{&"kind": &"wood", &"amount": 400},
-	{&"kind": &"wood", &"amount": 400},
-	{&"kind": &"wood", &"amount": 400},
-	{&"kind": &"wood", &"amount": 400},
-	{&"kind": &"stone", &"amount": 300},
-	{&"kind": &"stone", &"amount": 300},
-	{&"kind": &"gold", &"amount": 200},
+	{&"kind": &"food", &"amount": 2000},
+	{&"kind": &"food", &"amount": 2000},
+	{&"kind": &"wood", &"amount": 1200},
+	{&"kind": &"wood", &"amount": 1200},
+	{&"kind": &"wood", &"amount": 1200},
+	{&"kind": &"stone", &"amount": 800},
+	{&"kind": &"gold", &"amount": 600},
 ]
 ## Posiciones relativas alrededor del centro del mapa. Se usan enteros y una
 ## tabla fija para que el reparto sea idéntico en cualquier plataforma.

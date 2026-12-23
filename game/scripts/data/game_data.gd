@@ -127,8 +127,11 @@ static func _define_units() -> void:
 	aldeano.population_cost = 1
 	aldeano.can_gather = true
 	aldeano.gather_kinds = [&"food", &"wood", &"stone", &"gold"]
-	aldeano.gather_ticks_per_unit = 20
-	aldeano.carry_capacity = 10
+	# Recolección: 12 ticks por unidad y 12 de carga dan un ritmo que permite
+	# llegar a las eras altas dentro de una partida normal (antes 20 y 10, que
+	# dejaban la economía estancada).
+	aldeano.gather_ticks_per_unit = 12
+	aldeano.carry_capacity = 12
 	aldeano.can_build = true
 	aldeano.category = &"civil"
 	aldeano.attack = 3

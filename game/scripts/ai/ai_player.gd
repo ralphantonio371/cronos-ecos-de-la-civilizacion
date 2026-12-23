@@ -27,6 +27,7 @@ const DIFFICULTY_CONFIG := {
 		&"decision_ticks": 80,
 		&"villager_target": 8,
 		&"army_target": 4,
+		&"population_target": 10,
 		&"attack_threshold": 6,
 		&"max_queue": 1,
 		&"research": false,
@@ -38,6 +39,7 @@ const DIFFICULTY_CONFIG := {
 		&"decision_ticks": 55,
 		&"villager_target": 10,
 		&"army_target": 8,
+		&"population_target": 20,
 		&"attack_threshold": 8,
 		&"max_queue": 2,
 		&"research": true,
@@ -49,6 +51,7 @@ const DIFFICULTY_CONFIG := {
 		&"decision_ticks": 35,
 		&"villager_target": 12,
 		&"army_target": 12,
+		&"population_target": 30,
 		&"attack_threshold": 10,
 		&"max_queue": 2,
 		&"research": true,
@@ -60,6 +63,7 @@ const DIFFICULTY_CONFIG := {
 		&"decision_ticks": 22,
 		&"villager_target": 14,
 		&"army_target": 18,
+		&"population_target": 50,
 		&"attack_threshold": 12,
 		&"max_queue": 3,
 		&"research": true,
@@ -71,6 +75,7 @@ const DIFFICULTY_CONFIG := {
 		&"decision_ticks": 14,
 		&"villager_target": 16,
 		&"army_target": 24,
+		&"population_target": 70,
 		&"attack_threshold": 14,
 		&"max_queue": 3,
 		&"research": true,
@@ -91,8 +96,16 @@ var max_queue: int = 2
 var research_enabled: bool = true
 var era_enabled: bool = true
 var scout_enabled: bool = true
+## Tope de población que la IA intenta alcanzar construyendo casas. Cambia con la
+## dificultad, pero no da ninguna ventaja: las casas se pagan como las de un
+## humano y ocupan terreno.
+var population_target: int = 30
 
 var _last_decision_tick: int = -1
+## Último tick en que la IA pidió una investigación. Evita encolar dos veces la
+## misma tecnología mientras la primera todavía no ha empezado (la segunda se
+## rechazaría al ejecutarse).
+var _last_research_tick: int = -100000
 var _sequence: int = 0
 
 ## Mercancías que la IA intenta mantener en reserva antes de gastar en ejército.
@@ -103,6 +116,36 @@ const ECONOMY_RESERVE := {
 	&"stone": 60,
 }
 const GATHER_PRIORITY := [&"food", &"wood", &"gold", &"stone"]
+## Reparto deseado de aldeanos por recurso (porcentajes sobre el total). Sin
+## reparto todos los aldeanos persiguen el recurso más deficitario a la vez y la
+## economía se queda sin madera ni oro aunque sobre comida.
+const GATHER_PLAN := {
+	&"food": 40,
+	&"wood": 35,
+	&"gold": 20,
+	&"stone": 5,
+}
+## Cuando la comida escasea se vuelca la economía en ella: es el recurso que
+## limita criar aldeanos y ejército.
+const GATHER_PLAN_HUNGRY := {
+	&"food": 65,
+	&"wood": 22,
+	&"gold": 13,
+	&"stone": 0,
+}
+const FOOD_ALERT: int = 50
+## Margen para que una investigación pedida llegue a ejecutarse antes de pedir
+## otra; cubre el retardo de entrada de la red.
+const RESEARCH_COOLDOWN: int = 40
+## Margen por recurso: entre que se pide la investigación y se ejecuta pueden
+## completarse otras órdenes que gasten ese mismo recurso.
+const RESEARCH_SURPLUS: int = 60
+## Vivienda básica: la única construcción que la IA levanta por ahora. Sube el
+## tope de población, que es lo que la deja crecer más allá del inicial.
+const HOUSE_ID: StringName = &"casa"
+const HOUSE_SEARCH_RADIUS: int = 12
+const HOUSE_CELLS_PER_RING: int = 48
+const FREE_POPULATION_MARGIN: int = 3
 
 
 static func difficulty_ids() -> Array:
@@ -128,6 +171,7 @@ func setup(p_player_id: int, p_difficulty: StringName = DEFAULT_DIFFICULTY) -> b
 	research_enabled = bool(config[&"research"])
 	era_enabled = bool(config[&"advance_era"])
 	scout_enabled = bool(config[&"scout"])
+	population_target = int(config.get(&"population_target", 30))
 	_last_decision_tick = -1
 	_sequence = 0
 	return true
@@ -155,6 +199,7 @@ func decide(state: GameState) -> Array:
 	if units.is_empty() and buildings.is_empty():
 		return commands
 	_collect_gather_orders(state, units, commands)
+	_collect_build_orders(state, player, buildings, commands)
 	_collect_training_orders(state, player, units, buildings, commands)
 	_collect_research_orders(state, player, commands)
 	_collect_era_order(state, player, buildings, commands)
@@ -208,6 +253,20 @@ func _distance_sq(a: SimEntity, b: SimEntity) -> int:
 
 func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> void:
 	var orders := 0
+	var villager_total := 0
+	var kind_counts := {}
+	for entity: SimEntity in units:
+		var def := GameData.unit(entity.type_id)
+		if def == null or not def.can_gather:
+			continue
+		villager_total += 1
+		if entity.task != SimEntity.Task.GATHER or entity.carry_amount > 0:
+			continue
+		var current: SimEntity = state.get_entity(entity.gather_target_id)
+		if current == null or not current.is_alive() or current.resource_amount <= 0:
+			continue
+		var kind: StringName = current.resource_kind
+		kind_counts[kind] = int(kind_counts.get(kind, 0)) + 1
 	for entity: SimEntity in units:
 		if orders >= MAX_GATHER_ORDERS:
 			return
@@ -223,7 +282,10 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 			var current: SimEntity = state.get_entity(entity.gather_target_id)
 			if current != null and current.is_alive() and current.resource_amount > 0:
 				continue
-		var target := _best_resource(state, entity, unit_def)
+		var wanted := _pick_resource_kind(state, kind_counts, villager_total)
+		var target := _best_resource(state, entity, unit_def, wanted)
+		if target != null:
+			kind_counts[wanted] = int(kind_counts.get(wanted, 0)) + 1
 		if target == null:
 			continue
 		var command := GatherCommand.new()
@@ -235,8 +297,40 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 			orders += 1
 
 
-func _best_resource(state: GameState, entity: SimEntity, unit_def: UnitDef) -> SimEntity:
-	var desired := _desired_resource(state)
+## Elige el recurso que más falta para el reparto deseado, en unidades de tanto
+## por ciento, con el orden de prioridad como desempate determinista.
+func _pick_resource_kind(
+	state: GameState, kind_counts: Dictionary, villager_total: int
+) -> StringName:
+	var plan := _resource_plan(state)
+	var best: StringName = GATHER_PRIORITY[0]
+	var best_score := 0
+	var first := true
+	for kind: StringName in GATHER_PRIORITY:
+		var share := int(plan.get(kind, 0))
+		var score := share * villager_total - int(kind_counts.get(kind, 0)) * 100
+		if first or score > best_score:
+			best = kind
+			best_score = score
+			first = false
+	return best
+
+
+## Reparto vigente: el normal, o el de emergencia si la comida está por debajo
+## del aviso. Determinista: depende solo del estado de la simulación.
+func _resource_plan(state: GameState) -> Dictionary:
+	var player := state.get_player(player_id)
+	if player != null and player.get_resource(&"food") < FOOD_ALERT:
+		return GATHER_PLAN_HUNGRY
+	return GATHER_PLAN
+
+
+func _best_resource(
+	state: GameState, entity: SimEntity, unit_def: UnitDef, desired_override: StringName = &""
+) -> SimEntity:
+	var desired := desired_override
+	if desired == &"":
+		desired = _desired_resource(state)
 	var best: SimEntity = null
 	var best_distance := 0
 	for entity_id: int in state.sorted_entity_ids():
@@ -331,11 +425,100 @@ func _collect_training_orders(
 	if villagers * 2 < villager_target:
 		# Primero la economía: sin aldeanos el ejército no se sostiene.
 		return
+	if _saving_for_era(state, player) and army >= maxi(1, attack_threshold / 2):
+		# Guardando para la siguiente era: solo se mantiene una defensa mínima.
+		return
 	if not _has_economy_reserve(player):
 		return
 	var military_id := _choose_trainable(state, player, buildings, false)
 	if military_id != &"":
 		_append_train(state, player, buildings, military_id, commands)
+
+
+# --- Construcción ---------------------------------------------------------
+
+
+func _collect_build_orders(
+	state: GameState, player: PlayerState, buildings: Array, commands: Array
+) -> void:
+	## Solo casas, y solo cuando el tope de población se queda corto. La IA paga
+	## el mismo coste y necesita terreno libre, igual que el jugador humano.
+	if state.map == null or buildings.is_empty():
+		return
+	if player.population_capacity >= population_target:
+		return
+	if player.population_free() > FREE_POPULATION_MARGIN:
+		return
+	var house_def := GameData.building(HOUSE_ID)
+	if house_def == null or not player.can_afford(house_def.cost):
+		return
+	var origin := _entity_cell(state, buildings[0])
+	if origin < 0:
+		return
+	var cell := _find_build_cell(state, origin)
+	if cell.x < 0:
+		return
+	var command := BuildCommand.new()
+	command.building_id = HOUSE_ID
+	command.cell_x = cell.x
+	command.cell_y = cell.y
+	_new_command(command, state)
+	if command.validate(state):
+		commands.append(command)
+
+
+func _find_build_cell(state: GameState, origin: int) -> Vector2i:
+	## Anillos alrededor del primer edificio propio, en orden fijo: la misma
+	## partida coloca siempre la casa en el mismo sitio.
+	var origin_x := state.map.cell_x(origin)
+	var origin_y := state.map.cell_y(origin)
+	var probe := BuildCommand.new()
+	probe.building_id = HOUSE_ID
+	probe.player_id = player_id
+	for radius: int in range(3, HOUSE_SEARCH_RADIUS + 1):
+		var step: int = maxi(1, (radius * 8) / HOUSE_CELLS_PER_RING)
+		for offset: int in range(-radius, radius + 1, step):
+			for candidate: Vector2i in [
+				Vector2i(origin_x + offset, origin_y - radius),
+				Vector2i(origin_x + offset, origin_y + radius),
+				Vector2i(origin_x - radius, origin_y + offset),
+				Vector2i(origin_x + radius, origin_y + offset),
+			]:
+				if candidate.x < 0 or candidate.y < 0:
+					continue
+				if candidate.x >= state.map.width or candidate.y >= state.map.height:
+					continue
+				probe.cell_x = candidate.x
+				probe.cell_y = candidate.y
+				if probe.validate(state):
+					return candidate
+	return Vector2i(-1, -1)
+
+
+## Deja un margen sobre el coste: entre que se pide y se ejecuta pueden gastarse
+## recursos en otras órdenes y la investigación se rechazaría.
+func _has_surplus_for(state: GameState, player: PlayerState, tech_id: StringName) -> bool:
+	var tech := GameData.tech(tech_id)
+	if tech == null:
+		return false
+	for kind: StringName in GATHER_PRIORITY:
+		var needed := int(tech.cost.get(kind, 0))
+		if needed <= 0:
+			continue
+		if player.get_resource(kind) < needed + RESEARCH_SURPLUS:
+			return false
+	return true
+
+
+## Verdadero mientras falte reunir el coste de la siguiente era. La IA no
+## recibe recursos de más: deja de gastar en ejército y los ahorra.
+func _saving_for_era(state: GameState, player: PlayerState) -> bool:
+	if not era_enabled or player.is_advancing_era():
+		return false
+	var era_def := GameData.era(player.era)
+	if era_def == null or era_def.is_final():
+		return false
+	return not player.can_afford(era_def.advance_cost)
 
 
 func _has_economy_reserve(player: PlayerState) -> bool:
@@ -410,6 +593,8 @@ func _append_train(
 func _collect_research_orders(state: GameState, player: PlayerState, commands: Array) -> void:
 	if not research_enabled or player.is_researching():
 		return
+	if state.tick - _last_research_tick < RESEARCH_COOLDOWN:
+		return
 	if not _has_economy_reserve(player):
 		return
 	var tech_ids: Array = GameData.techs().keys()
@@ -418,8 +603,9 @@ func _collect_research_orders(state: GameState, player: PlayerState, commands: A
 		var command := ResearchTechCommand.new()
 		command.tech_id = tech_id
 		_new_command(command, state)
-		if command.validate(state):
+		if command.validate(state) and _has_surplus_for(state, player, tech_id):
 			commands.append(command)
+			_last_research_tick = state.tick
 			return
 
 
@@ -451,7 +637,7 @@ func _visible_enemy(state: GameState, from: SimEntity) -> SimEntity:
 	var best_distance := 0
 	for entity_id: int in state.sorted_entity_ids():
 		var target: SimEntity = state.entities[entity_id]
-		if not target.is_alive() or target.owner_id == player_id:
+		if not _is_enemy(state, target):
 			continue
 		var cell := _entity_cell(state, target)
 		if cell < 0 or not state.is_visible_to(player_id, cell):
@@ -468,8 +654,14 @@ func _visible_enemy(state: GameState, from: SimEntity) -> SimEntity:
 func _collect_attack_orders(state: GameState, units: Array, commands: Array) -> void:
 	var army: Array = []
 	for entity: SimEntity in units:
-		if entity.attack > 0:
-			army.append(entity)
+		if entity.attack <= 0:
+			continue
+		var def := GameData.unit(entity.type_id)
+		if def != null and def.can_gather:
+			# Los aldeanos se quedan trabajando: sacarlos de la economía la
+			# arruinaba en cuanto había un enemigo a la vista.
+			continue
+		army.append(entity)
 	if army.size() < attack_threshold:
 		return
 	var orders := 0
@@ -520,12 +712,25 @@ func _collect_scout_orders(state: GameState, units: Array, commands: Array) -> v
 func _has_visible_enemy(state: GameState) -> bool:
 	for entity_id: int in state.sorted_entity_ids():
 		var target: SimEntity = state.entities[entity_id]
-		if not target.is_alive() or target.owner_id == player_id:
+		if not _is_enemy(state, target):
 			continue
 		var cell := _entity_cell(state, target)
 		if cell >= 0 and state.is_visible_to(player_id, cell):
 			return true
 	return false
+
+
+## Un enemigo es una unidad o edificio de otro jugador vivo. Los nodos de
+## recurso y cualquier entidad neutral no lo son: atacarlos dejaba al ejército
+## golpeando un árbol para siempre.
+func _is_enemy(state: GameState, target: SimEntity) -> bool:
+	if not target.is_alive() or target.owner_id == player_id:
+		return false
+	if target.resource_kind != &"":
+		return false
+	if state.get_player(target.owner_id) == null:
+		return false
+	return true
 
 
 func _nearest_unexplored_cell(state: GameState) -> int:
