@@ -2,7 +2,7 @@
 .godot/
 .import/
 export.cfg
-export_presets.cfg
+# export_presets.cfg sí se versiona: sin él no se pueden repetir las compilaciones.
 *.translation
 
 # Binarios y temporales
