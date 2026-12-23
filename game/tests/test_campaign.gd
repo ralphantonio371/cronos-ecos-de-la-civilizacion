@@ -92,6 +92,23 @@ static func _test_tutorial(t: TestContext) -> void:
 			state.get_player(1).era = 3
 			t.eq(runtime.evaluate(state), CampaignRuntime.VICTORY, "alcanzar la era objetivo da la victoria")
 
+	for scenario: CampaignMissionDef in CampaignData.tutorial_missions():
+		var scenario_built := CampaignMatchBuilder.build(scenario)
+		t.ok(not scenario_built.is_empty(), "el escenario %s se construye" % scenario.id)
+		if scenario_built.is_empty():
+			continue
+		var scenario_state_a: GameState = scenario_built[&"state"]
+		var scenario_rebuilt := CampaignMatchBuilder.build(scenario)
+		t.ok(not scenario_rebuilt.is_empty(), "el escenario %s se reconstruye" % scenario.id)
+		if scenario_rebuilt.is_empty():
+			continue
+		var scenario_state_b: GameState = scenario_rebuilt[&"state"]
+		t.eq(
+			scenario_state_a.compute_hash(),
+			scenario_state_b.compute_hash(),
+			"el escenario %s es determinista" % scenario.id
+		)
+
 
 static func _test_validation(t: TestContext) -> void:
 	t.begin("Campaña: una definición inválida se diagnostica sin cerrar")
@@ -155,6 +172,29 @@ static func _test_builder(t: TestContext) -> void:
 		if not second_world.is_empty():
 			var second_state: GameState = second_world[&"state"]
 			t.eq(second_state.get_player(1).civilization, &"egipcios", "la segunda misión usa su civilización")
+
+	for mission_def: CampaignMissionDef in CampaignData.missions():
+		var mission_built := CampaignMatchBuilder.build(mission_def)
+		t.ok(not mission_built.is_empty(), "la misión %s se construye" % mission_def.id)
+		if mission_built.is_empty():
+			continue
+		var mission_state_a: GameState = mission_built[&"state"]
+		var mission_rebuilt := CampaignMatchBuilder.build(mission_def)
+		t.ok(not mission_rebuilt.is_empty(), "la misión %s se reconstruye" % mission_def.id)
+		if mission_rebuilt.is_empty():
+			continue
+		var mission_state_b: GameState = mission_rebuilt[&"state"]
+		t.eq(
+			mission_state_a.compute_hash(),
+			mission_state_b.compute_hash(),
+			"la misión %s es determinista" % mission_def.id
+		)
+		var mission_runtime := CampaignRuntime.new(mission_def, mission_def.human_player_id())
+		t.eq(
+			mission_runtime.objective_status(mission_state_a).size(),
+			mission_def.objectives.size(),
+			"la misión %s expone todos sus objetivos" % mission_def.id
+		)
 
 
 static func _test_runtime(t: TestContext) -> void:

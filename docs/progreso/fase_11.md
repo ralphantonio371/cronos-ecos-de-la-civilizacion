@@ -83,7 +83,9 @@ se sustituyó la escena de partida ni el controlador existentes y el multijugado
   victoria sobre derrota, derrota por pérdida del centro urbano, progreso versionado, recuperación de
   archivo dañado y traspaso de misión de un solo uso. Para el tutorial comprueba el catálogo
   separado, los cinco escenarios y su cadena, el progreso propio, la construcción determinista del
-  escenario de combate y el objetivo de era.
+  escenario de combate y el objetivo de era. Además construye de forma repetible las ocho misiones y
+  los cinco escenarios del tutorial, compara sus hashes y comprueba que cada misión expone todos sus
+  objetivos.
 - `test_map_editor.gd` cubre la generación determinista del documento, la edición de terreno, los
   límites de los puntos de inicio, la conversión repetible a `MapDef`, el guardado y la carga
   versionados y el diagnóstico de JSON dañado, versión desconocida o terreno inválido.
@@ -92,9 +94,9 @@ se sustituyó la escena de partida ni el controlador existentes y el multijugado
   diagnóstico de archivo vacío, truncado, versión desconocida, bytes sobrantes, configuración no
   soportada, comando fuera del final, checksum de mapa distinto y hash divergente. También comprueba
   que el guardado excluye órdenes todavía en cola y que el traspaso de la interfaz es de un solo uso.
-- La suite completa actual suma 1526 comprobaciones sin fallos; incluye las pruebas de seguridad de red
-  posteriores a este bloque. La comprobación de arquitectura revisa 16 archivos de `scripts/sim` sin
-  violaciones.
+- La suite completa actual suma 1573 comprobaciones sin fallos; incluye las pruebas de seguridad de red
+  y la cobertura determinista de todas las misiones y escenarios. La comprobación de arquitectura revisa
+  16 archivos de `scripts/sim` sin violaciones.
 - Se recorrió la escena real desde el menú normal: menú principal, Campaña, primera misión,
   introducción, partida, victoria con órdenes normales de recolección, construcción y
   entrenamiento, reintento con estado inicial limpio, vuelta a la campaña y desbloqueo de la
