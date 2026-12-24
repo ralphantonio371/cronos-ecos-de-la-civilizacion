@@ -16,6 +16,7 @@ var game_loop: GameLoop
 var terrain_view: TerrainView
 var fog_view: FogView
 var weather: WeatherView
+var audio: AudioDirector
 var units_view: UnitsView
 var rts_camera: RtsCamera
 var hud: GameHud
@@ -66,6 +67,9 @@ func _ready() -> void:
 	era_panel = EraPanel.new()
 	hud.add_child(era_panel)
 	era_panel.setup(state, human_player)
+	audio = AudioDirector.new()
+	add_child(audio)
+	audio.setup(_human_era())
 	era_panel.advance_requested.connect(_on_advance_era_requested)
 	era_panel.cancel_requested.connect(_on_cancel_era_requested)
 	era_panel.research_requested.connect(_on_research_requested)
@@ -261,6 +265,10 @@ func _process(delta: float) -> void:
 	if weather != null:
 		weather.set_era(_human_era())
 		weather.update_from_tick(state.tick)
+	if audio != null:
+		audio.set_era(_human_era())
+		audio.update_from({&"era": _human_era(), &"population": _human_population(),
+			&"in_combat": _human_in_combat(), &"paused": _is_paused()})
 	if hud != null:
 		hud.update_info(_info_text())
 		hud.update_selection(_selected, state)
@@ -279,6 +287,27 @@ func _process(delta: float) -> void:
 		_run_demo()
 	if _capture_path != "" and _elapsed >= (6.0 if _demo else 3.0):
 		_capture_screenshot()
+
+
+func _human_population() -> int:
+	var human := state.get_player(human_player) if state != null else null
+	return human.population_used if human != null else 0
+
+
+func _human_in_combat() -> bool:
+	## Se considera combate cuando alguna entidad del jugador tiene un objetivo
+	## de ataque asignado. Es una lectura del estado, no un cronómetro.
+	if state == null:
+		return false
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.owner_id == human_player and entity.attack_target_id != 0:
+			return true
+	return false
+
+
+func _is_paused() -> bool:
+	return game_loop != null and game_loop.process_mode == Node.PROCESS_MODE_DISABLED
 
 
 func _human_era() -> int:
@@ -666,6 +695,8 @@ func _select_at(screen_position: Vector2, additive: bool) -> void:
 		_selected.append(best_id)
 	_selected.sort()
 	units_view.set_selection(_selected)
+	if audio != null and not _selected.is_empty():
+		audio.play_sfx(&"seleccion")
 	if hud != null and hud.minimap != null:
 		# Marca de demostración para comprobar el dibujo del ping en la captura.
 		hud.minimap.add_ping(human_player, 40, 46, 0, 12000)
@@ -683,6 +714,8 @@ func _select_in_box(rectangle: Rect2, additive: bool) -> void:
 			_selected.append(entity_id)
 	_selected.sort()
 	units_view.set_selection(_selected)
+	if audio != null and not _selected.is_empty():
+		audio.play_sfx(&"seleccion")
 	if hud != null and hud.minimap != null:
 		# Marca de demostración para comprobar el dibujo del ping en la captura.
 		hud.minimap.add_ping(human_player, 40, 46, 0, 12000)
