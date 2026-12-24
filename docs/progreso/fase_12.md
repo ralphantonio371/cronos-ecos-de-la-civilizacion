@@ -137,7 +137,7 @@ Medido con el repositorio en este estado:
 - 6 efectos: selección 90 ms, orden 140 ms, construcción 300 ms, ataque 180 ms, victoria
   1200 ms, derrota 1000 ms. Todos con pico **0.700**, por debajo del límite de 0.85.
 - Música: 4 capas (base, ritmo, melodía, tensión), **2.00 s** por capa, muestreo **22050 Hz**.
-- Mezcla en calma (era 3, población 5): base 0.75, ritmo 0.00, melodía 0.83, tensión 0.00.
+- Mezcla en calma (era 3, población 5): base 0.75, ritmo 0.00, melodía 0.08, tensión 0.00.
   En combate (era 10, población 30): base 0.45, ritmo 0.55, melodía 0.50, tensión 0.70.
 - La prueba comprueba que el silencio total no reproduce nada, que el pausado silencia la
   mezcla, que la tensión sube con el combate y que el director respeta el límite de voces
