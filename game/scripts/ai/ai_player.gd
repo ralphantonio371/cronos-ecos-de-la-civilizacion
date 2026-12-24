@@ -318,13 +318,43 @@ func _pick_resource_kind(
 	return best
 
 
-## Reparto vigente: el normal, o el de emergencia si la comida está por debajo
-## del aviso. Determinista: depende solo del estado de la simulación.
+## Reparto vigente: el de la era cuando se está ahorrando para avanzar, el de
+## emergencia si la comida está por debajo del aviso, y el normal el resto del
+## tiempo. Determinista: depende solo del estado de la simulación.
 func _resource_plan(state: GameState) -> Dictionary:
 	var player := state.get_player(player_id)
-	if player != null and player.get_resource(&"food") < FOOD_ALERT:
+	if player == null:
+		return GATHER_PLAN
+	if _saving_for_era(state, player):
+		var era_plan := _era_gather_plan(player)
+		if not era_plan.is_empty():
+			return era_plan
+	if player.get_resource(&"food") < FOOD_ALERT:
 		return GATHER_PLAN_HUNGRY
 	return GATHER_PLAN
+
+
+## Mientras falta para la siguiente era, el reparto apunta a lo que de verdad
+## falta. Medido en el banco de balance: sin esto la IA juntaba miles de
+## recursos sobrantes de piedra y oro, dejaba la comida corta y no llegaba a
+## pagar la era en 9000 ticks, así que ninguna partida salía de la era 1.
+func _era_gather_plan(player: PlayerState) -> Dictionary:
+	var era_def := GameData.era(player.era)
+	if era_def == null or era_def.is_final():
+		return {}
+	var total := 0
+	var missing := {}
+	for kind: StringName in GATHER_PRIORITY:
+		var needed := int(era_def.advance_cost.get(kind, 0))
+		var gap := maxi(0, needed - player.get_resource(kind))
+		missing[kind] = gap
+		total += gap
+	if total <= 0:
+		return {}
+	var plan := {}
+	for kind: StringName in GATHER_PRIORITY:
+		plan[kind] = int(missing[kind]) * 100 / total
+	return plan
 
 
 func _best_resource(

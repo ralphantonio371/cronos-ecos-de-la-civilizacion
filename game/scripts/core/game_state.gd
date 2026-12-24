@@ -66,8 +66,13 @@ func spawn_entity(
 	next_entity_id += 1
 	entity.owner_id = owner_id
 	entity.type_id = type_id
-	entity.position = position
-	entity.velocity = velocity
+	## Copia defensiva: `FixedVec2` es RefCounted, así que guardar la referencia
+	## que llega haría que la entidad nueva y quien la creó compartieran posición
+	## o velocidad. Medido en el banco de balance: la producción entregaba la
+	## posición del centro urbano tal cual y cada unidad entrenada arrastraba el
+	## edificio por el mapa al caminar.
+	entity.position = FixedVec2.from_raw(position.x.raw, position.y.raw)
+	entity.velocity = FixedVec2.from_raw(velocity.x.raw, velocity.y.raw)
 	entity.hp = hp
 	entity.max_hp = hp
 	entities[entity.id] = entity

@@ -26,7 +26,9 @@ const COLUMNS: Array[String] = [
 	"primer_ataque_1", "primer_ataque_2", "primer_militar_1", "primer_militar_2",
 	"aldeanos_1", "aldeanos_2", "ociosos_max_1", "ociosos_max_2",
 	"unidades_1", "unidades_2", "edificios_1", "edificios_2",
-	"bajas_1", "bajas_2", "recursos_1", "recursos_2", "hash",
+	"bajas_1", "bajas_2", "recursos_1", "recursos_2",
+	"tecnologias_1", "tecnologias_2", "comida_1", "comida_2",
+	"madera_1", "madera_2", "oro_1", "oro_2", "hash",
 ]
 
 
@@ -111,6 +113,14 @@ static func run(
 		&"bajas_2": int(stats[2][&"kills"]),
 		&"recursos_1": int(stats[1][&"resources"]),
 		&"recursos_2": int(stats[2][&"resources"]),
+		&"tecnologias_1": state.get_player(1).techs.size(),
+		&"tecnologias_2": state.get_player(2).techs.size(),
+		&"comida_1": state.get_player(1).get_resource(&"food"),
+		&"comida_2": state.get_player(2).get_resource(&"food"),
+		&"madera_1": state.get_player(1).get_resource(&"wood"),
+		&"madera_2": state.get_player(2).get_resource(&"wood"),
+		&"oro_1": state.get_player(1).get_resource(&"gold"),
+		&"oro_2": state.get_player(2).get_resource(&"gold"),
 		&"hash": state.last_hash,
 	}
 

@@ -114,17 +114,19 @@ static func run(t: TestContext) -> void:
 	t.begin("IA: economía real y comandos legales")
 	var world := _world(_config(2, 4242, 48))
 	var state: GameState = world[&"state"]
-	var initial_gold := state.get_player(2).get_resource(&"gold")
-	var initial_stone := state.get_player(2).get_resource(&"stone")
+	var initial_nodes := _node_resources(state)
 	var brain := AIPlayer.new()
 	brain.setup(2, &"normal")
 	var single := _run(world, {2: brain}, 900)
 	t.eq(int(single[&"invalid"]), 0, "todos los comandos de la IA son legales al emitirse")
 	t.ok(int(single[&"issued"]) >= 8, "la IA emite órdenes de forma continua")
 	t.ok(_count(state, 2, false, true) >= 4, "la IA conserva y usa aldeanos")
+	## Se mide la recolección por lo que sale del mapa, no por el saldo del
+	## jugador: mientras invierte, la IA gasta más de lo que ingresa y el saldo
+	## puede bajar aunque esté recolectando. Lo que no puede pasar es que los
+	## nodos sigan intactos.
 	t.ok(
-		state.get_player(2).get_resource(&"gold") > initial_gold
-			or state.get_player(2).get_resource(&"stone") > initial_stone,
+		_node_resources(state) < initial_nodes,
 		"la economía produce recursos reales por recolección"
 	)
 	t.ok(state.get_player(2).alive, "el jugador de la IA sigue vivo")
@@ -255,3 +257,14 @@ static func _brain_for(player_id: int, difficulty: StringName) -> AIPlayer:
 	var brain := AIPlayer.new()
 	brain.setup(player_id, difficulty)
 	return brain
+
+
+## Recursos que quedan en los nodos del mapa. Si baja, alguien recolectó.
+static func _node_resources(state: GameState) -> int:
+	var total := 0
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.resource_kind == &"" or not entity.is_alive():
+			continue
+		total += entity.resource_amount
+	return total
