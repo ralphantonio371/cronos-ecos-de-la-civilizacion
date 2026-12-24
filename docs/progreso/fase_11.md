@@ -1,10 +1,38 @@
 # Fase 11 — Campaña (avance parcial, no completada)
 
-Estado: avance parcial. La campaña tiene las ocho misiones definidas y encadenadas, el tutorial
-cinco escenarios jugables, el editor de mapas tiene documento, validación e interfaz conectada al
-menú y las repeticiones ya se guardan, listan y reproducen desde la interfaz sobre la presentación
-local existente. La Fase 11 todavía no se marca terminada hasta completar su auditoría de cierre. No
-se sustituyó la escena de partida ni el controlador existentes y el multijugador no cambió.
+Estado: avance parcial con auditoría de cierre automática hecha. La campaña tiene las ocho
+misiones definidas y encadenadas, el tutorial cinco escenarios jugables, el editor de mapas tiene
+documento, validación e interfaz conectada al menú y las repeticiones ya se guardan, listan y
+reproducen desde la interfaz sobre la presentación local existente. La auditoría de cierre mide las
+cadenas, la construcción determinista de cada misión y el editor, y todo pasa; lo que todavía no
+está medido es el recorrido por la interfaz de principio a fin, desde elegir misión hasta ver el
+resultado en pantalla, así que la fase no se marca terminada. No se sustituyó la escena de partida
+ni el controlador existentes y el multijugador no cambió.
+
+## Auditoría de cierre medida
+
+`game/scripts/tools/audit_campaign.gd` mide de punta a punta lo que no se puede afirmar mirando
+solo las pruebas unitarias: recorre las misiones reales del repositorio y comprueba la cadena
+completa, la construcción de cada partida y el editor. Se ejecuta con
+`godot --headless --path . --script res://scripts/tools/audit_campaign.gd` y devuelve 0 si todo
+cumple o 1 si algo falla.
+
+Medición con el repositorio en este estado:
+
+- **Campaña:** 8 misiones, 0 errores de validación y las 8 alcanzables desde la primera siguiendo
+  los prerrequisitos. Se usan 3 tipos de condición de objetivo, todos declarados por el catálogo.
+- **Tutorial:** 5 escenarios, 0 errores de validación y los 5 alcanzables desde el primero. Se usan
+  5 tipos de condición de objetivo, todos declarados.
+- **Construcción determinista:** 26 construcciones de partida verificadas (cada una de las 13
+  misiones y escenarios construida dos veces por separado), con el mismo hash de estado en las dos
+  construcciones de cada misión. Ninguna quedó vacía.
+- **Editor de mapas:** un mapa generado de 64x64 (4096 celdas, 4 puntos de inicio) valida, se
+  guarda y se vuelve a cargar con el mismo contenido, y al convertirlo a `MapDef` conserva tamaño y
+  puntos de inicio.
+
+Las repeticiones no se miden en esta auditoría porque su ciclo completo (codificar, decodificar,
+cargar, reejecutar y comparar el hash final) ya está cubierto por `game/tests/test_replay.gd`, que
+se ejecuta dentro de la suite completa y pasa.
 
 ## Qué se hizo
 
