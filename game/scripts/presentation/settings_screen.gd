@@ -80,10 +80,7 @@ func _build_ui() -> void:
 	layout.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = (
-		"Estas preferencias son de este equipo. La escala y el modo daltónico cambian "
-		+ "solo cómo se ve la interfaz; la partida no se ve afectada."
-	)
+	subtitle.text = Locale.t(&"settings.subtitle")
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_font_size_override("font_size", 14)
 	subtitle.add_theme_color_override("font_color", MUTED_COLOR)
@@ -100,53 +97,53 @@ func _build_ui() -> void:
 	_language_option.item_selected.connect(func(_index: int) -> void: _on_language_changed())
 	language_row.add_child(_language_option)
 
-	layout.add_child(_section("Pantalla e interfaz"))
+	layout.add_child(_section(Locale.t(&"settings.section.display")))
 	var scale_row := _row()
 	layout.add_child(scale_row)
-	scale_row.add_child(_label("Escala de interfaz"))
+	scale_row.add_child(_label(Locale.t(&"settings.scale")))
 	_scale_option = OptionButton.new()
 	for value: float in SCALES:
 		_scale_option.add_item("%d %%" % int(round(value * 100.0)))
-	_scale_option.tooltip_text = "Agranda textos y botones para pantallas pequeñas o vista cansada."
+	_scale_option.tooltip_text = Locale.t(&"settings.scale_tooltip")
 	_scale_option.custom_minimum_size = Vector2(140, 0)
 	_scale_option.item_selected.connect(func(_index: int) -> void: _on_scale_changed())
 	scale_row.add_child(_scale_option)
-	scale_row.add_child(_label("Modo daltónico"))
+	scale_row.add_child(_label(Locale.t(&"settings.colorblind")))
 	_colorblind_option = OptionButton.new()
 	for mode: StringName in GameSettings.COLORBLIND_MODES:
 		_colorblind_option.add_item(_colorblind_name(mode))
-	_colorblind_option.tooltip_text = "Cambia los colores de avisos y bandos para distinguirlos mejor."
+	_colorblind_option.tooltip_text = Locale.t(&"settings.colorblind_tooltip")
 	_colorblind_option.custom_minimum_size = Vector2(180, 0)
 	_colorblind_option.item_selected.connect(func(_index: int) -> void: _on_colorblind_changed())
 	scale_row.add_child(_colorblind_option)
 
-	layout.add_child(_section("Audio y lectura"))
+	layout.add_child(_section(Locale.t(&"settings.section.audio")))
 	var audio_row := _row()
 	layout.add_child(audio_row)
-	audio_row.add_child(_label("General"))
+	audio_row.add_child(_label(Locale.t(&"settings.master")))
 	_master_slider = _slider()
 	audio_row.add_child(_master_slider)
-	audio_row.add_child(_label("Música"))
+	audio_row.add_child(_label(Locale.t(&"settings.music")))
 	_music_slider = _slider()
 	audio_row.add_child(_music_slider)
-	audio_row.add_child(_label("Efectos"))
+	audio_row.add_child(_label(Locale.t(&"settings.sfx")))
 	_sfx_slider = _slider()
 	audio_row.add_child(_sfx_slider)
 
 	var text_row := _row()
 	layout.add_child(text_row)
 	_subtitles_check = CheckBox.new()
-	_subtitles_check.text = "Subtítulos y avisos escritos"
-	_subtitles_check.tooltip_text = "Muestra en texto los avisos sonoros y las voces."
+	_subtitles_check.text = Locale.t(&"settings.subtitles")
+	_subtitles_check.tooltip_text = Locale.t(&"settings.subtitles_tooltip")
 	text_row.add_child(_subtitles_check)
 	var reset_button := Button.new()
-	reset_button.text = "Restablecer valores"
+	reset_button.text = Locale.t(&"settings.reset")
 	reset_button.pressed.connect(_on_reset_pressed)
 	text_row.add_child(reset_button)
 
-	layout.add_child(_section("Teclas"))
+	layout.add_child(_section(Locale.t(&"settings.section.keys")))
 	var hint := Label.new()
-	hint.text = "Pulsa una tecla para cambiarla cuando el botón lo pida. Escape cancela."
+	hint.text = Locale.t(&"settings.keys_hint")
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", MUTED_COLOR)
 	layout.add_child(hint)
@@ -171,11 +168,11 @@ func _build_ui() -> void:
 	footer.add_theme_constant_override("separation", 12)
 	layout.add_child(footer)
 	var save_button := Button.new()
-	save_button.text = "Guardar y cerrar"
+	save_button.text = Locale.t(&"settings.save")
 	save_button.pressed.connect(_on_save_pressed)
 	footer.add_child(save_button)
 	var cancel_button := Button.new()
-	cancel_button.text = "Cerrar sin guardar"
+	cancel_button.text = Locale.t(&"settings.close_without_saving")
 	cancel_button.pressed.connect(_on_cancel_pressed)
 	footer.add_child(cancel_button)
 
@@ -219,42 +216,20 @@ func _slider() -> HSlider:
 
 
 func _colorblind_name(mode: StringName) -> String:
-	match mode:
-		&"deuteranopia":
-			return "Deuteranopia"
-		&"protanopia":
-			return "Protanopia"
-		&"tritanopia":
-			return "Tritanopia"
-	return "Normal"
+	## Los nombres de los modos son términos clínicos y no se traducen, pero
+	## pasan por el catálogo para que no queden textos fijos en la pantalla.
+	var key := StringName("settings.colorblind.%s" % String(mode)) if mode != GameSettings.COLORBLIND_OFF else &"settings.colorblind.normal"
+	if Locale.has(key):
+		return Locale.t(key)
+	return String(mode)
 
 
 func _action_name(action: StringName) -> String:
-	match action:
-		&"camera_left":
-			return "Cámara izquierda"
-		&"camera_right":
-			return "Cámara derecha"
-		&"camera_up":
-			return "Cámara arriba"
-		&"camera_down":
-			return "Cámara abajo"
-		&"select":
-			return "Seleccionar"
-		&"command":
-			return "Orden"
-		&"center_town":
-			return "Centrar en el centro urbano"
-		&"idle_villager":
-			return "Aldeano ocioso"
-		&"mark":
-			return "Marcar posición"
-		&"advance_era":
-			return "Avanzar de era"
-		&"network_diagnostics":
-			return "Diagnóstico de red"
-		&"pause_menu":
-			return "Pausa"
+	## El nombre de cada acción vive en el catálogo; si una acción nueva no
+	## tuviera texto, se muestra su identificador para no dejar el hueco vacío.
+	var key := StringName("settings.action.%s" % String(action))
+	if Locale.has(key):
+		return Locale.t(key)
 	return String(action)
 
 
@@ -280,7 +255,7 @@ func _sync_from_settings() -> void:
 func _on_scale_changed() -> void:
 	settings.ui_scale = float(SCALES[_scale_option.selected])
 	settings.apply()
-	_set_status("Escala aplicada: %d %%." % int(round(settings.ui_scale * 100.0)), OK_COLOR)
+	_set_status(Locale.t(&"settings.status.scale", [int(round(settings.ui_scale * 100.0))]), OK_COLOR)
 
 
 func _on_language_changed() -> void:
@@ -289,12 +264,12 @@ func _on_language_changed() -> void:
 	## reconstruirse.
 	settings.language = String(Locale.LANGUAGES[_language_option.selected])
 	settings.apply()
-	_set_status("Idioma aplicado: %s." % String(Locale.LANGUAGE_NAMES[settings.language]), OK_COLOR)
+	_set_status(Locale.t(&"settings.status.language", [String(Locale.LANGUAGE_NAMES[settings.language])]), OK_COLOR)
 
 
 func _on_colorblind_changed() -> void:
 	settings.colorblind_mode = GameSettings.COLORBLIND_MODES[_colorblind_option.selected]
-	_set_status("Modo daltónico: %s." % _colorblind_name(settings.colorblind_mode), OK_COLOR)
+	_set_status(Locale.t(&"settings.status.colorblind", [_colorblind_name(settings.colorblind_mode)]), OK_COLOR)
 
 
 func _on_volume_changed() -> void:
@@ -302,14 +277,14 @@ func _on_volume_changed() -> void:
 	settings.music_volume = int(_music_slider.value)
 	settings.sfx_volume = int(_sfx_slider.value)
 	settings.apply()
-	_set_status("Volúmenes aplicados.", OK_COLOR)
+	_set_status(Locale.t(&"settings.status.volumes"), OK_COLOR)
 
 
 func _begin_capture(action: StringName, button: Button) -> void:
 	_capturing = action
 	_capture_button = button
-	button.text = "Pulsa una tecla"
-	_set_status("Esperando tecla para «%s». Escape cancela." % _action_name(action), MUTED_COLOR)
+	button.text = Locale.t(&"settings.capture")
+	_set_status(Locale.t(&"settings.status.capture_waiting", [_action_name(action)]), MUTED_COLOR)
 
 
 func _input(event: InputEvent) -> void:
@@ -321,17 +296,17 @@ func _input(event: InputEvent) -> void:
 	if key_event.physical_keycode == KEY_ESCAPE:
 		_capturing = &""
 		_sync_from_settings()
-		_set_status("Cambio de tecla cancelado.", MUTED_COLOR)
+		_set_status(Locale.t(&"settings.status.capture_cancelled"), MUTED_COLOR)
 		get_viewport().set_input_as_handled()
 		return
 	var result := settings.set_binding(_capturing, int(key_event.physical_keycode))
 	match result:
 		GameSettings.OK:
-			_set_status("Tecla asignada a «%s»." % _action_name(_capturing), OK_COLOR)
+			_set_status(Locale.t(&"settings.status.key_assigned", [_action_name(_capturing)]), OK_COLOR)
 		GameSettings.ERR_KEY_IN_USE:
-			_set_status("Esa tecla ya está en uso; elige otra.", WARN_COLOR)
+			_set_status(Locale.t(&"settings.status.key_in_use"), WARN_COLOR)
 		_:
-			_set_status("Esa tecla no es válida; elige otra.", WARN_COLOR)
+			_set_status(Locale.t(&"settings.status.key_invalid"), WARN_COLOR)
 	_capturing = &""
 	_sync_from_settings()
 	get_viewport().set_input_as_handled()
@@ -341,16 +316,16 @@ func _on_reset_pressed() -> void:
 	settings.reset()
 	_sync_from_settings()
 	settings.apply()
-	_set_status("Valores restablecidos.", OK_COLOR)
+	_set_status(Locale.t(&"settings.status.reset"), OK_COLOR)
 
 
 func _on_save_pressed() -> void:
 	settings.subtitles = _subtitles_check.button_pressed
 	settings.apply()
 	if settings.save_to():
-		_set_status("Ajustes guardados.", OK_COLOR)
+		_set_status(Locale.t(&"settings.status.saved"), OK_COLOR)
 	else:
-		_set_status("No se pudieron guardar los ajustes en este equipo.", WARN_COLOR)
+		_set_status(Locale.t(&"settings.status.save_failed"), WARN_COLOR)
 		return
 	_close()
 

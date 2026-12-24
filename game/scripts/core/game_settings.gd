@@ -169,26 +169,31 @@ func set_binding(action: StringName, keycode: int) -> int:
 	return OK
 
 
-const KEY_NAMES := {
-	KEY_LEFT: "Izquierda",
-	KEY_RIGHT: "Derecha",
-	KEY_UP: "Arriba",
-	KEY_DOWN: "Abajo",
-	KEY_ENTER: "Intro",
-	KEY_SPACE: "Espacio",
-	KEY_ESCAPE: "Escape",
-	KEY_PERIOD: "Punto",
-	KEY_TAB: "Tabulador",
-	KEY_BACKSPACE: "Retroceso",
+## Claves del catálogo para el nombre de cada tecla. Se guardan las claves y no
+## los textos para que el nombre cambie con el idioma de la interfaz.
+const KEY_NAME_KEYS := {
+	KEY_LEFT: &"keys.left",
+	KEY_RIGHT: &"keys.right",
+	KEY_UP: &"keys.up",
+	KEY_DOWN: &"keys.down",
+	KEY_ENTER: &"keys.enter",
+	KEY_SPACE: &"keys.space",
+	KEY_ESCAPE: &"keys.escape",
+	KEY_PERIOD: &"keys.period",
+	KEY_TAB: &"keys.tab",
+	KEY_BACKSPACE: &"keys.backspace",
 }
 
 
 static func describe_key(keycode: int) -> String:
 	## Nombre legible de una tecla para la interfaz. Las teclas sin nombre se
 	## muestran por su código para no dejar huecos.
-	var text := String(KEY_NAMES.get(keycode, OS.get_keycode_string(keycode)))
+	var locale_key: StringName = KEY_NAME_KEYS.get(keycode, &"")
+	if locale_key != &"" and Locale.has(locale_key):
+		return Locale.t(locale_key)
+	var text := OS.get_keycode_string(keycode)
 	if text.is_empty():
-		return "Tecla %d" % keycode
+		return Locale.t(&"keys.unnamed", [keycode])
 	return text
 
 

@@ -50,3 +50,57 @@ static func run(t: TestContext) -> void:
 	t.eq(empty, [], "ningún texto inglés está vacío")
 	t.eq(Locale.LANGUAGE_NAMES["es"], "Español", "el nombre del idioma español es legible")
 	t.eq(Locale.LANGUAGE_NAMES["en"], "English", "el nombre del idioma inglés es legible")
+
+	t.begin("Localización: la pantalla de ajustes no deja textos fijos")
+	var settings_keys: Array = [
+		&"settings.subtitle", &"settings.section.display", &"settings.scale",
+		&"settings.scale_tooltip", &"settings.colorblind", &"settings.colorblind_tooltip",
+		&"settings.section.audio", &"settings.master", &"settings.music", &"settings.sfx",
+		&"settings.subtitles", &"settings.subtitles_tooltip", &"settings.reset",
+		&"settings.section.keys", &"settings.keys_hint", &"settings.capture",
+		&"settings.save", &"settings.close_without_saving",
+	]
+	var missing_settings: Array = []
+	for key: StringName in settings_keys:
+		if not Locale.has_in("es", key) or not Locale.has_in("en", key):
+			missing_settings.append(String(key))
+	t.eq(missing_settings, [], "los textos fijos de la pantalla existen en los dos idiomas")
+	var missing_actions: Array = []
+	for action: StringName in GameSettings.DEFAULT_BINDINGS.keys():
+		var action_key := StringName("settings.action.%s" % String(action))
+		if not Locale.has_in("es", action_key) or not Locale.has_in("en", action_key):
+			missing_actions.append(String(action_key))
+	t.eq(missing_actions, [], "cada acción reasignable tiene nombre en los dos idiomas")
+	var missing_teclas: Array = []
+	for keycode: int in GameSettings.KEY_NAME_KEYS.keys():
+		var tecla_key: StringName = GameSettings.KEY_NAME_KEYS[keycode]
+		if not Locale.has_in("es", tecla_key) or not Locale.has_in("en", tecla_key):
+			missing_teclas.append(String(tecla_key))
+	t.eq(missing_teclas, [], "cada tecla con nombre tiene texto en los dos idiomas")
+	for mode: StringName in GameSettings.COLORBLIND_MODES:
+		var mode_key := &"settings.colorblind.normal" if mode == GameSettings.COLORBLIND_OFF else StringName("settings.colorblind.%s" % String(mode))
+		t.ok(Locale.has_in("es", mode_key) and Locale.has_in("en", mode_key), "el modo %s tiene nombre en los dos idiomas" % String(mode))
+	var status_keys: Array = [
+		&"settings.status.scale", &"settings.status.language", &"settings.status.colorblind",
+		&"settings.status.volumes", &"settings.status.capture_waiting",
+		&"settings.status.capture_cancelled", &"settings.status.key_assigned",
+		&"settings.status.key_in_use", &"settings.status.key_invalid",
+		&"settings.status.reset", &"settings.status.saved", &"settings.status.save_failed",
+	]
+	var missing_status: Array = []
+	for key: StringName in status_keys:
+		if not Locale.has_in("es", key) or not Locale.has_in("en", key):
+			missing_status.append(String(key))
+	t.eq(missing_status, [], "los avisos de la pantalla existen en los dos idiomas")
+	t.ne(
+		String(Locale.STRINGS["en"][&"settings.subtitles"]),
+		String(Locale.STRINGS["es"][&"settings.subtitles"]),
+		"el texto de la pantalla cambia de idioma de verdad"
+	)
+	t.eq(Locale.t(&"settings.status.scale", [150]), "Escala aplicada: 150 %.", "el aviso de escala se formatea con el valor")
+	t.eq(Locale.t(&"settings.colorblind.deuteranopia"), "Deuteranopia", "el nombre del modo daltónico se lee del catálogo")
+	t.eq(Locale.set_language("en"), "en", "se puede pasar al inglés para revisar los nombres de tecla")
+	t.eq(GameSettings.describe_key(KEY_LEFT), "Left", "el nombre de la tecla cambia con el idioma")
+	t.eq(GameSettings.describe_key(KEY_ESCAPE), "Escape", "las teclas con nombre propio se mantienen legibles")
+	t.eq(Locale.set_language("es"), "es", "se vuelve al español")
+	t.eq(GameSettings.describe_key(KEY_LEFT), "Izquierda", "en español la tecla vuelve a su nombre")
