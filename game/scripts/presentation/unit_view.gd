@@ -14,6 +14,14 @@ var _health_bar: HealthBar
 ## Color de bando puro, sin el matiz de era y civilización. Se conserva para
 ## poder volver a él y para comprobar que el bando sigue siendo reconocible.
 var base_color: Color = Color.WHITE
+## Altura de reposo de la malla, para que la animación sume sobre ella sin
+## arrastrar el desplazamiento del cuadro anterior.
+var _mesh_base_y: float = 0.0
+var _is_building: bool = false
+## Huella en celdas del edificio, para escalar su modelo al tamaño real.
+var _footprint: int = 1
+## Era con la que se montó el modelo, que es la que anima la pose.
+var _era_for_animation: int = 1
 
 
 func setup(team_color: Color) -> void:
@@ -28,6 +36,7 @@ func setup(team_color: Color) -> void:
 	_material.roughness = 0.7
 	_mesh.material_override = _material
 	_mesh.position.y = 0.45
+	_mesh_base_y = 0.45
 	add_child(_mesh)
 
 	_add_selection_ring(0.36)
@@ -37,6 +46,7 @@ func setup(team_color: Color) -> void:
 func setup_building(team_color: Color, footprint: int) -> void:
 	## Los edificios se ven como bloques del tamaño de su huella en celdas.
 	base_color = team_color
+	_footprint = maxi(footprint, 1)
 	var size := float(maxi(footprint, 1))
 	_mesh = MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -46,7 +56,9 @@ func setup_building(team_color: Color, footprint: int) -> void:
 	_material.albedo_color = team_color.darkened(0.25)
 	_material.roughness = 0.8
 	_mesh.material_override = _material
-	_mesh.position.y = 0.7
+	_mesh.position.y = 0.0
+	_mesh_base_y = 0.0
+	_is_building = true
 	add_child(_mesh)
 	_add_selection_ring(size * 0.62)
 	# El bloque mide 1.4 de alto y está centrado en 0.7: la barra va por encima.
@@ -66,6 +78,7 @@ func setup_resource(kind: StringName) -> void:
 	_material.roughness = 0.85
 	_mesh.material_override = _material
 	_mesh.position.y = 0.65
+	_mesh_base_y = 0.65
 	add_child(_mesh)
 	_add_selection_ring(0.55)
 
@@ -79,8 +92,21 @@ func apply_era_style(era: int, civilization: StringName) -> void:
 	## equipo que de cualquier otro, para no romper la lectura del bando.
 	if _material == null or not ArtPalette.has_era(era):
 		return
-	var style_color := ArtPalette.unit_albedo(era, civilization)
-	_material.albedo_color = base_color.lerp(style_color, STYLE_BLEND)
+	## El modelo y el material salen de la biblioteca de arte; el color de bando
+	## se mezcla encima para que la unidad siga siendo reconocible.
+	_era_for_animation = era
+	var material := ModelLibrary.material(era, civilization, _is_building)
+	material.albedo_color = base_color.lerp(material.albedo_color, STYLE_BLEND)
+	_material = material
+	_mesh.material_override = material
+	_mesh.mesh = (
+		ModelLibrary.building_mesh(era) if _is_building else ModelLibrary.unit_mesh(era)
+	)
+	if _is_building:
+		## La huella del edificio manda en el ancho: el modelo se escala en el
+		## plano del suelo y conserva su altura real.
+		var footprint_scale := maxf(float(_footprint), 1.0) / 2.4
+		_mesh.scale = Vector3(footprint_scale, 1.0, footprint_scale)
 
 
 func albedo_color() -> Color:
@@ -161,7 +187,7 @@ func health_ratio_from(entity: SimEntity) -> float:
 	return clampf(float(entity.hp) / float(entity.max_hp), 0.0, 1.0)
 
 
-func update_from(entity: SimEntity, delta: float) -> void:
+func update_from(entity: SimEntity, delta: float, tick: int = -1) -> void:
 	## Interpolación visual: la simulación va a 20 Hz y el render a más.
 	target_position = Vector3(
 		float(entity.position.x.raw) / 1000.0,
@@ -177,6 +203,17 @@ func update_from(entity: SimEntity, delta: float) -> void:
 	if velocity.length_squared() > 0.01:
 		var desired_yaw := atan2(velocity.x, velocity.y)
 		rotation.y = lerp_angle(rotation.y, desired_yaw, clampf(delta * 10.0, 0.0, 1.0))
+	if _mesh != null and tick >= 0:
+		# Animación procedural: sale del tick de simulación, no del reloj real.
+		var pose := UnitAnimation.pose(
+			_era_for_animation,
+			tick,
+			velocity.length_squared() > 0.01,
+			entity.id
+		)
+		_mesh.position.y = _mesh_base_y + float(pose[&"bob"])
+		_mesh.rotation.x = float(pose[&"lean"])
+		_mesh.rotation.z = float(pose[&"swing"]) * 0.5
 	if _health_bar != null:
 		# La barra es hija de la unidad, pero no debe girar con ella: se gira al
 		# revés para que quede siempre alineada con el mundo y plana.

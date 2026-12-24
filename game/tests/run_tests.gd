@@ -39,6 +39,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_art_palette.gd"),
 	preload("res://tests/test_weather.gd"),
 	preload("res://tests/test_audio.gd"),
+	preload("res://tests/test_models.gd"),
 ]
 
 

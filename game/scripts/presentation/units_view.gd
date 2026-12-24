@@ -28,7 +28,7 @@ func sync(state: GameState, delta: float) -> void:
 			view = _create_view(entity, state)
 		if view == null:
 			continue
-		view.update_from(entity, delta)
+		view.update_from(entity, delta, state.tick)
 		view.set_selected(_selected.has(entity_id))
 		view.visible = entity.owner_id == human_player or _is_visible(state, entity)
 	for entity_id: int in _views.keys():
