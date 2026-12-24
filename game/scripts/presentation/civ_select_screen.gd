@@ -130,7 +130,7 @@ func _build_cards() -> void:
 		if civ.unique_units.size() > 0:
 			subtitle = _unit_name(civ.unique_units[0])
 		card.text = "%s\n%s\nEras %d-%d" % [
-			civ.display_name,
+			civ.localized_name(),
 			subtitle,
 			civ.start_era,
 			civ.end_era,
@@ -148,14 +148,14 @@ func _unit_name(unit_id: StringName) -> String:
 	var unit := GameData.unit(unit_id)
 	if unit == null:
 		return String(unit_id)
-	return unit.display_name
+	return unit.localized_name()
 
 
 func _building_name(building_id: StringName) -> String:
 	var building := GameData.building(building_id)
 	if building == null:
 		return String(building_id)
-	return building.display_name
+	return building.localized_name()
 
 
 func _bonus_summary(civ: CivilizationDef) -> String:
@@ -183,7 +183,7 @@ func _show_detail(civ_id: StringName) -> void:
 	if not civ.special_rule.is_empty():
 		lines.append("")
 		lines.append(civ.special_rule)
-	_detail_title.text = civ.display_name
+	_detail_title.text = civ.localized_name()
 	_detail_body.text = "\n".join(lines)
 
 

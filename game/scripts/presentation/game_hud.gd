@@ -151,11 +151,11 @@ func _entity_name(entity: SimEntity) -> String:
 	if entity.is_building:
 		var building := GameData.building(entity.type_id)
 		if building != null:
-			return building.display_name
+			return building.localized_name()
 		return String(entity.type_id)
 	var unit := GameData.unit(entity.type_id)
 	if unit != null:
-		return unit.display_name
+		return unit.localized_name()
 	return String(entity.type_id)
 
 

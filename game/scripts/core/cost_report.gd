@@ -19,7 +19,9 @@ const NAMES := {
 
 
 static func display_name(key: StringName) -> String:
-	return String(NAMES.get(key, String(key)))
+	## El nombre del recurso se resuelve al pintar, con el valor de la tabla como
+	## respaldo si un recurso nuevo todavía no está traducido.
+	return Locale.data_text(&"resource", key, String(NAMES.get(key, String(key))))
 
 
 static func keys_of(cost: Dictionary) -> Array:

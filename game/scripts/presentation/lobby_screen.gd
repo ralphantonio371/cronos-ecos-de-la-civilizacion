@@ -316,11 +316,11 @@ func _label(text: String) -> Label:
 func _fill_civilizations() -> void:
 	var civs: Array = GameData.civilizations().values()
 	civs.sort_custom(func(a: CivilizationDef, b: CivilizationDef) -> bool:
-		return a.display_name < b.display_name
+		return a.localized_name() < b.localized_name()
 	)
 	for civ: CivilizationDef in civs:
 		_civ_ids.append(civ.id)
-		_civ_option.add_item(civ.display_name)
+		_civ_option.add_item(civ.localized_name())
 	if _civ_option.item_count > 0:
 		_civ_option.select(0)
 
@@ -334,11 +334,11 @@ func _fill_difficulties() -> void:
 func _fill_ai_civilizations() -> void:
 	var civs: Array = GameData.civilizations().values()
 	civs.sort_custom(func(a: CivilizationDef, b: CivilizationDef) -> bool:
-		return a.display_name < b.display_name
+		return a.localized_name() < b.localized_name()
 	)
 	for civ: CivilizationDef in civs:
 		_ai_civ_ids.append(civ.id)
-		_ai_civ_option.add_item(civ.display_name)
+		_ai_civ_option.add_item(civ.localized_name())
 	if _ai_civ_option.item_count > 0:
 		_ai_civ_option.select(0)
 
@@ -505,7 +505,7 @@ func _refresh_players() -> void:
 	for player_id: int in session.lobby.player_ids():
 		var civ_id := session.lobby.civilization_of(player_id)
 		var civ := GameData.civilization(civ_id)
-		var civ_name := civ.display_name if civ != null else String(civ_id)
+		var civ_name := civ.localized_name() if civ != null else String(civ_id)
 		var ready := session.lobby.is_ready(player_id)
 		var you := " (tú)" if player_id == session.local_player_id else ""
 		var row := Label.new()
@@ -517,7 +517,7 @@ func _refresh_players() -> void:
 		_player_list.add_child(row)
 	for slot: Dictionary in session.ai_slots:
 		var ai_civ := GameData.civilization(slot.get(&"civ", &"egipcios") as StringName)
-		var ai_civ_name := ai_civ.display_name if ai_civ != null else String(slot.get(&"civ", ""))
+		var ai_civ_name := ai_civ.localized_name() if ai_civ != null else String(slot.get(&"civ", ""))
 		var difficulty := StringName(slot.get(&"difficulty", AIPlayer.DEFAULT_DIFFICULTY))
 		var ai_row_label := Label.new()
 		ai_row_label.text = "IA — %s — %s" % [ai_civ_name, AIPlayer.difficulty_name(difficulty)]

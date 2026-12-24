@@ -54,3 +54,8 @@ func validate(building_ids: Array) -> PackedStringArray:
 		if int(advance_cost[resource_key]) <= 0:
 			errors.append("EraDef %d tiene coste no positivo de %s" % [index, resource_key])
 	return errors
+
+
+func localized_name() -> String:
+	## Las eras se identifican por índice, no por identificador de texto.
+	return Locale.data_text(&"era", StringName("era_%d" % index), display_name)

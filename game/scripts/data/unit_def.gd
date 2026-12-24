@@ -83,3 +83,9 @@ func validate() -> PackedStringArray:
 		if int(bonus_vs[target_category]) <= 0:
 			errors.append("UnitDef '%s' tiene un bonus no positivo contra %s" % [id, target_category])
 	return errors
+
+
+func localized_name() -> String:
+	## Nombre para la interfaz. Se resuelve al pintar, así que cambiar de idioma
+	## no toca los datos ni la simulación.
+	return Locale.data_text(&"unit", id, display_name)

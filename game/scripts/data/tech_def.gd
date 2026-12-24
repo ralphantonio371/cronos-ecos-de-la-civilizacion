@@ -81,3 +81,7 @@ func _validate_effect(effect: Dictionary) -> PackedStringArray:
 	if add < 0 or percent < 0:
 		errors.append("TechDef '%s' tiene un efecto negativo" % id)
 	return errors
+
+
+func localized_name() -> String:
+	return Locale.data_text(&"tech", id, display_name)

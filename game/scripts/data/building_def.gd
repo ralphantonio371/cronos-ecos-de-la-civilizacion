@@ -45,3 +45,7 @@ func validate(unit_ids: Array) -> PackedStringArray:
 		if not PlayerState.RESOURCE_KEYS.has(kind):
 			errors.append("BuildingDef '%s' acepta un recurso desconocido: %s" % [id, kind])
 	return errors
+
+
+func localized_name() -> String:
+	return Locale.data_text(&"building", id, display_name)

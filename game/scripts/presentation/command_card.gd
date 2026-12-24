@@ -76,7 +76,7 @@ func update_from(state: GameState, selected_ids: Array) -> void:
 		_title.text = Locale.t(&"orders.no_production")
 		_resize_wait = 2
 		return
-	_title.text = Locale.t(&"orders.produce_in", [definition.display_name])
+	_title.text = Locale.t(&"orders.produce_in", [definition.localized_name()])
 	var player := state.get_player(_player_id)
 	if player == null:
 		return
@@ -92,8 +92,8 @@ func update_from(state: GameState, selected_ids: Array) -> void:
 			continue
 		var cost := modifiers.adjusted_unit_cost(unit_def.cost, unit_def.category)
 		var button := Button.new()
-		button.text = "%s — %s" % [unit_def.display_name, CostReport.summary(cost)]
-		button.tooltip_text = CostReport.tooltip(cost, player, unit_def.display_name)
+		button.text = "%s — %s" % [unit_def.localized_name(), CostReport.summary(cost)]
+		button.tooltip_text = CostReport.tooltip(cost, player, unit_def.localized_name())
 		button.add_theme_font_size_override("font_size", 12)
 		button.pressed.connect(func() -> void: train_requested.emit(unit_id))
 		_row.add_child(button)

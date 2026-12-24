@@ -91,9 +91,9 @@ func update_from() -> void:
 		return
 	var era_def := GameData.era(player.era)
 	if era_def != null:
-		var label := "Era %d — %s" % [player.era, era_def.display_name]
+		var label := "Era %d — %s" % [player.era, era_def.localized_name()]
 		if _civ != null:
-			label = "%s\n%s" % [_civ.display_name, label]
+			label = "%s\n%s" % [_civ.localized_name(), label]
 		_era_label.text = label
 	_update_advance_button(player, era_def)
 	_rebuild_techs_if_needed(player)
@@ -103,7 +103,7 @@ func _update_advance_button(player: PlayerState, era_def: EraDef) -> void:
 	if player.is_advancing_era():
 		var seconds := ceili(float(player.advance_remaining) / 20.0)
 		var target_era := GameData.era(player.advance_target)
-		var target_name := target_era.display_name if target_era != null else "?"
+		var target_name := target_era.localized_name() if target_era != null else "?"
 		_advance_button.text = "Avanzando a era %d (%s): %d s" % [
 			player.advance_target, target_name, seconds
 		]
@@ -158,7 +158,7 @@ func _rebuild_techs_if_needed(player: PlayerState) -> void:
 		if tech_def == null:
 			continue
 		var button := Button.new()
-		button.text = "%s — %s" % [tech_def.display_name, format_cost(tech_def.cost)]
+		button.text = "%s — %s" % [tech_def.localized_name(), format_cost(tech_def.cost)]
 		button.tooltip_text = _tech_tooltip(tech_def)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.add_theme_font_size_override("font_size", 13)
@@ -218,7 +218,7 @@ func _tech_tooltip(tech_def: TechDef) -> String:
 	for required: StringName in tech_def.requires:
 		var required_def := GameData.tech(required)
 		if required_def != null:
-			parts.append("Requiere: %s" % required_def.display_name)
+			parts.append("Requiere: %s" % required_def.localized_name())
 	var seconds := ceili(float(tech_def.research_ticks) / 20.0)
 	parts.append("Investigación: %d s" % seconds)
 	var player := _state.get_player(_player_id) if _state != null else null

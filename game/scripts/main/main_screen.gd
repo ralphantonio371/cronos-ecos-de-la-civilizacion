@@ -116,7 +116,7 @@ func _apply_civilization(civ_id: StringName) -> void:
 		era_panel.set_civilization(civ_id)
 	var civ := GameData.civilization(civ_id)
 	if civ != null and era_banner != null:
-		era_banner.announce("Civilización: %s" % civ.display_name)
+		era_banner.announce("Civilización: %s" % civ.localized_name())
 
 
 func _parse_capture_argument() -> void:
@@ -275,7 +275,7 @@ func _announce_era_change() -> void:
 		return
 	_last_era = human.era
 	var era_def := GameData.era(human.era)
-	var name := era_def.display_name if era_def != null else "Era %d" % human.era
+	var name := era_def.localized_name() if era_def != null else "Era %d" % human.era
 	era_banner.announce("Era %d — %s" % [human.era, name])
 
 
@@ -424,7 +424,7 @@ func _info_text() -> String:
 	if player != null:
 		var civ := GameData.civilization(player.civilization)
 		if civ != null:
-			civ_line = "%s — %s" % [civ.display_name, civ.epithet]
+			civ_line = "%s — %s" % [civ.localized_name(), civ.epithet]
 			if player.legacy_active:
 				civ_line += "  |  Condición de Legado activa"
 	return "CRONOS v%s\n%s\ntick %d  |  entidades %d  |  seleccionadas %d" % [
@@ -471,7 +471,7 @@ func _on_build_requested(building_id: StringName) -> void:
 	if definition == null:
 		return
 	_pending_build = building_id
-	hud.update_info(Locale.t(&"build.place_hint", [definition.display_name]))
+	hud.update_info(Locale.t(&"build.place_hint", [definition.localized_name()]))
 
 
 func _cancel_pending_build() -> void:
@@ -506,7 +506,7 @@ func _place_pending_build(screen_position: Vector2) -> void:
 	var definition := GameData.building(_pending_build)
 	_dispatch(command)
 	if hud != null and definition != null:
-		hud.update_info(Locale.t(&"build.started", [definition.display_name]))
+		hud.update_info(Locale.t(&"build.started", [definition.localized_name()]))
 	_pending_build = &""
 
 

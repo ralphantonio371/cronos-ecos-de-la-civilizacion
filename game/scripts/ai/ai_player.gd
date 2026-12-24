@@ -153,8 +153,10 @@ static func difficulty_ids() -> Array:
 
 
 static func difficulty_name(difficulty_id: StringName) -> String:
+	## Nombre visible de la dificultad. Se resuelve al pintar; el valor de la
+	## tabla queda como respaldo para una dificultad sin traducir.
 	var config: Dictionary = DIFFICULTY_CONFIG.get(difficulty_id, {})
-	return String(config.get(&"nombre", "Normal"))
+	return Locale.data_text(&"difficulty", difficulty_id, String(config.get(&"nombre", "Normal")))
 
 
 func setup(p_player_id: int, p_difficulty: StringName = DEFAULT_DIFFICULTY) -> bool:

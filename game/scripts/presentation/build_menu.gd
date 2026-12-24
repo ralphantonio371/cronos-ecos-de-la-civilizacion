@@ -72,8 +72,8 @@ func update_from(state: GameState, _selected_ids: Array = []) -> void:
 		if definition.civilization != &"" and definition.civilization != player.civilization:
 			continue
 		var button := Button.new()
-		button.text = "%s — %s" % [definition.display_name, CostReport.summary(definition.cost)]
-		button.tooltip_text = CostReport.tooltip(definition.cost, player, definition.display_name)
+		button.text = "%s — %s" % [definition.localized_name(), CostReport.summary(definition.cost)]
+		button.tooltip_text = CostReport.tooltip(definition.cost, player, definition.localized_name())
 		button.add_theme_font_size_override("font_size", 12)
 		button.pressed.connect(func() -> void: build_requested.emit(building_id))
 		_row.add_child(button)

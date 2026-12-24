@@ -135,3 +135,13 @@ func _validate_effects(effects: Array, context: String) -> PackedStringArray:
 				"CivilizationDef '%s' tiene un efecto vacío en %s" % [id, context]
 			)
 	return errors
+
+
+func localized_name() -> String:
+	return Locale.data_text(&"civ", id, display_name)
+
+
+func localized_epithet() -> String:
+	## Lema de la civilización, que la pantalla de resultado muestra junto al
+	## nombre. También se resuelve al pintar.
+	return Locale.data_text(&"motto", id, epithet)

@@ -35,6 +35,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_local_match.gd"),
 	preload("res://tests/test_replay.gd"),
 	preload("res://tests/test_health_bar.gd"),
+	preload("res://tests/test_data_locale.gd"),
 ]
 
 
