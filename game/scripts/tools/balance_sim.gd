@@ -1,0 +1,107 @@
+extends SceneTree
+
+## Banco de balance: corre partidas de IA contra IA en headless, con semillas
+## fijas y sin presentación, y escribe una fila por partida con lo que de verdad
+## se mide: resultado, duración, era alcanzada, primer ataque, primer edificio
+## militar, aldeanos ociosos máximos y recursos sin gastar al final.
+##
+## La partida en sí la ejecuta `BalanceMatch`, que también usan las pruebas, para
+## que el banco y la suite midan exactamente la misma ruta de código.
+##
+## Uso:
+##   godot --headless --path . --script res://scripts/tools/balance_sim.gd -- \
+##     --partidas=8 --ticks=9000 --mapa=48 --dificultad=normal --salida=/tmp/b.csv
+##
+## Todas las partidas usan la misma dificultad para los dos bandos, así que
+## cualquier diferencia de resultado sale de la civilización y de la semilla, no
+## de una ventaja de dificultad.
+
+const CIVS := [
+	&"egipcios", &"romanos", &"griegos", &"chinos",
+	&"mayas", &"mongoles", &"japoneses", &"zulues",
+	&"persas", &"celtas", &"coreanos", &"aztecas",
+	&"otomanos", &"rusos", &"britanicos", &"franceses",
+	&"alemanes", &"espanoles", &"portugueses", &"holandeses",
+	&"italianos", &"estadounidenses", &"brasilenos", &"australianos",
+]
+
+var _matches: int = 4
+var _ticks: int = BalanceMatch.DEFAULT_TICKS
+var _map_size: int = BalanceMatch.DEFAULT_MAP_SIZE
+var _difficulty: StringName = &"normal"
+var _output: String = ""
+var _base_seed: int = 700000
+var _civs: Array = CIVS.duplicate()
+
+
+func _init() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		var arg := argument.trim_prefix("--")
+		if arg.begins_with("partidas="):
+			_matches = maxi(int(arg.trim_prefix("partidas=")), 1)
+		elif arg.begins_with("ticks="):
+			_ticks = maxi(int(arg.trim_prefix("ticks=")), 100)
+		elif arg.begins_with("mapa="):
+			_map_size = clampi(int(arg.trim_prefix("mapa=")), 32, 256)
+		elif arg.begins_with("dificultad="):
+			_difficulty = StringName(arg.trim_prefix("dificultad="))
+		elif arg.begins_with("salida="):
+			_output = arg.trim_prefix("salida=")
+		elif arg.begins_with("semilla="):
+			_base_seed = int(arg.trim_prefix("semilla="))
+		elif arg.begins_with("civs="):
+			var list: Array = []
+			for name: String in arg.trim_prefix("civs=").split(",", false):
+				list.append(StringName(name.strip_edges()))
+			if not list.is_empty():
+				_civs = list
+	print(
+		"Balance | partidas %d | ticks %d | mapa %d | dificultad %s | civs %d"
+		% [_matches, _ticks, _map_size, _difficulty, _civs.size()]
+	)
+	var started := Time.get_ticks_msec()
+	var rows: Array[String] = []
+	rows.append(",".join(BalanceMatch.COLUMNS))
+	var started_match := 0
+	for index: int in range(_matches):
+		var seed_value := _base_seed + index * 7919
+		var civs := _pairing(index)
+		started_match = Time.get_ticks_msec()
+		var result := BalanceMatch.run(
+			seed_value, civs[0], civs[1], _difficulty, _map_size, _ticks
+		)
+		if result.is_empty():
+			print("ERROR: la partida con semilla %d no se pudo construir" % seed_value)
+			quit(1)
+			return
+		var row := BalanceMatch.to_row(result)
+		rows.append(row)
+		print(
+			"  partida %d/%d semilla %d en %d ms: %s"
+			% [index + 1, _matches, seed_value, Time.get_ticks_msec() - started_match, row]
+		)
+	if _output != "":
+		var file := FileAccess.open(_output, FileAccess.WRITE)
+		if file == null:
+			print("ERROR: no se pudo escribir %s" % _output)
+			quit(1)
+			return
+		for row: String in rows:
+			file.store_line(row)
+		file.close()
+		print("CSV escrito en %s" % _output)
+	print("Tiempo total: %d ms" % (Time.get_ticks_msec() - started))
+	quit(0)
+
+
+## Cada partida enfrenta una pareja distinta de civilizaciones, rotando para que
+## todas aparezcan antes de repetir.
+func _pairing(index: int) -> Array:
+	var size := _civs.size()
+	if size < 2:
+		return [CIVS[0], CIVS[1]]
+	var first := index % size
+	var second := (index + 1 + index / size) % size
+	if second == first:
+		second = (second + 1) % size
+	return [_civs[first], _civs[second]]

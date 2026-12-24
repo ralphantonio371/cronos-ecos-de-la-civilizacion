@@ -15,3 +15,6 @@ reports/tmp/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# El .uid del banco de simulación no se versiona a propósito
+game/tests/bench_sim.gd.uid
