@@ -108,17 +108,19 @@ func apply_era_style(era: int, civilization: StringName) -> void:
 	_material = material
 	_mesh.material_override = material
 	_mesh.mesh = (
-		ModelLibrary.building_mesh(era) if _is_building else ModelLibrary.unit_mesh(era)
+		ModelLibrary.building_mesh(era)
+		if _is_building
+		else ModelLibrary.unit_mesh(era, civilization)
 	)
 	if _is_building:
 		## La huella del edificio manda en el ancho: el modelo se escala en el
 		## plano del suelo y conserva su altura real.
 		var footprint_scale := maxf(float(_footprint), 1.0) / 2.4
 		_mesh.scale = Vector3(footprint_scale, 1.0, footprint_scale)
-	_setup_lods(era, material)
+	_setup_lods(era, material, civilization)
 
 
-func _setup_lods(era: int, material: StandardMaterial3D) -> void:
+func _setup_lods(era: int, material: StandardMaterial3D, civilization: StringName) -> void:
 	## Dos mallas de respaldo con menos triángulos, cada una visible a partir de
 	## su distancia. Sustituyen al modelo completo cuando la unidad está lejos.
 	for lod: MeshInstance3D in _lod_meshes:
@@ -132,7 +134,7 @@ func _setup_lods(era: int, material: StandardMaterial3D) -> void:
 		if _is_building:
 			lod.mesh = ModelLibrary.building_mesh_lod(era, level)
 		else:
-			lod.mesh = ModelLibrary.unit_mesh_lod(era, level)
+			lod.mesh = ModelLibrary.unit_mesh_lod(era, level, civilization)
 		lod.material_override = material
 		lod.position.y = _mesh_base_y
 		lod.scale = _mesh.scale

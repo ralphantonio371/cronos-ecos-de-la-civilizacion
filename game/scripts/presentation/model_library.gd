@@ -66,7 +66,7 @@ const BUILDING_SHAPES := {
 }
 
 
-static func unit_mesh(era: int) -> ArrayMesh:
+static func unit_mesh(era: int, civilization: StringName = &"") -> ArrayMesh:
 	## Unidad de frente: piernas, torso, cabeza y el equipo de su era. Cada era
 	## cambia proporciones y añade un apero distinto, así que la silueta se lee
 	## sin depender del color ni del tamaño.
@@ -100,18 +100,51 @@ static func unit_mesh(era: int) -> ArrayMesh:
 	_append(st, head, Transform3D(Basis(), Vector3(0.0, head_y, 0.0)))
 	for item: StringName in gear:
 		_add_unit_gear(st, item, height, torso_width, leg_height, torso_height, head_radius, head_y)
+	if civilization != &"":
+		## Emblema de la civilización sobre el pecho: una placa de tamaño propio
+		## que hace que dos civilizaciones no compartan la misma geometría.
+		var emblem := BoxMesh.new()
+		var seed_value := _hash(String(civilization).length(), String(civilization).hash())
+		var width := torso_width * (0.34 + 0.12 * float(seed_value % 3))
+		var height_emblem := torso_height * (0.16 + 0.08 * float((seed_value / 3) % 3))
+		emblem.size = Vector3(width, height_emblem, 0.05)
+		_append(
+			st,
+			emblem,
+			Transform3D(
+				Basis(),
+				Vector3(0.0, leg_height + torso_height * 0.72, torso_width * 0.33)
+			)
+		)
+		## Remaches del hombro: la cantidad sale de la civilización, así que dos
+		## civilizaciones tampoco comparten el número de piezas de la unidad.
+		for stud: int in seed_value % 3:
+			var rivet := BoxMesh.new()
+			rivet.size = Vector3(0.045, 0.045, 0.045)
+			_append(
+				st,
+				rivet,
+				Transform3D(
+					Basis(),
+					Vector3(
+						-torso_width * 0.30 + 0.09 * float(stud),
+						leg_height + torso_height * 0.90,
+						torso_width * 0.20
+					)
+				)
+			)
 	## La altura final se fija a la de la era: el equipo cambia la forma, no el
 	## tamaño con el que la unidad se planta en el mapa.
 	return _scale_to_height(st, height)
 
 
-static func unit_mesh_lod(era: int, level: int) -> ArrayMesh:
+static func unit_mesh_lod(era: int, level: int, civilization: StringName = &"") -> ArrayMesh:
 	## Modelo de unidad con menos detalle para las distancias largas. El nivel 1
 	## une las piernas y quita el equipo menudo; el nivel 2 deja solo el volumen
 	## del cuerpo y la cabeza. La altura es la misma en los tres niveles.
 	var safe_level := clampi(level, 0, UNIT_LOD_LEVELS - 1)
 	if safe_level == 0:
-		return unit_mesh(era)
+		return unit_mesh(era, civilization)
 	var safe_era := clampi(era, 1, 15)
 	var shape: Array = UNIT_SHAPES[safe_era]
 	var height := unit_height(safe_era)

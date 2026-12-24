@@ -53,6 +53,19 @@ static func _test_unit_meshes(t: TestContext) -> void:
 			> int(ModelLibrary.metrics(ModelLibrary.unit_mesh(1))[&"vertices"]),
 		"una era con más equipo tiene más geometría"
 	)
+	var roman := ModelLibrary.metrics(ModelLibrary.unit_mesh(5, &"romanos"))
+	var vertex_counts := {}
+	for civ_id: StringName in ArtPalette.CIV_ACCENTS.keys():
+		vertex_counts[int(ModelLibrary.metrics(ModelLibrary.unit_mesh(5, civ_id))[&"vertices"])] = true
+	t.ok(
+		vertex_counts.size() > 1,
+		"la geometría de la unidad cambia con la civilización (%d variantes)" % vertex_counts.size()
+	)
+	t.eq(
+		int(ModelLibrary.metrics(ModelLibrary.unit_mesh(5, &"romanos"))[&"vertices"]),
+		int(roman[&"vertices"]),
+		"el emblema de la civilización es determinista"
+	)
 
 
 static func _test_building_meshes(t: TestContext) -> void:
