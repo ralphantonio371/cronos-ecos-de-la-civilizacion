@@ -27,9 +27,13 @@ func _ready() -> void:
 	add_child(_label)
 
 
-func announce(text: String) -> void:
+func announce(text: String, era: int = 0) -> void:
+	## El color del aviso sale del acento de interfaz de la era, que ya cumple
+	## el contraste mínimo sobre los paneles. Sin era se conserva el color base.
 	if _label == null:
 		return
+	if era > 0 and ArtPalette.has_era(era):
+		_label.add_theme_color_override("font_color", ArtPalette.ui_accent(era))
 	_label.text = text
 	_label.modulate = Color(1, 1, 1, 1)
 	if _tween != null and _tween.is_valid():

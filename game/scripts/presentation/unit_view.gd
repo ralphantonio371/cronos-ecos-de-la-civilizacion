@@ -11,9 +11,13 @@ var _mesh: MeshInstance3D
 var _selection_ring: MeshInstance3D
 var _material: StandardMaterial3D
 var _health_bar: HealthBar
+## Color de bando puro, sin el matiz de era y civilización. Se conserva para
+## poder volver a él y para comprobar que el bando sigue siendo reconocible.
+var base_color: Color = Color.WHITE
 
 
 func setup(team_color: Color) -> void:
+	base_color = team_color
 	_mesh = MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.28
@@ -32,6 +36,7 @@ func setup(team_color: Color) -> void:
 
 func setup_building(team_color: Color, footprint: int) -> void:
 	## Los edificios se ven como bloques del tamaño de su huella en celdas.
+	base_color = team_color
 	var size := float(maxi(footprint, 1))
 	_mesh = MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -63,6 +68,24 @@ func setup_resource(kind: StringName) -> void:
 	_mesh.position.y = 0.65
 	add_child(_mesh)
 	_add_selection_ring(0.55)
+
+
+const STYLE_BLEND := 0.35
+
+
+func apply_era_style(era: int, civilization: StringName) -> void:
+	## Matiz de arte sobre el color de bando. La era y la civilización tiñen la
+	## unidad, pero el bando manda: el resultado queda más cerca de su color de
+	## equipo que de cualquier otro, para no romper la lectura del bando.
+	if _material == null or not ArtPalette.has_era(era):
+		return
+	var style_color := ArtPalette.unit_albedo(era, civilization)
+	_material.albedo_color = base_color.lerp(style_color, STYLE_BLEND)
+
+
+func albedo_color() -> Color:
+	## Color visible actual de la malla. Sirve para comprobar el matiz de arte.
+	return _material.albedo_color if _material != null else Color.WHITE
 
 
 func _resource_color(kind: StringName) -> Color:

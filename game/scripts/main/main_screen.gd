@@ -276,7 +276,7 @@ func _announce_era_change() -> void:
 	_last_era = human.era
 	var era_def := GameData.era(human.era)
 	var name := era_def.localized_name() if era_def != null else Locale.t(&"main.era_fallback", [human.era])
-	era_banner.announce(Locale.t(&"main.era_announce", [human.era, name]))
+	era_banner.announce(Locale.t(&"main.era_announce", [human.era, name]), human.era)
 
 
 func _find_power_building(player_id: int, required: StringName) -> int:

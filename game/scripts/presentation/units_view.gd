@@ -25,7 +25,7 @@ func sync(state: GameState, delta: float) -> void:
 		seen[entity_id] = true
 		var view: UnitView = _views.get(entity_id, null)
 		if view == null:
-			view = _create_view(entity)
+			view = _create_view(entity, state)
 		if view == null:
 			continue
 		view.update_from(entity, delta)
@@ -43,7 +43,7 @@ func _is_visible(state: GameState, entity: SimEntity) -> bool:
 	return state.is_visible_to(human_player, cell)
 
 
-func _create_view(entity: SimEntity) -> UnitView:
+func _create_view(entity: SimEntity, state: GameState) -> UnitView:
 	var view := UnitView.new()
 	view.entity_id = entity.id
 	var color: Color = TEAM_COLORS.get(entity.owner_id, Color.WHITE)
@@ -54,6 +54,7 @@ func _create_view(entity: SimEntity) -> UnitView:
 		view.setup_resource(entity.resource_kind)
 	else:
 		view.setup(color)
+	_apply_era_style(view, state, entity)
 	view.position = Vector3(
 		float(entity.position.x.raw) / 1000.0,
 		0.0,
@@ -62,6 +63,15 @@ func _create_view(entity: SimEntity) -> UnitView:
 	add_child(view)
 	_views[entity.id] = view
 	return view
+
+
+func _apply_era_style(view: UnitView, state: GameState, entity: SimEntity) -> void:
+	## El arte de la era y la civilización se aplica desde el jugador dueño, que
+	## es de donde salen la era alcanzada y la civilización elegida.
+	var player := state.get_player(entity.owner_id) if state != null else null
+	if player == null:
+		return
+	view.apply_era_style(player.era, player.civilization)
 
 
 func set_selection(ids: Array) -> void:
