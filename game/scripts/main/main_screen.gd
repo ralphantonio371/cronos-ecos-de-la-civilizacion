@@ -427,13 +427,13 @@ func _info_text() -> String:
 			civ_line = "%s — %s" % [civ.localized_name(), civ.localized_epithet()]
 			if player.legacy_active:
 				civ_line += Locale.t(&"main.legacy_active")
-	return "CRONOS v%s\n%s\ntick %d  |  entidades %d  |  seleccionadas %d" % [
+	return Locale.t(&"main.info_overlay", [
 		AppConfig.VERSION,
 		civ_line,
 		state.tick,
 		state.alive_entity_count(),
 		_selected.size(),
-	]
+	])
 
 
 func _unhandled_input(event: InputEvent) -> void:

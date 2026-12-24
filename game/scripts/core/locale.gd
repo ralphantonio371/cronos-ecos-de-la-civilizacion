@@ -541,6 +541,9 @@ const STRINGS := {
 		&"data.difficulty.dificil": "Difícil",
 		&"data.difficulty.legendaria": "Legendaria",
 
+
+		&"main.info_overlay": "CRONOS v%s\n%s\ntick %d  |  entidades %d  |  seleccionadas %d",
+
 		# Interfaz de partida y avisos de red
 		&"hud.resource_name": "Recurso: %s",
 		&"hud.resource_left": "Quedan %d de recurso.",
@@ -1271,6 +1274,9 @@ const STRINGS := {
 		&"data.resource.data": "Data",
 		&"data.difficulty.muy_facil": "Very Easy",
 		&"data.difficulty.facil": "Easy",
+
+
+		&"main.info_overlay": "CRONOS v%s\n%s\ntick %d  |  entities %d  |  selected %d",
 		&"data.difficulty.normal": "Normal",
 		&"data.difficulty.dificil": "Hard",
 		&"data.difficulty.legendaria": "Legendary",
