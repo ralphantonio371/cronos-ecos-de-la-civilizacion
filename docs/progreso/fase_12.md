@@ -10,7 +10,7 @@ sonido importado, y la comprobación de huérfanos lo verifica.
 
 ## Resumen de lo medido
 
-- Suite completa: **1886 comprobaciones, 0 fallos**, 87 s.
+- Suite completa: **1891 comprobaciones, 0 fallos**, 87 s.
 - Arquitectura: **OK, sin violaciones** sobre 16 archivos de `game/scripts/sim`.
 - Accesibilidad: **16 pantallas, 182 textos, 102 controles, 0 problemas**.
 - Siluetas: peor solape de unidad **0.864** (eras 8 y 11), de edificio **0.866** (eras 8 y 11).
@@ -20,7 +20,7 @@ sonido importado, y la comprobación de huérfanos lo verifica.
 - Simulación: **13.86 ms por tick** con 201 entidades a 20 Hz (presupuesto 50 ms).
 - Audio: 6 efectos con pico **0.700** y duración entre **90 y 1200 ms**; música de **2.00 s**
   por capa a 22050 Hz, 4 capas.
-- Huérfanos: **189 archivos de texto, 120 referencias revisadas, 0 rotas, 0 archivos de arte
+- Huérfanos: **190 archivos de texto, 121 referencias revisadas, 0 rotas, 0 archivos de arte
   sin usar**, 15 eras y 24 civilizaciones cubiertas.
 
 ## Paleta de arte y arte de interfaz
@@ -85,6 +85,23 @@ Medido por `game/tests/test_models.gd` y `game/scripts/tools/audit_silhouette.gd
 `game/scripts/tools/audit_silhouette.gd` imprime los números anteriores era por era y
 devuelve 0 solo si todas las siluetas se distinguen. La prueba dentro de la suite compara las
 15 eras completas, no una muestra.
+
+### Cambio de modelo al avanzar de era
+
+`UnitsView` pide el estilo de arte en cada cuadro y `UnitView.apply_era_style` rehace la malla
+solo si cambiaron la era o la civilización, así que una unidad que ya estaba en el mapa cambia
+de modelo al avanzar de era. Antes el estilo se aplicaba solo al crear la vista y las unidades
+conservaban el arte de la era anterior hasta desaparecer del mapa; se vio al capturar la partida
+con la era forzada. La prueba `Modelos: la unidad cambia de modelo al avanzar de era` comprueba
+que repetir el mismo estilo no rehace la malla, que cambiar de era sí cambia el modelo y que la
+vista anota la era montada.
+
+Los nodos de recurso usan `ModelLibrary.resource_mesh` y no aceptan el estilo de era: la prueba
+de paleta comprueba que conservan su malla. Antes recibían el modelo de unidad al aplicárseles
+el estilo.
+
+La captura `unidades_era_1_vs_15.png` muestra la misma zona de la partida en la era 1 y en la
+era 15 con la malla de unidad de cada era ya aplicada sobre unidades creadas antes del cambio.
 
 ## Animaciones
 
@@ -162,6 +179,8 @@ En `docs/capturas/fase_12/`:
 - `clima_partida.png`: clima e iluminación aplicados en una partida real.
 - `unidades_y_edificios.png`: unidades y edificio con los modelos de su era.
 - `decoracion_multimesh.png`: decoración del terreno dibujada con MultiMesh.
+- `unidades_era_1_vs_15.png`: la misma zona con la malla de unidad de la era 1 y de la era 15,
+  sobre unidades creadas antes de forzar la era.
 
 Todas se tomaron con render real bajo Xvfb y Mesa por software:
 
@@ -169,6 +188,9 @@ Todas se tomaron con render real bajo Xvfb y Mesa por software:
 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 \
   --resolution 1280x720 --quit-after 400 scenes/main/main.tscn -- --captura=/tmp/x.png --demo
 ```
+
+La captura por era añade `--era=N` a los mismos argumentos. La era forzada es una ayuda de
+captura: fija la era del jugador humano al arrancar la demo, sin pedir investigación ni avance.
 
 ## Límites conocidos
 

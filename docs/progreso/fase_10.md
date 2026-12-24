@@ -1,11 +1,12 @@
-# Fase 10 — Interfaz y accesibilidad (avance parcial, no completada)
+# Fase 10 — Interfaz y accesibilidad (cerrada)
 
-Estado: avance parcial. La interfaz está localizada en español e inglés y el juego no tiene textos
-sin traducir en las pantallas que ve el jugador; los ajustes cubren escalado, modo daltónico,
+Estado: cerrada. La interfaz está localizada en español e inglés y el juego no tiene textos sin
+traducir en las pantallas que ve el jugador; los ajustes cubren escalado, modo daltónico,
 subtítulos, volúmenes y remapeo de teclas, y las unidades y edificios muestran su vida en la
-partida. La Fase 10 no se marca terminada porque su auditoría de accesibilidad todavía no se hizo
-con medidas: no hay comprobación de contraste ni de tamaño mínimo de texto, y eso es un criterio de
-aceptación explícito del plan.
+partida. La auditoría de accesibilidad está medida sobre las pantallas reales: 16 pantallas, 182
+textos y 102 controles, con 0 problemas de contraste, 0 textos por debajo del tamaño mínimo y 0
+controles interactivos inalcanzables con el teclado. Además, la partida está capturada en las
+quince eras, que era lo que faltaba para dar por recorrida la interfaz final.
 
 ## Qué se hizo
 
@@ -61,17 +62,36 @@ devuelve `null` fuera de una ventana con foco. Lo que se afirma sobre el teclado
 prueba: que todo control interactivo tiene modo de foco distinto de `FOCUS_NONE` y no está
 deshabilitado, que es la condición para que el motor lo incluya en el recorrido.
 
-## Lo que falta para cerrarla
+## Recorrido por las quince eras
 
-La auditoría de accesibilidad ya no deja nada pendiente: contraste, tamaño de letra, teclado y
-escalado al 200 % están medidos, y el 200 % además con capturas. Quedan dos cosas fuera de esa
+La partida está capturada con render real en cada una de las quince eras, con la interfaz final y
+el panel de era mostrando la era y las tecnologías que le tocan. Las capturas están en
+`docs/capturas/fase_10/eras/`, con un archivo por era (`era_01.png` a `era_15.png`), y se tomaron
+así:
+
+```
+xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 \
+  --resolution 1280x720 --quit-after 400 scenes/main/main.tscn -- --captura=/tmp/era_N.png \
+  --demo --era=N
+```
+
+`--era=N` fija la era del jugador humano al arrancar la demo, igual que hace el constructor de
+campaña, sin pedir investigación ni avance. Es una ayuda de captura, no una regla de juego: en una
+partida normal la era solo cambia con el avance que paga el jugador.
+
+Las quince capturas muestran la misma escena y el panel de era cambia de era y de tecnologías en
+cada una. La civilización de la demo es siempre la misma, así que el aviso de límite de era que
+aparece en el panel a partir de la era 6 es el de esa civilización, no un fallo de la interfaz.
+
+## Lo que queda fuera de la fase
+
+La auditoría de accesibilidad no deja nada pendiente: contraste, tamaño de letra, teclado y
+escalado al 200 % están medidos, y el 200 % además con capturas. Queda una cosa fuera de esa
 auditoría:
 
 - **Mensajes de consola.** Los avisos que solo salen por consola (guardado de captura, campaña
   inválida) y las herramientas de servidor dedicado y relay siguen en español. No los ve el jugador
   en pantalla, así que quedaron fuera de esta fase.
-- **Recorrido completo sin placeholders.** No hay `TODO` ni funciones vacías en los scripts, pero el
-  recorrido de las quince eras con la interfaz final todavía no se grabó de principio a fin.
 
 ## Escalado al 200 % medido con capturas
 
