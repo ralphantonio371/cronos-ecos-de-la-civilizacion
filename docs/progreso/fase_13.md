@@ -157,10 +157,24 @@ godot --headless --path game --script res://scripts/tools/soak_test.gd -- --tick
   ticks no se ve porque la partida aún no ha llegado ahí.
 - **Defecto abierto, medido y reproducible:** en tramos de 2000 ticks la IA deja
   entre 23 y 39 aldeanos parados sin emitir ni una orden, en los tramos 4, 8, 10,
-  11 y 12 de las dos ejecuciones. Con todos los recursos cercanos agotados y sin
-  exploración nueva, la IA no tiene a quién mandar a recolectar y no emite
-  órdenes. Es la causa más probable de que las partidas no se resuelvan, y no se
-  corrigió en esta fase.
+  11 y 12 de las dos ejecuciones. Es el hallazgo más serio de la fase y la causa
+  más probable de que las partidas del banco no se resuelvan.
+
+Qué se descartó con medidas, para no dejarlo como una suposición:
+
+- **No es falta de recursos conocidos, al menos al principio.** Un sondeo sobre la
+  misma semilla y configuración, detenido en el tick 9000, encontró 8 aldeanos
+  ociosos, los 8 con un objetivo de recolección válido y con 19 nodos de recurso
+  conocidos y con existencias. El bloqueo aparece más tarde: entre los ticks 14000
+  y 20000 ya hay 39 aldeanos parados.
+- **No se arregla mandándolos a explorar.** Se implementó que un aldeano sin
+  recurso conocido caminase a la celda sin explorar más cercana, reutilizando el
+  ayudante determinista que ya usa el explorador. Medido con la prueba de larga
+  duración: los mismos 23 y 39 aldeanos ociosos y los mismos tramos sin órdenes.
+  El cambio se revirtió al no mejorar nada.
+
+La causa queda, por tanto, sin determinar. Lo medido es el síntoma: aldeanos
+parados y cero órdenes emitidas durante miles de ticks.
 
 ### Clasificación de los avisos de consola
 
