@@ -13,6 +13,7 @@ var map: MapDef
 var human_player: int = PLAYER_HUMAN
 var state: GameState
 var game_loop: GameLoop
+var scenery: SceneryField
 var terrain_view: TerrainView
 var fog_view: FogView
 var weather: WeatherView
@@ -197,6 +198,12 @@ func _build_views() -> void:
 	terrain_view = TerrainView.new()
 	add_child(terrain_view)
 	terrain_view.build(map)
+
+	# Decoración del terreno en MultiMesh: matas y piedras en dos llamadas de
+	# dibujo, con posiciones que salen del mapa y no del azar global.
+	scenery = SceneryField.new()
+	add_child(scenery)
+	scenery.setup(map, _human_era(), map.width * 31 + map.height)
 
 	units_view = UnitsView.new()
 	units_view.human_player = human_player

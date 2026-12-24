@@ -13,6 +13,8 @@ static func run(t: TestContext) -> void:
 	_test_materials(t)
 	_test_textures(t)
 	_test_silhouettes(t)
+	_test_lod(t)
+	_test_scenery(t)
 	_test_animation(t)
 
 
@@ -207,6 +209,103 @@ static func _test_silhouettes(t: TestContext) -> void:
 		Silhouette.SIZE * Silhouette.SIZE,
 		"una malla nula da una rejilla vacía"
 	)
+
+
+static func _test_lod(t: TestContext) -> void:
+	t.begin("Modelos: niveles de detalle")
+	var full := ModelLibrary.metrics(ModelLibrary.unit_mesh(9))
+	var mid := ModelLibrary.metrics(ModelLibrary.unit_mesh_lod(9, 1))
+	var low := ModelLibrary.metrics(ModelLibrary.unit_mesh_lod(9, 2))
+	t.ok(
+		int(mid[&"triangles"]) < int(full[&"triangles"]),
+		"el nivel medio tiene menos triángulos que el completo (%d < %d)"
+		% [int(mid[&"triangles"]), int(full[&"triangles"])]
+	)
+	t.ok(
+		int(low[&"triangles"]) < int(mid[&"triangles"]),
+		"el nivel lejano tiene menos triángulos que el medio (%d < %d)"
+		% [int(low[&"triangles"]), int(mid[&"triangles"])]
+	)
+	t.ok(
+		absf((mid[&"size"] as Vector3).y - (full[&"size"] as Vector3).y) < 0.02,
+		"el nivel medio conserva la altura del modelo completo"
+	)
+	t.ok(
+		absf((low[&"size"] as Vector3).y - (full[&"size"] as Vector3).y) < 0.02,
+		"el nivel lejano conserva la altura del modelo completo"
+	)
+	var building_full := ModelLibrary.metrics(ModelLibrary.building_mesh(9))
+	var building_low := ModelLibrary.metrics(ModelLibrary.building_mesh_lod(9, 2))
+	t.ok(
+		int(building_low[&"triangles"]) < int(building_full[&"triangles"]),
+		"el edificio lejano tiene menos triángulos que el completo (%d < %d)"
+		% [int(building_low[&"triangles"]), int(building_full[&"triangles"])]
+	)
+	var view := UnitView.new()
+	view.setup(Color(0.3, 0.5, 0.9))
+	view.apply_era_style(9, &"romanos")
+	var ranges: Array[Vector2] = []
+	for child: Node in view.get_children():
+		if child is MeshInstance3D:
+			var mesh: MeshInstance3D = child
+			if mesh.visibility_range_end > 0.0 or mesh.visibility_range_begin > 0.0:
+				ranges.append(
+					Vector2(mesh.visibility_range_begin, mesh.visibility_range_end)
+				)
+	t.eq(ranges.size(), 3, "la unidad monta tres niveles de detalle por distancia")
+	var sorted := ranges.duplicate()
+	sorted.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	t.ok(
+		sorted[0].x == 0.0
+		and sorted[0].y == sorted[1].x
+		and sorted[1].y == sorted[2].x
+		and sorted[2].y == 0.0,
+		"los tramos de distancia son contiguos y el último llega al infinito"
+	)
+	view.free()
+	print("  triángulos unidad era 9: completo %d, medio %d, lejano %d" % [
+		int(full[&"triangles"]), int(mid[&"triangles"]), int(low[&"triangles"])
+	])
+
+
+static func _test_scenery(t: TestContext) -> void:
+	t.begin("Modelos: decoración instanciada")
+	var map := MapGenerator.generate(32, 32, 777)
+	var field := SceneryField.new()
+	field.setup(map, 3, 99)
+	t.ok(field.instance_count() > 0, "el mapa recibe decoración (%d adornos)" % field.instance_count())
+	t.ok(
+		field.draw_call_count() <= 2,
+		"los adornos se dibujan en %d llamadas como mucho" % field.draw_call_count()
+	)
+	t.ok(
+		field.instance_count() > field.draw_call_count(),
+		"hay más adornos que llamadas de dibujo (%d > %d)"
+		% [field.instance_count(), field.draw_call_count()]
+	)
+	var again := SceneryField.new()
+	again.setup(map, 3, 99)
+	t.eq(
+		again.instance_count(),
+		field.instance_count(),
+		"la decoración es determinista con el mismo mapa y la misma semilla"
+	)
+	t.ok(
+		ModelLibrary.metrics(ModelLibrary.scenery_mesh(&"grass"))[&"triangles"] > 0
+		and ModelLibrary.metrics(ModelLibrary.scenery_mesh(&"rock"))[&"triangles"] > 0,
+		"los dos tipos de adorno tienen geometría real"
+	)
+	print(
+		"  adornos: %d en %d llamadas (hierba %d, piedra %d) en un mapa de 32x32"
+		% [
+			field.instance_count(),
+			field.draw_call_count(),
+			field.instance_count_of(&"grass"),
+			field.instance_count_of(&"rock"),
+		]
+	)
+	field.free()
+	again.free()
 
 
 static func _test_animation(t: TestContext) -> void:

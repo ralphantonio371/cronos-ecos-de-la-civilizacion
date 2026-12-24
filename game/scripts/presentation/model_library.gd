@@ -17,6 +17,9 @@ const UNIT_TORSO_WIDTH := 0.26
 const UNIT_HEAD_RADIUS := 0.15
 ## Tamaño de la textura procedural por era.
 const TEXTURE_SIZE := 32
+## Niveles de detalle de la unidad: 0 es el modelo completo y 2 el más simple.
+## Cada nivel tiene menos triángulos que el anterior y se usa de más lejos.
+const UNIT_LOD_LEVELS := 3
 
 
 ## Proporciones y equipo de la unidad por era. Cada fila es
@@ -100,6 +103,102 @@ static func unit_mesh(era: int) -> ArrayMesh:
 	## La altura final se fija a la de la era: el equipo cambia la forma, no el
 	## tamaño con el que la unidad se planta en el mapa.
 	return _scale_to_height(st, height)
+
+
+static func unit_mesh_lod(era: int, level: int) -> ArrayMesh:
+	## Modelo de unidad con menos detalle para las distancias largas. El nivel 1
+	## une las piernas y quita el equipo menudo; el nivel 2 deja solo el volumen
+	## del cuerpo y la cabeza. La altura es la misma en los tres niveles.
+	var safe_level := clampi(level, 0, UNIT_LOD_LEVELS - 1)
+	if safe_level == 0:
+		return unit_mesh(era)
+	var safe_era := clampi(era, 1, 15)
+	var shape: Array = UNIT_SHAPES[safe_era]
+	var height := unit_height(safe_era)
+	var leg_height := height * float(shape[0])
+	var torso_width := height * float(shape[1])
+	var torso_height := height * float(shape[2])
+	var head_radius := height * float(shape[3])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var body := BoxMesh.new()
+	if safe_level == 1:
+		body.size = Vector3(torso_width * 0.9, leg_height + torso_height, torso_width * 0.62)
+		_append(
+			st,
+			body,
+			Transform3D(Basis(), Vector3(0.0, (leg_height + torso_height) * 0.5, 0.0))
+		)
+		var head := SphereMesh.new()
+		head.radius = head_radius
+		head.height = head_radius * 2.2
+		head.radial_segments = 4
+		head.rings = 2
+		_append(
+			st,
+			head,
+			Transform3D(Basis(), Vector3(0.0, leg_height + torso_height + head_radius * 0.9, 0.0))
+		)
+	else:
+		body.size = Vector3(torso_width, leg_height + torso_height, torso_width * 0.62)
+		_append(
+			st,
+			body,
+			Transform3D(Basis(), Vector3(0.0, (leg_height + torso_height) * 0.5, 0.0))
+		)
+		var head_box := BoxMesh.new()
+		head_box.size = Vector3(head_radius * 1.8, head_radius * 1.8, head_radius * 1.8)
+		_append(
+			st,
+			head_box,
+			Transform3D(Basis(), Vector3(0.0, leg_height + torso_height + head_radius * 0.9, 0.0))
+		)
+	return _scale_to_height(st, height)
+
+
+static func building_mesh_lod(era: int, level: int) -> ArrayMesh:
+	## Edificio simplificado: el nivel 1 quita los añadidos y deja el volumen
+	## con la cubierta; el nivel 2 deja un solo bloque del tamaño total.
+	var safe_level := clampi(level, 0, UNIT_LOD_LEVELS - 1)
+	if safe_level == 0:
+		return building_mesh(era)
+	var safe_era := clampi(era, 1, 15)
+	var shape: Array = BUILDING_SHAPES[safe_era]
+	var base_size: float = shape[0]
+	var wall_height: float = shape[1]
+	var base_height: float = shape[2]
+	var roof_height: float = shape[4]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if safe_level == 1:
+		var walls := BoxMesh.new()
+		walls.size = Vector3(base_size * 0.9, base_height + wall_height, base_size * 0.9)
+		_append(
+			st,
+			walls,
+			Transform3D(Basis(), Vector3(0.0, (base_height + wall_height) * 0.5, 0.0))
+		)
+		var roof := BoxMesh.new()
+		roof.size = Vector3(base_size * 0.9, roof_height, base_size * 0.9)
+		_append(
+			st,
+			roof,
+			Transform3D(Basis(), Vector3(0.0, base_height + wall_height + roof_height * 0.5, 0.0))
+		)
+	else:
+		var block := BoxMesh.new()
+		block.size = Vector3(
+			base_size * 0.9, base_height + wall_height + roof_height * 0.6, base_size * 0.9
+		)
+		_append(
+			st,
+			block,
+			Transform3D(
+				Basis(),
+				Vector3(0.0, (base_height + wall_height + roof_height * 0.6) * 0.5, 0.0)
+			)
+		)
+	return st.commit()
 
 
 static func _scale_to_height(st: SurfaceTool, target_height: float) -> ArrayMesh:
@@ -490,6 +589,34 @@ static func resource_mesh(kind: StringName) -> ArrayMesh:
 	cap.radial_segments = 8
 	cap.rings = 4
 	_append(st, cap, Transform3D(Basis(), Vector3(0.0, 1.05, 0.0)))
+	return st.commit()
+
+
+static func scenery_mesh(kind: StringName) -> ArrayMesh:
+	## Decoración pequeña del terreno. Son mallas mínimas porque se dibujan por
+	## miles con MultiMesh: hierba en matas y piedras sueltas.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if kind == &"grass":
+		for blade: int in 3:
+			var box := BoxMesh.new()
+			box.size = Vector3(0.035, 0.32, 0.035)
+			var lean := Basis(Vector3.BACK, deg_to_rad(-14.0 + 14.0 * float(blade)))
+			_append(
+				st,
+				box,
+				Transform3D(
+					lean,
+					Vector3(-0.05 + 0.05 * float(blade), 0.16, 0.02 * float(blade))
+				)
+			)
+	else:
+		var rock := SphereMesh.new()
+		rock.radius = 0.20
+		rock.height = 0.26
+		rock.radial_segments = 6
+		rock.rings = 3
+		_append(st, rock, Transform3D(Basis(), Vector3(0.0, 0.09, 0.0)))
 	return st.commit()
 
 

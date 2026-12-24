@@ -22,6 +22,14 @@ var _is_building: bool = false
 var _footprint: int = 1
 ## Era con la que se montó el modelo, que es la que anima la pose.
 var _era_for_animation: int = 1
+## Mallas de menor detalle para la distancia. Cada una se muestra en su tramo
+## de distancia y Godot las intercambia solo, sin código por cuadro.
+var _lod_meshes: Array[MeshInstance3D] = []
+
+## Distancias a las que la unidad cambia de nivel de detalle, en unidades de
+## mundo (una celda del mapa mide una unidad).
+const LOD_DISTANCE_1 := 26.0
+const LOD_DISTANCE_2 := 55.0
 
 
 func setup(team_color: Color) -> void:
@@ -107,6 +115,34 @@ func apply_era_style(era: int, civilization: StringName) -> void:
 		## plano del suelo y conserva su altura real.
 		var footprint_scale := maxf(float(_footprint), 1.0) / 2.4
 		_mesh.scale = Vector3(footprint_scale, 1.0, footprint_scale)
+	_setup_lods(era, material)
+
+
+func _setup_lods(era: int, material: StandardMaterial3D) -> void:
+	## Dos mallas de respaldo con menos triángulos, cada una visible a partir de
+	## su distancia. Sustituyen al modelo completo cuando la unidad está lejos.
+	for lod: MeshInstance3D in _lod_meshes:
+		remove_child(lod)
+		lod.queue_free()
+	_lod_meshes.clear()
+	if _mesh == null:
+		return
+	for level: int in [1, 2]:
+		var lod := MeshInstance3D.new()
+		if _is_building:
+			lod.mesh = ModelLibrary.building_mesh_lod(era, level)
+		else:
+			lod.mesh = ModelLibrary.unit_mesh_lod(era, level)
+		lod.material_override = material
+		lod.position.y = _mesh_base_y
+		lod.scale = _mesh.scale
+		lod.visibility_range_begin = LOD_DISTANCE_1 if level == 1 else LOD_DISTANCE_2
+		lod.visibility_range_end = LOD_DISTANCE_2 if level == 1 else 0.0
+		add_child(lod)
+		_lod_meshes.append(lod)
+	## La malla completa solo se dibuja hasta la primera distancia de cambio.
+	_mesh.visibility_range_begin = 0.0
+	_mesh.visibility_range_end = LOD_DISTANCE_1
 
 
 func albedo_color() -> Color:
@@ -211,9 +247,10 @@ func update_from(entity: SimEntity, delta: float, tick: int = -1) -> void:
 			velocity.length_squared() > 0.01,
 			entity.id
 		)
-		_mesh.position.y = _mesh_base_y + float(pose[&"bob"])
-		_mesh.rotation.x = float(pose[&"lean"])
-		_mesh.rotation.z = float(pose[&"swing"]) * 0.5
+		for mesh: MeshInstance3D in [_mesh] + _lod_meshes:
+			mesh.position.y = _mesh_base_y + float(pose[&"bob"])
+			mesh.rotation.x = float(pose[&"lean"])
+			mesh.rotation.z = float(pose[&"swing"]) * 0.5
 	if _health_bar != null:
 		# La barra es hija de la unidad, pero no debe girar con ella: se gira al
 		# revés para que quede siempre alineada con el mundo y plana.
