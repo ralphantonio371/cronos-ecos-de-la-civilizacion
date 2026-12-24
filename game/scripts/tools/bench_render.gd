@@ -57,8 +57,11 @@ func _build_world() -> void:
 	world_environment.environment = environment
 	_root.add_child(world_environment)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0.0, 34.0, 46.0)
-	camera.look_at(Vector3(0.0, 0.0, 0.0))
+	## `look_at` exige que el nodo esté dentro del árbol y aquí todavía no lo
+	## está, así que Godot registraba un ERROR en consola («Node not inside
+	## tree») en cada ejecución del banco. `look_at_from_position` fija posición
+	## y orientación en una sola llamada y no necesita el árbol.
+	camera.look_at_from_position(Vector3(0.0, 34.0, 46.0), Vector3(0.0, 0.0, 0.0))
 	camera.fov = 55.0
 	camera.current = true
 	_root.add_child(camera)
