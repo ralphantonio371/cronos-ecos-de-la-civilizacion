@@ -147,7 +147,7 @@ func update_selection(entity_ids: Array, state: GameState) -> void:
 
 func _entity_name(entity: SimEntity) -> String:
 	if entity.resource_kind != &"":
-		return "Recurso: %s" % String(entity.resource_kind)
+		return Locale.t(&"hud.resource_name", [String(entity.resource_kind)])
 	if entity.is_building:
 		var building := GameData.building(entity.type_id)
 		if building != null:
@@ -162,18 +162,18 @@ func _entity_name(entity: SimEntity) -> String:
 func _entity_detail(entity: SimEntity) -> String:
 	var lines := PackedStringArray()
 	if entity.resource_kind != &"":
-		lines.append("Quedan %d de recurso." % entity.resource_amount)
+		lines.append(Locale.t(&"hud.resource_left", [entity.resource_amount]))
 	elif entity.is_building:
-		lines.append("Edificio del jugador %d." % entity.owner_id)
+		lines.append(Locale.t(&"hud.building_of", [entity.owner_id]))
 	else:
-		lines.append("Ataque %d · Armadura %d." % [entity.attack, entity.armor])
+		lines.append(Locale.t(&"hud.combat_stats", [entity.attack, entity.armor]))
 		if entity.carry_capacity > 0:
-			lines.append("Carga %d/%d de %s." % [
+			lines.append(Locale.t(&"hud.carry", [
 				entity.carry_amount,
 				entity.carry_capacity,
-				CostReport.display_name(entity.carry_kind) if entity.carry_kind != &"" else "nada",
-			])
-	lines.append("Jugador %d · %d/%d PV." % [entity.owner_id, entity.hp, entity.max_hp])
+				CostReport.display_name(entity.carry_kind) if entity.carry_kind != &"" else Locale.t(&"hud.nothing"),
+			]))
+	lines.append(Locale.t(&"hud.player_health", [entity.owner_id, entity.hp, entity.max_hp]))
 	return "\n".join(lines)
 
 

@@ -56,14 +56,14 @@ func setup(state: GameState, player_id: int) -> void:
 	add_child(_advance_button)
 
 	_cancel_button = Button.new()
-	_cancel_button.text = "Cancelar avance (devuelve la mitad)"
+	_cancel_button.text = Locale.t(&"era.cancel_advance")
 	_cancel_button.pressed.connect(func() -> void: cancel_requested.emit())
 	_cancel_button.add_theme_font_size_override("font_size", 13)
 	_cancel_button.visible = false
 	add_child(_cancel_button)
 
 	_tech_title = Label.new()
-	_tech_title.text = "Tecnologías de la era"
+	_tech_title.text = Locale.t(&"era.techs_title")
 	_tech_title.add_theme_font_size_override("font_size", 15)
 	_tech_title.add_theme_color_override("font_color", Color(0.80, 0.90, 0.82))
 	add_child(_tech_title)
@@ -91,7 +91,7 @@ func update_from() -> void:
 		return
 	var era_def := GameData.era(player.era)
 	if era_def != null:
-		var label := "Era %d — %s" % [player.era, era_def.localized_name()]
+		var label := Locale.t(&"era.label", [player.era, era_def.localized_name()])
 		if _civ != null:
 			label = "%s\n%s" % [_civ.localized_name(), label]
 		_era_label.text = label
@@ -104,29 +104,27 @@ func _update_advance_button(player: PlayerState, era_def: EraDef) -> void:
 		var seconds := ceili(float(player.advance_remaining) / 20.0)
 		var target_era := GameData.era(player.advance_target)
 		var target_name := target_era.localized_name() if target_era != null else "?"
-		_advance_button.text = "Avanzando a era %d (%s): %d s" % [
-			player.advance_target, target_name, seconds
-		]
+		_advance_button.text = Locale.t(&"era.advancing", [player.advance_target, target_name, seconds])
 		_advance_button.disabled = true
 		_cancel_button.visible = true
 		return
 	_cancel_button.visible = false
 	if _civ != null and _civ.is_extinct_at(player.era):
-		_advance_button.text = "Civilización extinta: su árbol termina en la era %d" % _civ.end_era
+		_advance_button.text = Locale.t(&"era.extinct", [_civ.end_era])
 		_advance_button.tooltip_text = _civ.special_rule
 		_advance_button.disabled = true
 		return
 	if era_def == null or era_def.is_final():
-		_advance_button.text = "Era final alcanzada"
+		_advance_button.text = Locale.t(&"era.final")
 		_advance_button.disabled = true
 		return
 	var cost_text := format_cost(era_def.advance_cost)
-	_advance_button.text = "Avanzar a era %d — %s" % [player.era + 1, cost_text]
+	_advance_button.text = Locale.t(&"era.advance", [player.era + 1, cost_text])
 	var has_power := _state.has_completed_building(_player_id, era_def.required_building)
 	_advance_button.tooltip_text = CostReport.tooltip(
 		era_def.advance_cost,
 		player,
-		"Requiere %s terminado" % era_def.power_building_name
+		Locale.t(&"era.requires_built", [era_def.power_building_name])
 	)
 	_advance_button.disabled = not has_power or not player.can_afford(era_def.advance_cost)
 
@@ -148,7 +146,7 @@ func _rebuild_techs_if_needed(player: PlayerState) -> void:
 	var era_techs := available_techs(player)
 	if era_techs.is_empty():
 		var empty := Label.new()
-		empty.text = "No quedan tecnologías por investigar en esta era."
+		empty.text = Locale.t(&"era.techs_empty")
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty.add_theme_font_size_override("font_size", 13)
 		_tech_box.add_child(empty)
@@ -218,9 +216,9 @@ func _tech_tooltip(tech_def: TechDef) -> String:
 	for required: StringName in tech_def.requires:
 		var required_def := GameData.tech(required)
 		if required_def != null:
-			parts.append("Requiere: %s" % required_def.localized_name())
+			parts.append(Locale.t(&"era.requires", [required_def.localized_name()]))
 	var seconds := ceili(float(tech_def.research_ticks) / 20.0)
-	parts.append("Investigación: %d s" % seconds)
+	parts.append(Locale.t(&"era.research_time", [seconds]))
 	var player := _state.get_player(_player_id) if _state != null else null
 	var costs := CostReport.breakdown(tech_def.cost, player)
 	if not costs.is_empty():
@@ -228,10 +226,19 @@ func _tech_tooltip(tech_def: TechDef) -> String:
 	return "\n".join(parts)
 
 
+static func short_name(key: StringName) -> String:
+	## Abreviatura del recurso para los costes compactos. Cambia con el idioma y,
+	## si un recurso nuevo no tiene traducción, se queda con la tabla interna.
+	var locale_key := StringName("abbr.%s" % String(key))
+	if Locale.has(locale_key):
+		return Locale.t(locale_key)
+	return String(SHORT_NAMES.get(key, String(key)))
+
+
 static func format_cost(cost: Dictionary) -> String:
 	var parts := PackedStringArray()
 	for key: StringName in PlayerState.RESOURCE_KEYS:
 		if not cost.has(key):
 			continue
-		parts.append("%d %s" % [int(cost[key]), SHORT_NAMES.get(key, String(key))])
+		parts.append("%d %s" % [int(cost[key]), short_name(key)])
 	return " · ".join(parts)

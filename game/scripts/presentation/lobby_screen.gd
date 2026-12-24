@@ -66,9 +66,9 @@ func _ready() -> void:
 	_build_ui()
 	discovery = LanDiscovery.new()
 	if not discovery.listen():
-		_set_status("No se pudo escuchar la red local; usa la IP del anfitrión.", WARN_COLOR)
+		_set_status(Locale.t(&"lobby.error_listen"), WARN_COLOR)
 	if "--sala-demo" in OS.get_cmdline_args():
-		_name_edit.text = "Anfitrión"
+		_name_edit.text = Locale.t(&"lobby.demo_host")
 		call_deferred("_on_create_pressed")
 
 
@@ -103,16 +103,13 @@ func _build_ui() -> void:
 	panel.add_child(layout)
 
 	var title := Label.new()
-	title.text = "Sala multijugador"
+	title.text = Locale.t(&"lobby.title")
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", TITLE_COLOR)
 	layout.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = (
-		"Crea una sala en tu red, únete por IP o elige una sala descubierta. "
-		+ "La partida usa bloqueo determinista: todos avanzan con los mismos comandos."
-	)
+	subtitle.text = Locale.t(&"lobby.subtitle")
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_font_size_override("font_size", 14)
 	subtitle.add_theme_color_override("font_color", MUTED_COLOR)
@@ -121,42 +118,42 @@ func _build_ui() -> void:
 	var config_row := HBoxContainer.new()
 	config_row.add_theme_constant_override("separation", 8)
 	layout.add_child(config_row)
-	config_row.add_child(_label("Nombre"))
+	config_row.add_child(_label(Locale.t(&"lobby.name")))
 	_name_edit = LineEdit.new()
-	_name_edit.text = "Jugador"
+	_name_edit.text = Locale.t(&"lobby.default_player")
 	_name_edit.custom_minimum_size = Vector2(150, 0)
 	config_row.add_child(_name_edit)
-	config_row.add_child(_label("Civilización"))
+	config_row.add_child(_label(Locale.t(&"lobby.civilization")))
 	_civ_option = OptionButton.new()
 	_civ_option.custom_minimum_size = Vector2(220, 0)
 	config_row.add_child(_civ_option)
 	_fill_civilizations()
-	config_row.add_child(_label("Puerto"))
+	config_row.add_child(_label(Locale.t(&"lobby.port")))
 	_port_spin = SpinBox.new()
 	_port_spin.min_value = 1024
 	_port_spin.max_value = 65535
 	_port_spin.value = NetworkSession.DEFAULT_PORT
 	_port_spin.custom_minimum_size = Vector2(120, 0)
 	config_row.add_child(_port_spin)
-	config_row.add_child(_label("Contraseña"))
+	config_row.add_child(_label(Locale.t(&"lobby.password")))
 	_password_edit = LineEdit.new()
 	_password_edit.secret = true
-	_password_edit.placeholder_text = "opcional"
+	_password_edit.placeholder_text = Locale.t(&"lobby.optional")
 	_password_edit.max_length = 64
 	_password_edit.custom_minimum_size = Vector2(140, 0)
-	_password_edit.tooltip_text = "Si la escribes al crear la sala, los jugadores deberán repetirla para entrar."
+	_password_edit.tooltip_text = Locale.t(&"lobby.password_tooltip")
 	config_row.add_child(_password_edit)
 
 	var action_row := HBoxContainer.new()
 	action_row.add_theme_constant_override("separation", 12)
 	layout.add_child(action_row)
 	_create_button = Button.new()
-	_create_button.text = "Crear sala"
+	_create_button.text = Locale.t(&"lobby.create")
 	_create_button.pressed.connect(_on_create_pressed)
 	action_row.add_child(_create_button)
-	action_row.add_child(_label("Sala"))
+	action_row.add_child(_label(Locale.t(&"lobby.room")))
 	_room_name_edit = LineEdit.new()
-	_room_name_edit.text = "Sala CRONOS"
+	_room_name_edit.text = Locale.t(&"lobby.default_room")
 	_room_name_edit.custom_minimum_size = Vector2(180, 0)
 	action_row.add_child(_room_name_edit)
 	action_row.add_child(_label("IP"))
@@ -165,38 +162,38 @@ func _build_ui() -> void:
 	_ip_edit.custom_minimum_size = Vector2(150, 0)
 	action_row.add_child(_ip_edit)
 	_join_button = Button.new()
-	_join_button.text = "Unirse"
+	_join_button.text = Locale.t(&"lobby.join")
 	_join_button.pressed.connect(_on_join_pressed)
 	action_row.add_child(_join_button)
 	var settings_button := Button.new()
-	settings_button.text = "Ajustes"
-	settings_button.tooltip_text = "Escala, modo daltónico, subtítulos, volúmenes y teclas."
+	settings_button.text = Locale.t(&"lobby.settings")
+	settings_button.tooltip_text = Locale.t(&"lobby.settings_tooltip")
 	settings_button.pressed.connect(_on_settings_pressed)
 	action_row.add_child(settings_button)
 	var back := Button.new()
-	back.text = "Volver"
+	back.text = Locale.t(&"common.back")
 	back.pressed.connect(_on_back_pressed)
 	action_row.add_child(back)
 
 	var ai_row := HBoxContainer.new()
 	ai_row.add_theme_constant_override("separation", 8)
 	layout.add_child(ai_row)
-	ai_row.add_child(_label("IA"))
+	ai_row.add_child(_label(Locale.t(&"lobby.ai")))
 	_ai_diff_option = OptionButton.new()
 	_ai_diff_option.custom_minimum_size = Vector2(160, 0)
 	_fill_difficulties()
 	ai_row.add_child(_ai_diff_option)
-	ai_row.add_child(_label("Civilización de la IA"))
+	ai_row.add_child(_label(Locale.t(&"lobby.ai_civilization")))
 	_ai_civ_option = OptionButton.new()
 	_ai_civ_option.custom_minimum_size = Vector2(200, 0)
 	_fill_ai_civilizations()
 	ai_row.add_child(_ai_civ_option)
 	_add_ai_button = Button.new()
-	_add_ai_button.text = "Añadir IA"
+	_add_ai_button.text = Locale.t(&"lobby.add_ai")
 	_add_ai_button.pressed.connect(_on_add_ai_pressed)
 	ai_row.add_child(_add_ai_button)
 	_remove_ai_button = Button.new()
-	_remove_ai_button.text = "Quitar última IA"
+	_remove_ai_button.text = Locale.t(&"lobby.remove_ai")
 	_remove_ai_button.pressed.connect(_on_remove_ai_pressed)
 	ai_row.add_child(_remove_ai_button)
 
@@ -208,14 +205,14 @@ func _build_ui() -> void:
 	var rooms_box := VBoxContainer.new()
 	rooms_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(rooms_box)
-	rooms_box.add_child(_label("Salas en la red local"))
+	rooms_box.add_child(_label(Locale.t(&"lobby.rooms_local")))
 	_room_list = ItemList.new()
 	_room_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_room_list.custom_minimum_size = Vector2(420, 200)
 	_room_list.item_activated.connect(_on_room_activated)
 	rooms_box.add_child(_room_list)
 	var hint := Label.new()
-	hint.text = "Doble clic para unirte. Si no aparece, escribe la IP del anfitrión."
+	hint.text = Locale.t(&"lobby.rooms_hint")
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", MUTED_COLOR)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -225,7 +222,7 @@ func _build_ui() -> void:
 	players_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	players_box.add_theme_constant_override("separation", 8)
 	body.add_child(players_box)
-	players_box.add_child(_label("Jugadores"))
+	players_box.add_child(_label(Locale.t(&"lobby.players")))
 	_player_list = VBoxContainer.new()
 	_player_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_player_list.add_theme_constant_override("separation", 6)
@@ -235,9 +232,9 @@ func _build_ui() -> void:
 	_tick_label.add_theme_color_override("font_color", MUTED_COLOR)
 	players_box.add_child(_tick_label)
 
-	players_box.add_child(_label("Chat de la partida"))
+	players_box.add_child(_label(Locale.t(&"lobby.chat")))
 	_chat_log = Label.new()
-	_chat_log.text = "El chat se activa cuando empieza la partida."
+	_chat_log.text = Locale.t(&"lobby.chat_inactive")
 	_chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_chat_log.custom_minimum_size = Vector2(0, 64)
 	_chat_log.add_theme_font_size_override("font_size", 13)
@@ -247,13 +244,13 @@ func _build_ui() -> void:
 	chat_row.add_theme_constant_override("separation", 6)
 	players_box.add_child(chat_row)
 	_chat_edit = LineEdit.new()
-	_chat_edit.placeholder_text = "Mensaje"
+	_chat_edit.placeholder_text = Locale.t(&"lobby.message")
 	_chat_edit.max_length = NetPacket.MAX_TEXT_BYTES
 	_chat_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_chat_edit.text_submitted.connect(func(_text: String) -> void: _on_chat_sent())
 	chat_row.add_child(_chat_edit)
 	_chat_button = Button.new()
-	_chat_button.text = "Enviar"
+	_chat_button.text = Locale.t(&"lobby.send")
 	_chat_button.pressed.connect(_on_chat_sent)
 	chat_row.add_child(_chat_button)
 
@@ -261,23 +258,20 @@ func _build_ui() -> void:
 	footer.add_theme_constant_override("separation", 10)
 	layout.add_child(footer)
 	_ready_check = CheckBox.new()
-	_ready_check.text = "Listo"
+	_ready_check.text = Locale.t(&"lobby.ready")
 	_ready_check.toggled.connect(_on_ready_toggled)
 	footer.add_child(_ready_check)
 	_start_button = Button.new()
-	_start_button.text = "Iniciar partida"
+	_start_button.text = Locale.t(&"lobby.start")
 	_start_button.pressed.connect(_on_start_pressed)
 	footer.add_child(_start_button)
 	_leave_button = Button.new()
-	_leave_button.text = "Salir de la sala"
+	_leave_button.text = Locale.t(&"lobby.leave")
 	_leave_button.pressed.connect(_on_leave_pressed)
 	footer.add_child(_leave_button)
 	_probe_button = Button.new()
-	_probe_button.text = "Probar conexión"
-	_probe_button.tooltip_text = (
-		"Comprueba si el puerto queda accesible desde internet con UPnP "
-		+ "y explica qué hacer si no."
-	)
+	_probe_button.text = Locale.t(&"lobby.probe")
+	_probe_button.tooltip_text = Locale.t(&"lobby.probe_tooltip")
 	_probe_button.pressed.connect(_on_probe_pressed)
 	footer.add_child(_probe_button)
 
@@ -296,12 +290,8 @@ func _build_ui() -> void:
 
 	_set_session_controls(false)
 	if _demo_diagnosis:
-		_set_status("UPnP no abrió el puerto 27015", TITLE_COLOR)
-		_diag_label.text = (
-			"· Activa UPnP en el router o abre el puerto 27015 a mano.\n"
-			+ "· Si estás en una red compartida, aloja la partida en otro equipo.\n"
-			+ "· En la misma red local puedes usar 192.168.1.40."
-		)
+		_set_status(Locale.t(&"lobby.upnp_failed"), TITLE_COLOR)
+		_diag_label.text = Locale.t(&"lobby.upnp_advice")
 		_diag_label.visible = true
 
 
@@ -378,7 +368,7 @@ func _process(delta: float) -> void:
 	_poll_probe()
 	if session != null and session.started and session.network_match != null:
 		var state := session.network_match.state
-		_tick_label.text = "Partida en curso — tick %d, era máxima alcanzada %d" % [state.tick, _max_era(state)]
+		_tick_label.text = Locale.t(&"lobby.tick_status", [state.tick, _max_era(state)])
 
 
 func _max_era(state: GameState) -> int:
@@ -396,7 +386,7 @@ func _on_probe_pressed() -> void:
 		return
 	_probe_button.disabled = true
 	_diag_label.visible = false
-	_set_status("Comprobando la conexión. Puede tardar unos segundos.", MUTED_COLOR)
+	_set_status(Locale.t(&"lobby.checking"), MUTED_COLOR)
 	_probe_summary = ""
 	_probe_guidance = PackedStringArray()
 	_probe_thread = Thread.new()
@@ -469,7 +459,7 @@ func _on_create_pressed() -> void:
 	session.auto_start = false
 	var room_name := _room_name_edit.text.strip_edges()
 	if room_name.is_empty():
-		room_name = "Sala CRONOS"
+		room_name = Locale.t(&"lobby.default_room")
 	if not session.host(int(_port_spin.value), room_name, _selected_civ(), NetworkSession.MAX_PLAYERS, _password_edit.text):
 		_set_status(session.last_error, WARN_COLOR)
 		session.queue_free()
@@ -477,7 +467,7 @@ func _on_create_pressed() -> void:
 		return
 	_set_session_controls(true)
 	_refresh_players()
-	_set_status("Sala creada en el puerto %d. Esperando jugadores." % int(_port_spin.value), OK_COLOR)
+	_set_status(Locale.t(&"lobby.created", [int(_port_spin.value)]), OK_COLOR)
 
 
 func _on_join_pressed() -> void:
@@ -494,7 +484,7 @@ func _on_join_pressed() -> void:
 		session = null
 		return
 	_set_session_controls(true)
-	_set_status("Conectando con %s:%d..." % [address, int(_port_spin.value)], MUTED_COLOR)
+	_set_status(Locale.t(&"lobby.connecting", [address, int(_port_spin.value)]), MUTED_COLOR)
 
 
 func _refresh_players() -> void:
@@ -507,11 +497,12 @@ func _refresh_players() -> void:
 		var civ := GameData.civilization(civ_id)
 		var civ_name := civ.localized_name() if civ != null else String(civ_id)
 		var ready := session.lobby.is_ready(player_id)
-		var you := " (tú)" if player_id == session.local_player_id else ""
+		var you := Locale.t(&"lobby.you_suffix") if player_id == session.local_player_id else ""
 		var row := Label.new()
-		row.text = "Jugador %d%s — %s — %s" % [
-			player_id, you, civ_name, "Listo" if ready else "Esperando",
-		]
+		row.text = Locale.t(&"lobby.player_row", [
+			player_id, you, civ_name,
+			Locale.t(&"lobby.ready") if ready else Locale.t(&"lobby.waiting"),
+		])
 		row.add_theme_font_size_override("font_size", 15)
 		row.add_theme_color_override("font_color", OK_COLOR if ready else TITLE_COLOR)
 		_player_list.add_child(row)
@@ -520,7 +511,7 @@ func _refresh_players() -> void:
 		var ai_civ_name := ai_civ.localized_name() if ai_civ != null else String(slot.get(&"civ", ""))
 		var difficulty := StringName(slot.get(&"difficulty", AIPlayer.DEFAULT_DIFFICULTY))
 		var ai_row_label := Label.new()
-		ai_row_label.text = "IA — %s — %s" % [ai_civ_name, AIPlayer.difficulty_name(difficulty)]
+		ai_row_label.text = Locale.t(&"lobby.ai_row", [ai_civ_name, AIPlayer.difficulty_name(difficulty)])
 		ai_row_label.add_theme_font_size_override("font_size", 15)
 		ai_row_label.add_theme_color_override("font_color", MUTED_COLOR)
 		_player_list.add_child(ai_row_label)
@@ -534,25 +525,25 @@ func _on_add_ai_pressed() -> void:
 	if session == null:
 		return
 	if not session.add_ai_slot(_selected_ai_difficulty(), _selected_ai_civ()):
-		_set_status("No se puede añadir la IA: la sala está llena o la partida ya empezó.", WARN_COLOR)
+		_set_status(Locale.t(&"lobby.ai_full"), WARN_COLOR)
 		return
 	_refresh_players()
-	_set_status("IA añadida a la sala.", OK_COLOR)
+	_set_status(Locale.t(&"lobby.ai_added"), OK_COLOR)
 
 
 func _on_remove_ai_pressed() -> void:
 	if session == null:
 		return
 	if not session.remove_ai_slot():
-		_set_status("No hay ninguna IA que quitar.", WARN_COLOR)
+		_set_status(Locale.t(&"lobby.ai_none"), WARN_COLOR)
 		return
 	_refresh_players()
-	_set_status("IA retirada de la sala.", MUTED_COLOR)
+	_set_status(Locale.t(&"lobby.ai_removed"), MUTED_COLOR)
 
 
 func _on_chat_sent() -> void:
 	if session == null or not session.started:
-		_set_status("El chat se activa cuando empieza la partida.", WARN_COLOR)
+		_set_status(Locale.t(&"lobby.chat_inactive"), WARN_COLOR)
 		return
 	var text := _chat_edit.text.strip_edges()
 	if text.is_empty():
@@ -562,9 +553,9 @@ func _on_chat_sent() -> void:
 
 
 func _on_chat_received(player_id: int, text: String) -> void:
-	var author := "Tú" if player_id == session.local_player_id else "Jugador %d" % player_id
+	var author := Locale.t(&"lobby.you") if player_id == session.local_player_id else Locale.t(&"lobby.player_name", [player_id])
 	if session.match_config != null and session.match_config.is_ai(player_id):
-		author = "IA"
+		author = Locale.t(&"lobby.ai")
 	_chat_lines.append("%s: %s" % [author, text])
 	while _chat_lines.size() > 8:
 		_chat_lines.pop_front()
@@ -576,15 +567,15 @@ func _on_ready_toggled(pressed: bool) -> void:
 	if session == null:
 		return
 	session.set_ready(pressed)
-	_set_status("Listo. El anfitrión puede iniciar." if pressed else "Ya no estás listo.", MUTED_COLOR)
+	_set_status(Locale.t(&"lobby.ready_status") if pressed else Locale.t(&"lobby.not_ready"), MUTED_COLOR)
 
 
 func _on_start_pressed() -> void:
 	if session == null:
 		return
 	if not session.start_match():
-		var reason := session.lobby.start_block_reason() if session.lobby != null else "Sala no disponible"
-		_set_status("No se puede iniciar: %s" % reason, WARN_COLOR)
+		var reason := session.lobby.start_block_reason() if session.lobby != null else Locale.t(&"lobby.room_unavailable")
+		_set_status(Locale.t(&"lobby.start_failed", [reason]), WARN_COLOR)
 
 
 func _on_match_started() -> void:
@@ -592,7 +583,7 @@ func _on_match_started() -> void:
 	_start_button.disabled = true
 	_create_button.disabled = true
 	_join_button.disabled = true
-	_set_status("Partida iniciada. Todos los clientes comparten el mismo estado.", OK_COLOR)
+	_set_status(Locale.t(&"lobby.started"), OK_COLOR)
 	if session == null:
 		return
 	## La sesión pasa a la escena de partida: se saca de la sala para que el
@@ -604,7 +595,7 @@ func _on_match_started() -> void:
 
 
 func _on_session_failed(message: String) -> void:
-	_set_status("Error de red: %s" % message, WARN_COLOR)
+	_set_status(Locale.t(&"lobby.net_error", [message]), WARN_COLOR)
 
 
 func _on_leave_pressed() -> void:
@@ -616,12 +607,8 @@ func _on_leave_pressed() -> void:
 	session = null
 	_set_session_controls(false)
 	if _demo_diagnosis:
-		_set_status("UPnP no abrió el puerto 27015", TITLE_COLOR)
-		_diag_label.text = (
-			"· Activa UPnP en el router o abre el puerto 27015 a mano.\n"
-			+ "· Si estás en una red compartida, aloja la partida en otro equipo.\n"
-			+ "· En la misma red local puedes usar 192.168.1.40."
-		)
+		_set_status(Locale.t(&"lobby.upnp_failed"), TITLE_COLOR)
+		_diag_label.text = Locale.t(&"lobby.upnp_advice")
 		_diag_label.visible = true
 	_ready_check.button_pressed = false
 	_ready_check.disabled = false
@@ -629,7 +616,7 @@ func _on_leave_pressed() -> void:
 	_join_button.disabled = false
 	_tick_label.text = ""
 	_refresh_players()
-	_set_status("Has salido de la sala.", MUTED_COLOR)
+	_set_status(Locale.t(&"lobby.left"), MUTED_COLOR)
 
 
 func _set_session_controls(active: bool) -> void:

@@ -62,7 +62,7 @@ func _on_network_chat(player_id: int, text: String) -> void:
 	## el jugador ya mira para el estado.
 	if hud == null:
 		return
-	hud.update_info("Jugador %d: %s" % [player_id, text])
+	hud.update_info(Locale.t(&"net.player_message", [player_id, text]))
 
 
 func _on_network_mark(player_id: int, cell_x: int, cell_y: int, mark_type: int) -> void:
@@ -76,7 +76,7 @@ func _on_network_failed(message: String) -> void:
 	## mantiene en marcha: se ofrece volver a entrar con el mismo token antes que
 	## abandonar la partida.
 	if hud != null:
-		hud.update_info("Conexión perdida: %s" % message)
+		hud.update_info(Locale.t(&"net.connection_lost", [message]))
 	if disconnect_panel == null:
 		disconnect_panel = DisconnectPanel.new()
 		disconnect_panel.name = "DisconnectPanel"
@@ -94,7 +94,7 @@ func _on_reconnect_requested() -> void:
 		return
 	var fresh := MatchReconnect.prepare(session)
 	if fresh == null:
-		disconnect_panel.show_status(Locale.t(&"net.reconnect.failed", ["sin datos de conexión"]), true)
+		disconnect_panel.show_status(Locale.t(&"net.reconnect.failed", [Locale.t(&"net.no_connection_data")]), true)
 		return
 	var target := MatchReconnect.target(session)
 	reconnect_in_progress = true

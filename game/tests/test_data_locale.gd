@@ -11,6 +11,7 @@ static func run(t: TestContext) -> void:
 	_test_english(t)
 	_test_coverage(t)
 	_test_resources_and_difficulties(t)
+	_test_screen_texts(t)
 
 
 static func _test_spanish_unchanged(t: TestContext) -> void:
@@ -107,4 +108,18 @@ static func _test_resources_and_difficulties(t: TestContext) -> void:
 	t.eq(AIPlayer.difficulty_name(&"legendaria"), "Legendary", "la dificultad más alta se traduce")
 	t.eq(AIPlayer.difficulty_name(&"desconocida"), "Normal", "una dificultad desconocida cae en el respaldo")
 	t.eq(CostReport.display_name(&"recurso_raro"), "recurso_raro", "un recurso sin traducir se muestra por su identificador")
+	t.eq(Locale.set_language("es"), "es", "se vuelve al español")
+
+
+static func _test_screen_texts(t: TestContext) -> void:
+	t.begin("Interfaz: los textos de pantalla cambian con el idioma")
+	t.eq(Locale.set_language("es"), "es", "se parte del español")
+	t.eq(Locale.t(&"lobby.title"), "Sala multijugador", "el título de la sala está en español")
+	t.eq(Locale.t(&"era.final"), "Era final alcanzada", "el aviso de era final está en español")
+	t.eq(EraPanel.short_name(&"wood"), "M", "la abreviatura de madera es la española")
+	t.eq(Locale.set_language("en"), "en", "se pasa al inglés")
+	t.eq(Locale.t(&"lobby.title"), "Multiplayer room", "el título de la sala se traduce")
+	t.eq(Locale.t(&"era.final"), "Final era reached", "el aviso de era final se traduce")
+	t.eq(Locale.t(&"lobby.created", [27015]), "Room created on port 27015. Waiting for players.", "los avisos con datos se formatean traducidos")
+	t.eq(EraPanel.short_name(&"wood"), "W", "la abreviatura de madera cambia con el idioma")
 	t.eq(Locale.set_language("es"), "es", "se vuelve al español")

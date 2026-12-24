@@ -56,16 +56,13 @@ func _ready() -> void:
 	panel.add_child(layout)
 
 	var title := Label.new()
-	title.text = "Elige tu civilización"
+	title.text = Locale.t(&"civ_select.title")
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", TEXT_COLOR)
 	layout.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = (
-		"Cada civilización tiene tropas, edificios y bonificaciones propias, y su "
-		+ "árbol de eras se detiene donde se extinguió. Veinticuatro culturas, quince eras."
-	)
+	subtitle.text = Locale.t(&"civ_select.subtitle")
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_font_size_override("font_size", 14)
 	subtitle.add_theme_color_override("font_color", MUTED_COLOR)
@@ -95,7 +92,7 @@ func _ready() -> void:
 	body.add_child(detail)
 
 	_detail_title = Label.new()
-	_detail_title.text = "Detalles"
+	_detail_title.text = Locale.t(&"civ_select.details")
 	_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_title.add_theme_font_size_override("font_size", 18)
 	_detail_title.add_theme_color_override("font_color", TEXT_COLOR)
@@ -126,17 +123,17 @@ func _build_cards() -> void:
 		card.custom_minimum_size = Vector2(210, 96)
 		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var subtitle := civ.epithet
+		var subtitle := civ.localized_epithet()
 		if civ.unique_units.size() > 0:
 			subtitle = _unit_name(civ.unique_units[0])
-		card.text = "%s\n%s\nEras %d-%d" % [
+		card.text = Locale.t(&"civ_select.card", [
 			civ.localized_name(),
 			subtitle,
 			civ.start_era,
 			civ.end_era,
-		]
+		])
 		card.add_theme_font_size_override("font_size", 14)
-		card.tooltip_text = "%s\n%s" % [civ.epithet, _bonus_summary(civ)]
+		card.tooltip_text = "%s\n%s" % [civ.localized_epithet(), _bonus_summary(civ)]
 		card.mouse_entered.connect(_show_detail.bind(civ_id))
 		card.focus_entered.connect(_show_detail.bind(civ_id))
 		card.pressed.connect(_choose.bind(civ_id))
@@ -170,14 +167,14 @@ func _show_detail(civ_id: StringName) -> void:
 	if civ == null or _detail_body == null:
 		return
 	var lines := PackedStringArray()
-	lines.append(civ.epithet)
-	lines.append("Eras %d a %d" % [civ.start_era, civ.end_era])
+	lines.append(civ.localized_epithet())
+	lines.append(Locale.t(&"civ_select.eras", [civ.start_era, civ.end_era]))
 	if civ.unique_units.size() > 0:
-		lines.append("Unidad única: %s" % _unit_name(civ.unique_units[0]))
+		lines.append(Locale.t(&"civ_select.unique_unit", [_unit_name(civ.unique_units[0])]))
 	if civ.unique_buildings.size() > 0:
-		lines.append("Edificio único: %s" % _building_name(civ.unique_buildings[0]))
+		lines.append(Locale.t(&"civ_select.unique_building", [_building_name(civ.unique_buildings[0])]))
 	if civ.legacy_unit != &"":
-		lines.append("Legado: %s" % _unit_name(civ.legacy_unit))
+		lines.append(Locale.t(&"civ_select.legacy", [_unit_name(civ.legacy_unit)]))
 	lines.append("")
 	lines.append(_bonus_summary(civ))
 	if not civ.special_rule.is_empty():
