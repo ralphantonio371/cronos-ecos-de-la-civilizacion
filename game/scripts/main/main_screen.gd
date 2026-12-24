@@ -15,6 +15,7 @@ var state: GameState
 var game_loop: GameLoop
 var terrain_view: TerrainView
 var fog_view: FogView
+var weather: WeatherView
 var units_view: UnitsView
 var rts_camera: RtsCamera
 var hud: GameHud
@@ -36,6 +37,8 @@ var _demo: bool = false
 var _pause_demo: bool = false
 var _demo_done: bool = false
 var _last_era: int = 0
+var _world_environment: Environment
+var _sun: DirectionalLight3D
 var _civ_chosen: bool = false
 ## Configuración y mundo local ya construidos, reutilizados al crear el bucle.
 var local_config: Dictionary = {}
@@ -120,7 +123,9 @@ func _apply_civilization(civ_id: StringName) -> void:
 
 
 func _parse_capture_argument() -> void:
-	for argument: String in OS.get_cmdline_args():
+	## Los argumentos de usuario van después de `--`; con `get_cmdline_args` no
+	## llegan y la captura y la demo nunca se activaban.
+	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--captura="):
 			_capture_path = argument.substr("--captura=".length())
 		elif argument == "--demo":
@@ -158,6 +163,7 @@ func _nearby_walkable_cells(center_cell: int, count: int) -> Array:
 func _build_views() -> void:
 	var environment := WorldEnvironment.new()
 	var world_environment := Environment.new()
+	_world_environment = world_environment
 	# Cielo procedural: fuera del mapa se ve horizonte, no un vacío negro.
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = Color(0.18, 0.32, 0.55)
@@ -177,6 +183,7 @@ func _build_views() -> void:
 	add_child(environment)
 
 	var sun := DirectionalLight3D.new()
+	_sun = sun
 	sun.rotation_degrees = Vector3(-58, -35, 0)
 	sun.light_energy = 1.15
 	sun.light_color = Color(1.0, 0.96, 0.88)
@@ -194,6 +201,10 @@ func _build_views() -> void:
 	fog_view = FogView.new()
 	add_child(fog_view)
 	fog_view.setup(map, human_player)
+
+	weather = WeatherView.new()
+	add_child(weather)
+	weather.setup(sun, world_environment, _human_era())
 
 
 func _build_camera() -> void:
@@ -247,6 +258,9 @@ func _process(delta: float) -> void:
 	units_view.sync(state, delta)
 	if fog_view != null:
 		fog_view.update_from(state)
+	if weather != null:
+		weather.set_era(_human_era())
+		weather.update_from_tick(state.tick)
 	if hud != null:
 		hud.update_info(_info_text())
 		hud.update_selection(_selected, state)
@@ -265,6 +279,12 @@ func _process(delta: float) -> void:
 		_run_demo()
 	if _capture_path != "" and _elapsed >= (6.0 if _demo else 3.0):
 		_capture_screenshot()
+
+
+func _human_era() -> int:
+	## Era del jugador humano, que es la que manda en el clima visible.
+	var human := state.get_player(human_player) if state != null else null
+	return human.era if human != null else 1
 
 
 func _announce_era_change() -> void:
