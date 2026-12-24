@@ -10,6 +10,7 @@ var selected: bool = false
 var _mesh: MeshInstance3D
 var _selection_ring: MeshInstance3D
 var _material: StandardMaterial3D
+var _health_bar: HealthBar
 
 
 func setup(team_color: Color) -> void:
@@ -26,6 +27,7 @@ func setup(team_color: Color) -> void:
 	add_child(_mesh)
 
 	_add_selection_ring(0.36)
+	_add_health_bar(1.15)
 
 
 func setup_building(team_color: Color, footprint: int) -> void:
@@ -42,6 +44,8 @@ func setup_building(team_color: Color, footprint: int) -> void:
 	_mesh.position.y = 0.7
 	add_child(_mesh)
 	_add_selection_ring(size * 0.62)
+	# El bloque mide 1.4 de alto y está centrado en 0.7: la barra va por encima.
+	_add_health_bar(1.75)
 
 
 func setup_resource(kind: StringName) -> void:
@@ -88,15 +92,50 @@ func _add_selection_ring(radius: float) -> void:
 	add_child(_selection_ring)
 
 
+func _add_health_bar(offset_y: float) -> void:
+	## Los nodos de recurso no llevan barra: no tienen vida que mostrar. Las
+	## unidades y los edificios sí, porque el jugador necesita ver el daño.
+	_health_bar = HealthBar.new()
+	_health_bar.setup(offset_y)
+	add_child(_health_bar)
+
+
+func get_health_bar() -> HealthBar:
+	return _health_bar
+
+
 func set_selected(value: bool) -> void:
 	selected = value
 	if _selection_ring != null:
 		_selection_ring.visible = value
+	if _health_bar != null:
+		_health_bar.set_selected(value)
 
 
 func set_health_ratio(ratio: float) -> void:
+	## Tinte de daño sobre la propia malla. Se conserva el color de bando y se
+	## acerca al rojo oscuro según se pierde vida, sin llegar a borrarlo.
 	if _material != null:
 		_material.albedo_color = _material.albedo_color.lerp(Color(0.6, 0.1, 0.1), clampf(1.0 - ratio, 0.0, 0.75))
+	if _health_bar != null:
+		_health_bar.set_ratio(ratio)
+
+
+func update_health(ratio: float, is_selected: bool) -> void:
+	## Punto único de entrada del daño visible: tinte y barra salen del mismo
+	## valor, para que no puedan contradecirse.
+	if _health_bar == null:
+		set_health_ratio(ratio)
+		return
+	_health_bar.set_colorblind_mode(GameSettings.active_colorblind_mode())
+	_health_bar.set_selected(is_selected)
+	set_health_ratio(ratio)
+
+
+func health_ratio_from(entity: SimEntity) -> float:
+	if entity.max_hp <= 0:
+		return 0.0
+	return clampf(float(entity.hp) / float(entity.max_hp), 0.0, 1.0)
 
 
 func update_from(entity: SimEntity, delta: float) -> void:
@@ -115,3 +154,8 @@ func update_from(entity: SimEntity, delta: float) -> void:
 	if velocity.length_squared() > 0.01:
 		var desired_yaw := atan2(velocity.x, velocity.y)
 		rotation.y = lerp_angle(rotation.y, desired_yaw, clampf(delta * 10.0, 0.0, 1.0))
+	if _health_bar != null:
+		# La barra es hija de la unidad, pero no debe girar con ella: se gira al
+		# revés para que quede siempre alineada con el mundo y plana.
+		_health_bar.rotation.y = -rotation.y
+	update_health(health_ratio_from(entity), selected)

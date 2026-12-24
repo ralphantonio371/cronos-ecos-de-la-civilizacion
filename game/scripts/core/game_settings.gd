@@ -71,6 +71,11 @@ const ERR_UNKNOWN_ACTION: int = -1
 const ERR_KEY_IN_USE: int = -2
 const ERR_INVALID_KEY: int = -3
 
+## Modo daltónico vigente para toda la aplicación. Las pantallas lo consultan al
+## dibujar, así que se guarda lo último aplicado y no lo que tenga abierto la
+## pantalla de ajustes, que puede estar a medio editar.
+static var _active_colorblind_mode: StringName = COLORBLIND_OFF
+
 var ui_scale: float = 1.0
 var colorblind_mode: StringName = COLORBLIND_OFF
 var subtitles: bool = true
@@ -123,6 +128,7 @@ func apply() -> void:
 	_apply_volume(&"Music", music_volume)
 	_apply_volume(&"SFX", sfx_volume)
 	Locale.set_language(language)
+	_active_colorblind_mode = colorblind_mode
 	apply_bindings()
 
 
@@ -184,6 +190,12 @@ static func describe_key(keycode: int) -> String:
 	if text.is_empty():
 		return "Tecla %d" % keycode
 	return text
+
+
+static func active_colorblind_mode() -> StringName:
+	## Modo daltónico que deben usar las pantallas. Sin ajustes aplicados es el
+	## normal, que es el mismo valor por defecto de los ajustes.
+	return _active_colorblind_mode
 
 
 static func palette(mode: StringName) -> Dictionary:
