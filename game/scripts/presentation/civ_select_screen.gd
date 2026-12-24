@@ -106,6 +106,7 @@ func _ready() -> void:
 
 	_build_cards()
 	_show_detail(_order[0])
+	FitPanel.apply(panel, Vector2(1280, 840))
 
 
 func _build_cards() -> void:

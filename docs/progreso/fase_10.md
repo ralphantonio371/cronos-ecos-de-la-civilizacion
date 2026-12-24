@@ -63,18 +63,56 @@ deshabilitado, que es la condición para que el motor lo incluya en el recorrido
 
 ## Lo que falta para cerrarla
 
-- **Escalado al 200 %.** No está medido. Se intentó medir en headless aplicando el mismo factor que
-  usa el ajuste de interfaz (`content_scale_factor = 2.0`) y comparando cada control con el área
-  visible resultante, pero la medida no resultó reproducible: la misma pantalla daba 656 px y
-  después 1196 px de desborde según el cuadro de referencia, porque en headless no se recalcula el
-  diseño de todos los controles al cambiar el factor. Un número así no sirve, de modo que la
-  comprobación se retiró del auditor antes que publicar una cifra inestable. Queda pendiente
-  medirla sobre una ventana real con captura, que es la única forma fiable de hacerlo.
+La auditoría de accesibilidad ya no deja nada pendiente: contraste, tamaño de letra, teclado y
+escalado al 200 % están medidos, y el 200 % además con capturas. Quedan dos cosas fuera de esa
+auditoría:
+
 - **Mensajes de consola.** Los avisos que solo salen por consola (guardado de captura, campaña
-  inválida) y las herramientas de servidor dedicado y relay siguen en español. No los ve el
-  jugador en pantalla, así que quedaron fuera de esta fase.
-- **Recorrido completo sin placeholders.** No hay `TODO` ni funciones vacías en los scripts, pero
-  el recorrido de las quince eras con la interfaz final todavía no se grabó de principio a fin.
+  inválida) y las herramientas de servidor dedicado y relay siguen en español. No los ve el jugador
+  en pantalla, así que quedaron fuera de esta fase.
+- **Recorrido completo sin placeholders.** No hay `TODO` ni funciones vacías en los scripts, pero el
+  recorrido de las quince eras con la interfaz final todavía no se grabó de principio a fin.
+
+## Escalado al 200 % medido con capturas
+
+La medición headless no era reproducible, así que se montó render real: Xvfb con Mesa por software
+(llvmpipe) a 1920x1080 y el juego arrancado con `--rendering-driver opengl3`. La herramienta es
+`game/scripts/tools/capture_ui.gd`: abre cada pantalla, aplica el factor de escalado que usa el
+ajuste de interfaz (`content_scale_factor`), espera a que la ventana termine de configurarse, mide
+el desborde de cada control visible fuera del área visible y guarda una captura PNG.
+
+Medición inicial, con el repositorio antes de este arreglo:
+
+- Escala 100 %: 9 pantallas, 0 px de desborde en todas.
+- Escala 200 %: área visible 960x540 y cuatro pantallas se salían — ajustes 83 px, sala 130 px,
+  civilizaciones 160 px y desconexión 952 px.
+
+La de desconexión resultó ser un artefacto del propio medidor: ese panel se construye solo al
+mostrarse (`show_disconnect`), así que se estaba midiendo un diálogo vacío y sin maquetar. Ahora la
+herramienta lo abre antes de medir y comprueba también el `visible` de los `CanvasLayer`, de modo
+que una pantalla oculta no cuenta como medida. Otros dos fallos del instrumento se corrigieron por
+el camino: las pantallas anteriores seguían vivas en el árbol al medir la siguiente y contaminaban
+la medida, y el ajuste de panel se aplicaba antes de que existiera su contenido.
+
+El arreglo de las tres pantallas restantes es `game/scripts/presentation/fit_panel.gd`: el panel
+conserva su tamaño deseado cuando cabe, se recorta al área visible dejando 24 px de margen cuando no
+cabe, y su contenido pasa a un contenedor con desplazamiento. A tamaño normal el aspecto no cambia
+porque el tamaño deseado cabe de sobra.
+
+Medición final, con las capturas en `docs/capturas/fase_10/`:
+
+- Escala 100 %: 9 pantallas, 0 px de desborde. Aspecto sin cambios en las capturas `_100.png`.
+- Escala 200 %: 9 pantallas, 0 px de desborde, con desplazamiento donde el contenido no cabe en
+  960x540 (capturas `_200.png`).
+- Accesibilidad tras el arreglo: 16 pantallas y paneles, 182 textos y 102 controles enfocables, 0
+  problemas, igual que antes, así que el contraste y los tamaños no retrocedieron.
+
+Comando de la medición:
+
+```
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 \
+  --resolution 1920x1080 --script res://scripts/tools/capture_ui.gd -- --escala=2.0 --salida=/tmp/capturas
+```
 
 ## Pruebas
 
@@ -85,5 +123,7 @@ deshabilitado, que es la condición para que el motor lo incluya en el recorrido
 - `game/tests/test_health_bar.gd` comprueba geometría, proporción y colores de la barra de vida.
 - `game/scripts/tools/audit_accessibility.gd` es la auditoría de accesibilidad: 16 pantallas, 182
   textos y 102 controles enfocables medidos, sin problemas.
+- `game/scripts/tools/capture_ui.gd` mide el escalado al 200 % con render real: 9 pantallas y 0 px
+  de desborde, con las capturas en `docs/capturas/fase_10/`.
 - La suite completa cerró en 1680 comprobaciones y 0 fallos, y `check_architecture.gd` sigue sin
   violaciones.

@@ -293,6 +293,7 @@ func _build_ui() -> void:
 		_set_status(Locale.t(&"lobby.upnp_failed"), TITLE_COLOR)
 		_diag_label.text = Locale.t(&"lobby.upnp_advice")
 		_diag_label.visible = true
+	FitPanel.apply(panel, Vector2(1200, 800))
 
 
 func _label(text: String) -> Label:

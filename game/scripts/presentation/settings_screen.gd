@@ -181,6 +181,7 @@ func _build_ui() -> void:
 	_status.add_theme_font_size_override("font_size", 13)
 	_status.add_theme_color_override("font_color", MUTED_COLOR)
 	layout.add_child(_status)
+	FitPanel.apply(panel, Vector2(1040, 660))
 
 
 func _section(text: String) -> Label:
