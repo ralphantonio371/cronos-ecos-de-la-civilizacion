@@ -276,9 +276,26 @@ static func _test_lod(t: TestContext) -> void:
 		"los tramos de distancia son contiguos y el último llega al infinito"
 	)
 	view.free()
+	_test_era_restyle(t)
 	print("  triángulos unidad era 9: completo %d, medio %d, lejano %d" % [
 		int(full[&"triangles"]), int(mid[&"triangles"]), int(low[&"triangles"])
 	])
+
+
+static func _test_era_restyle(t: TestContext) -> void:
+	t.begin("Modelos: la unidad cambia de modelo al avanzar de era")
+	var view := UnitView.new()
+	view.setup(Color(0.3, 0.5, 0.9))
+	view.apply_era_style(3, &"romanos")
+	var era_3 := view.current_mesh()
+	t.eq(view.style_era, 3, "la vista anota la era con la que se montó")
+	view.apply_era_style(3, &"romanos")
+	t.ok(view.current_mesh() == era_3, "repetir el mismo estilo no rehace la malla")
+	view.apply_era_style(9, &"romanos")
+	t.ok(view.current_mesh() != era_3, "cambiar de era cambia el modelo de la unidad en el sitio")
+	t.eq(view.style_era, 9, "la vista anota la era nueva")
+	t.ok(view.current_mesh() != null, "la unidad sigue teniendo malla tras el cambio")
+	view.free()
 
 
 static func _test_scenery(t: TestContext) -> void:

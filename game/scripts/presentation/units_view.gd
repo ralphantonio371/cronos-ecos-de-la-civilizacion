@@ -28,6 +28,7 @@ func sync(state: GameState, delta: float) -> void:
 			view = _create_view(entity, state)
 		if view == null:
 			continue
+		_apply_era_style(view, state, entity)
 		view.update_from(entity, delta, state.tick)
 		view.set_selected(_selected.has(entity_id))
 		view.visible = entity.owner_id == human_player or _is_visible(state, entity)
@@ -71,6 +72,9 @@ func _apply_era_style(view: UnitView, state: GameState, entity: SimEntity) -> vo
 	var player := state.get_player(entity.owner_id) if state != null else null
 	if player == null:
 		return
+	## Se llama en cada cuadro: el modelo solo se rehace si la era o la
+	## civilización cambiaron. Así una unidad que ya estaba en el mapa cambia de
+	## arte al avanzar de era, en vez de quedarse con el de la era anterior.
 	view.apply_era_style(player.era, player.civilization)
 
 

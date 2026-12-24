@@ -18,6 +18,8 @@ var base_color: Color = Color.WHITE
 ## arrastrar el desplazamiento del cuadro anterior.
 var _mesh_base_y: float = 0.0
 var _is_building: bool = false
+## Los nodos de recurso tienen su propio modelo y no cambian con la era.
+var _is_resource: bool = false
 ## Huella en celdas del edificio, para escalar su modelo al tamaño real.
 var _footprint: int = 1
 ## Era con la que se montó el modelo, que es la que anima la pose.
@@ -25,6 +27,10 @@ var _era_for_animation: int = 1
 ## Mallas de menor detalle para la distancia. Cada una se muestra en su tramo
 ## de distancia y Godot las intercambia solo, sin código por cuadro.
 var _lod_meshes: Array[MeshInstance3D] = []
+## Era y civilización con las que está montado el modelo ahora mismo. Sirve
+## para no rehacer la malla en cada cuadro y para detectar un cambio de era.
+var style_era: int = 0
+var style_civilization: StringName = &""
 
 ## Distancias a las que la unidad cambia de nivel de detalle, en unidades de
 ## mundo (una celda del mapa mide una unidad).
@@ -74,19 +80,18 @@ func setup_building(team_color: Color, footprint: int) -> void:
 
 
 func setup_resource(kind: StringName) -> void:
-	## Los nodos de recursos son columnas de color según el recurso.
+	## Los nodos de recursos usan el modelo de recurso de la biblioteca de arte:
+	## una columna con remate propio por recurso, no el modelo de una unidad.
+	_is_resource = true
 	_mesh = MeshInstance3D.new()
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.35
-	cylinder.bottom_radius = 0.45
-	cylinder.height = 1.3
-	_mesh.mesh = cylinder
+	_mesh.mesh = ModelLibrary.resource_mesh(kind)
 	_material = StandardMaterial3D.new()
 	_material.albedo_color = _resource_color(kind)
 	_material.roughness = 0.85
 	_mesh.material_override = _material
-	_mesh.position.y = 0.65
-	_mesh_base_y = 0.65
+	## El modelo de recurso crece desde el suelo, así que no lleva altura extra.
+	_mesh.position.y = 0.0
+	_mesh_base_y = 0.0
 	add_child(_mesh)
 	_add_selection_ring(0.55)
 
@@ -98,11 +103,17 @@ func apply_era_style(era: int, civilization: StringName) -> void:
 	## Matiz de arte sobre el color de bando. La era y la civilización tiñen la
 	## unidad, pero el bando manda: el resultado queda más cerca de su color de
 	## equipo que de cualquier otro, para no romper la lectura del bando.
-	if _material == null or not ArtPalette.has_era(era):
+	if _material == null or _is_resource or not ArtPalette.has_era(era):
+		return
+	## Si la era y la civilización no cambiaron, el modelo ya está montado: no se
+	## rehace la malla. Así se puede llamar en cada cuadro sin coste.
+	if era == style_era and civilization == style_civilization:
 		return
 	## El modelo y el material salen de la biblioteca de arte; el color de bando
 	## se mezcla encima para que la unidad siga siendo reconocible.
 	_era_for_animation = era
+	style_era = era
+	style_civilization = civilization
 	var material := ModelLibrary.material(era, civilization, _is_building)
 	material.albedo_color = base_color.lerp(material.albedo_color, STYLE_BLEND)
 	_material = material
@@ -145,6 +156,12 @@ func _setup_lods(era: int, material: StandardMaterial3D, civilization: StringNam
 	## La malla completa solo se dibuja hasta la primera distancia de cambio.
 	_mesh.visibility_range_begin = 0.0
 	_mesh.visibility_range_end = LOD_DISTANCE_1
+
+
+func current_mesh() -> Mesh:
+	## Malla que se está dibujando. Sirve para comprobar qué modelo quedó montado
+	## y que no se rehace cuando no cambia la era.
+	return _mesh.mesh if _mesh != null else null
 
 
 func albedo_color() -> Color:

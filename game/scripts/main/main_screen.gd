@@ -36,6 +36,8 @@ var _pending_build: StringName = &""
 var _capture_path: String = ""
 var _elapsed: float = 0.0
 var _demo: bool = false
+## Era con la que arranca la demo, para poder capturar la interfaz en cada era.
+var _demo_era: int = 0
 var _pause_demo: bool = false
 var _demo_done: bool = false
 var _last_era: int = 0
@@ -137,6 +139,8 @@ func _parse_capture_argument() -> void:
 			_demo = true
 		elif argument == "--pausa-demo":
 			_pause_demo = true
+		elif argument.begins_with("--era="):
+			_demo_era = int(argument.trim_prefix("--era="))
 
 
 func _build_world() -> void:
@@ -426,6 +430,14 @@ func _demo_start_era() -> void:
 		return
 	for key: StringName in PlayerState.RESOURCE_KEYS:
 		human.set_resource(key, 5000)
+	if _demo_era > 0:
+		## La captura por era fija la era del jugador humano directamente, igual
+		## que hace el constructor de campaña, en vez de esperar a que la
+		## simulación avance sola. No se pide investigar ni avanzar: esas
+		## órdenes serían de otra era y la simulación las rechazaría.
+		human.era = clampi(_demo_era, 1, GameData.max_era())
+		human.tech_version += 1
+		return
 	_on_research_requested(&"fuego_controlado")
 	_on_advance_era_requested()
 
