@@ -1,13 +1,13 @@
-# Fase 11 — Campaña (avance parcial, no completada)
+# Fase 11 — Campaña (cerrada)
 
-Estado: avance parcial con auditoría de cierre automática hecha. La campaña tiene las ocho
+Estado: cerrada. La auditoría de cierre y el recorrido por la interfaz de principio a fin están
+medidos y pasan. La campaña tiene las ocho
 misiones definidas y encadenadas, el tutorial cinco escenarios jugables, el editor de mapas tiene
 documento, validación e interfaz conectada al menú y las repeticiones ya se guardan, listan y
 reproducen desde la interfaz sobre la presentación local existente. La auditoría de cierre mide las
-cadenas, la construcción determinista de cada misión y el editor, y todo pasa; lo que todavía no
-está medido es el recorrido por la interfaz de principio a fin, desde elegir misión hasta ver el
-resultado en pantalla, así que la fase no se marca terminada. No se sustituyó la escena de partida
-ni el controlador existentes y el multijugador no cambió.
+cadenas, la construcción determinista de cada misión y el editor, el recorrido por la interfaz va
+desde elegir misión hasta ver el resultado y volver, y todo pasa. No se sustituyó la escena de
+partida ni el controlador existentes y el multijugador no cambió.
 
 ## Auditoría de cierre medida
 
@@ -33,6 +33,40 @@ Medición con el repositorio en este estado:
 Las repeticiones no se miden en esta auditoría porque su ciclo completo (codificar, decodificar,
 cargar, reejecutar y comparar el hash final) ya está cubierto por `game/tests/test_replay.gd`, que
 se ejecuta dentro de la suite completa y pasa.
+
+## Recorrido por la interfaz medido
+
+`game/scripts/tools/audit_campaign_flow.gd` impulsa la interfaz real, no una maqueta: instancia la
+escena de campaña, pulsa los mismos botones que un jugador y comprueba el estado en cada paso. Se
+ejecuta con render real bajo Xvfb y Mesa por software, porque la interfaz necesita medir y dibujar:
+
+```
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 \
+  --resolution 1920x1080 --script res://scripts/tools/audit_campaign_flow.gd -- --salida=/tmp/flujo
+```
+
+Medición con el repositorio en este estado:
+
+- 8 misiones listadas en la pantalla de campaña.
+- Pulsar la primera misión abre el informe de misión: sí.
+- El informe ofrece el botón de empezar y pulsarlo abre la pantalla de partida: sí.
+- La misión entregada existe en los datos y construye partida determinista: sí.
+- El panel de resultado se muestra con el botón de volver a la campaña y ese botón emite la señal
+  correspondiente: sí.
+- El progreso de la misión se guarda y se relee con la misión recordada: sí.
+- Pasos del recorrido verificados: 7. Resultado: OK.
+
+Capturas tomadas en ese mismo recorrido, en `docs/capturas/fase_11/`:
+
+- `1_seleccion.png`: la pantalla de campaña con las ocho misiones.
+- `2_briefing.png`: el informe de misión abierto tras pulsar la primera misión.
+- `3_partida.png`: la pantalla de partida abierta al empezar la misión.
+- `4_resultado.png`: el panel de resultado con el botón de volver a la campaña.
+
+La evaluación de objetivos y la prioridad de la victoria sobre la derrota no se vuelven a medir en
+esta auditoría porque ya están cubiertas por `game/tests/test_campaign.gd` dentro de la suite; aquí
+se comprueba lo que solo se puede ver con la interfaz en marcha, que es que el recorrido se completa
+y que el resultado se muestra y devuelve a la campaña.
 
 ## Qué se hizo
 
@@ -122,7 +156,7 @@ se ejecuta dentro de la suite completa y pasa.
   diagnóstico de archivo vacío, truncado, versión desconocida, bytes sobrantes, configuración no
   soportada, comando fuera del final, checksum de mapa distinto y hash divergente. También comprueba
   que el guardado excluye órdenes todavía en cola y que el traspaso de la interfaz es de un solo uso.
-- La suite completa actual suma 1584 comprobaciones sin fallos; incluye las pruebas de seguridad de red,
+- La suite completa actual suma 1680 comprobaciones sin fallos; incluye las pruebas de seguridad de red,
   la base de presentación y la cobertura determinista de todas las misiones y escenarios. La comprobación
   de arquitectura revisa 16 archivos de `scripts/sim` sin violaciones.
 - Se recorrió la escena real desde el menú normal: menú principal, Campaña, primera misión,
@@ -143,16 +177,14 @@ se ejecuta dentro de la suite completa y pasa.
   diagnóstico de archivo dañado. Una orden enviada a la presentación no cambió el estado ni entró en
   la repetición.
 
-## Límites conocidos y siguiente paso
+## Límites conocidos
 
-- La Fase 11 todavía no se marca terminada: las ocho misiones, el tutorial, el editor de mapas y las
-  repeticiones locales están entregados y probados, pero falta la auditoría de cierre de la fase.
 - La campaña no incluye un sistema de diálogos; los briefings son texto de misión. El arte y las
   escenas siguen usando la presentación provisional existente.
 - Las repeticiones se limitan a la partida local. La campaña y las partidas en red no se graban para
   no alterar su flujo ni el multijugador.
 - No se publicó ninguna Release nueva ni se cambió el multijugador, la escaramuza, la LAN o el modo
   online.
-- El recorrido jugable completo del tutorial se comprobará en la auditoría de cierre de la fase. El
-  siguiente paso es revisar el conjunto de la Fase 11, actualizar la documentación de cierre y
-  decidir si puede marcarse terminada.
+- El recorrido automático de la auditoría de flujo cubre la campaña; el tutorial comparte la misma
+  pantalla, el mismo controlador y el mismo panel de resultado, y su catálogo y su progreso están
+  cubiertos por `test_campaign.gd`, pero no tiene una captura propia del recorrido.
