@@ -1,0 +1,7 @@
+semilla,civilizacion_1,civilizacion_2,resultado,ganador,ticks,era_1,era_2,tick_era_2_1,tick_era_2_2,primer_ataque_1,primer_ataque_2,primer_militar_1,primer_militar_2,aldeanos_1,aldeanos_2,ociosos_max_1,ociosos_max_2,unidades_1,unidades_2,edificios_1,edificios_2,bajas_1,bajas_2,recursos_1,recursos_2,tecnologias_1,tecnologias_2,comida_1,comida_2,madera_1,madera_2,oro_1,oro_2,hash
+700000,egipcios,romanos,tablas,0,9000,1,1,0,0,0,0,0,0,12,12,1,9,14,17,2,3,0,0,1364,1806,0,0,1104,1428,150,228,10,50,3340530701
+707919,romanos,griegos,tablas,0,9000,1,1,0,0,0,0,0,0,12,12,1,1,17,12,3,2,0,0,1674,468,0,0,1404,48,120,270,50,50,1293350448
+715838,griegos,chinos,tablas,0,9000,1,2,0,4431,0,0,0,0,12,12,1,10,12,12,2,2,0,0,468,1740,0,0,48,1198,270,392,50,50,3395662427
+723757,chinos,mayas,tablas,0,9000,2,2,6351,6351,0,0,0,0,12,12,1,10,12,14,2,2,0,0,888,2462,0,0,718,1156,20,1196,50,10,3665459945
+731676,mayas,mongoles,tablas,0,9000,2,2,6531,5131,0,0,0,0,12,12,9,6,14,14,2,2,0,0,2558,1446,0,0,1168,892,1280,452,10,2,3414834013
+739595,mongoles,japoneses,tablas,0,9000,2,2,4151,7931,0,7641,0,0,12,12,8,11,13,24,2,3,0,0,2474,1032,0,0,1060,172,1304,710,10,50,3035143153

@@ -46,3 +46,6 @@ Para retomar el desarrollo sin depender del historial de conversación, usa
 `docs/26_prompt_autonomo_fases_siguientes.md`. La propuesta gráfica fotorrealista de
 `docs/16_direccion_grafica_fotorrealista.md` es exploratoria y no sustituye la dirección vigente de
 `docs/08_graficos_arte_audio.md`.
+
+Para jugar, montar una partida en red o cambiar los datos del juego, el manual operativo es
+`docs/13_manual_jugador_red_modding.md`.
