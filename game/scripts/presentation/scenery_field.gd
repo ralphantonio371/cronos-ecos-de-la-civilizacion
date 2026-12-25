@@ -19,7 +19,7 @@ var _instances := {&"grass": 0, &"rock": 0}
 var _nodes: Array[MultiMeshInstance3D] = []
 
 
-func setup(map: MapDef, era: int, seed_value: int = 0) -> void:
+func setup(map: MapDef, era: int, seed_value: int = 0, density: float = 1.0) -> void:
 	## Recorre el mapa y reparte la decoración de forma determinista: la misma
 	## entrada da exactamente las mismas posiciones.
 	for node: MultiMeshInstance3D in _nodes:
@@ -31,11 +31,16 @@ func setup(map: MapDef, era: int, seed_value: int = 0) -> void:
 		return
 	var transforms := {&"grass": [], &"rock": []}
 	var y := 0
+	var clamped_density := clampf(density, 0.0, 1.0)
+	var density_percent := int(round(clamped_density * 100.0))
 	while y < map.height:
 		var x := 0
 		while x < map.width:
 			if map.is_walkable_xy(x, y):
 				var hash := _hash(x * 73 + seed_value, y * 151 + era)
+				if clamped_density < 0.999 and ((hash / 17) % 100) >= density_percent:
+					x += CELL_STEP
+					continue
 				if hash % GRASS_EVERY == 0:
 					transforms[&"grass"].append(_transform(x, y, hash, GRASS_SCALE))
 				elif hash % ROCK_EVERY == 0:
