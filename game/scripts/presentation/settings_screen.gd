@@ -19,6 +19,7 @@ var settings: GameSettings
 
 var _scale_option: OptionButton
 var _colorblind_option: OptionButton
+var _graphics_option: OptionButton
 var _language_option: OptionButton
 var _subtitles_check: CheckBox
 var _master_slider: HSlider
@@ -116,6 +117,16 @@ func _build_ui() -> void:
 	_colorblind_option.custom_minimum_size = Vector2(180, 0)
 	_colorblind_option.item_selected.connect(func(_index: int) -> void: _on_colorblind_changed())
 	scale_row.add_child(_colorblind_option)
+	var graphics_row := HBoxContainer.new()
+	graphics_row.add_theme_constant_override("separation", 10)
+	graphics_row.add_child(_label("Calidad gráfica"))
+	_graphics_option = OptionButton.new()
+	for preset_name: StringName in GameSettings.GRAPHICS_PRESETS:
+		_graphics_option.add_item(_graphics_preset_label(preset_name))
+	_graphics_option.custom_minimum_size = Vector2(180, 0)
+	_graphics_option.item_selected.connect(func(_index: int) -> void: _on_graphics_preset_changed())
+	graphics_row.add_child(_graphics_option)
+	layout.add_child(graphics_row)
 
 	layout.add_child(_section(Locale.t(&"settings.section.audio")))
 	var audio_row := _row()
@@ -225,6 +236,20 @@ func _colorblind_name(mode: StringName) -> String:
 	return String(mode)
 
 
+func _graphics_preset_label(preset: StringName) -> String:
+	match preset:
+		&"low":
+			return "Bajo (8 GB RAM / 1.5 GB VRAM)"
+		&"medium":
+			return "Medio (8 GB RAM / 2 GB VRAM)"
+		&"high":
+			return "Alto (16 GB RAM / 3.5 GB VRAM)"
+		&"ultra":
+			return "Ultra (16 GB RAM / 4 GB VRAM)"
+		_:
+			return String(preset)
+
+
 func _action_name(action: StringName) -> String:
 	## El nombre de cada acción vive en el catálogo; si una acción nueva no
 	## tuviera texto, se muestra su identificador para no dejar el hueco vacío.
@@ -242,6 +267,8 @@ func _sync_from_settings() -> void:
 	_scale_option.select(scale_index)
 	_colorblind_option.select(maxi(0, GameSettings.COLORBLIND_MODES.find(settings.colorblind_mode)))
 	_language_option.select(maxi(0, Locale.LANGUAGES.find(settings.language)))
+	if _graphics_option != null:
+		_graphics_option.select(maxi(0, GameSettings.GRAPHICS_PRESETS.find(settings.graphics_preset)))
 	_subtitles_check.button_pressed = settings.subtitles
 	_master_slider.set_value_no_signal(settings.master_volume)
 	_music_slider.set_value_no_signal(settings.music_volume)
@@ -270,7 +297,13 @@ func _on_language_changed() -> void:
 
 func _on_colorblind_changed() -> void:
 	settings.colorblind_mode = GameSettings.COLORBLIND_MODES[_colorblind_option.selected]
-	_set_status(Locale.t(&"settings.status.colorblind", [_colorblind_name(settings.colorblind_mode)]), OK_COLOR)
+	_set_status(Locale.t(&"settings.status.colorblind", [_colorblind_name(settings.colorblind_mode)]), OK_COLOR
+
+
+func _on_graphics_preset_changed() -> void:
+	settings.graphics_preset = GameSettings.GRAPHICS_PRESETS[_graphics_option.selected]
+	GraphicsQuality.apply_to_viewport(get_viewport(), GameSettings.graphics_preset_index(settings.graphics_preset))
+	_set_status("Calidad gráfica: %s" % _graphics_preset_label(settings.graphics_preset), OK_COLOR))
 
 
 func _on_volume_changed() -> void:
