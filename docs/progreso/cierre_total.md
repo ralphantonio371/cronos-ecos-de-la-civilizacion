@@ -6,7 +6,7 @@ cerrado, bloqueado.
 
 | Bloque | Estado | Evidencia | Commit |
 |---|---|---|---|
-| A — Partidas que se resuelven y balance | en curso | Tres defectos corregidos: aldeanos, ejército y tope de ejército al ahorrar era. Ataques en el tick 4311; sin eliminación. Bloqueo medido: unidades atacan objetivos sin ruta alcanzable. Ver `fase_13.md` | `29a5c10` |
+| A — Partidas que se resuelven y balance | en curso | Tres defectos corregidos: aldeanos, ejército y tope de ejército al ahorrar era. Banco de 8 partidas a 20000 ticks: 4 victorias por eliminación y 4 tablas; primera victoria en el tick 8417. La supuesta incomunicación de mapas quedó descartada como error de medición. Ver `fase_13.md` y `docs/mediciones/banco_bloque_a/` | `81a6fe4` |
 | B — Rendimiento medido y presupuestos | pendiente | Sin GPU en el entorno; procedimiento por documentar | — |
 | C — Resolución, ventana y presets | pendiente | No existe ningún control hoy: viewport fijo 1920×1080 | — |
 | D — Dirección visual realista y pipeline | pendiente | Arte generado por código, sin assets externos | — |

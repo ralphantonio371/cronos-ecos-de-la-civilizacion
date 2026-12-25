@@ -425,6 +425,39 @@ y repetir el banco de partidas para saber el balance real, ahora sin la excusa d
 mapa. Sigue sin haber ninguna partida resuelta por eliminación, así que el bloque A
 no está cerrado.
 
+## Banco de partidas del bloque A (24 de diciembre de 2026)
+
+Ocho partidas medidas con `balance_sim`, mapa 48, dificultad normal, dos
+jugadores, 20000 ticks, semillas desde 700000. Los CSV crudos están en
+`docs/mediciones/banco_bloque_a/`.
+
+| semilla | resultado | ganador | tick | bajas J1 | bajas J2 |
+|---|---|---|---|---|---|
+| 700000 | tablas por bajas | 2 | 20000 | 0 | 3 |
+| 707919 | victoria | 2 | 8417 | 1 | 23 |
+| 715838 | tablas por bajas | 2 | 20000 | 0 | 1 |
+| 723757 | victoria | 1 | 11470 | 32 | 0 |
+| 731676 | victoria | 2 | 15279 | 0 | 30 |
+| 739595 | tablas por bajas | 2 | 20000 | 0 | 48 |
+| 747514 | victoria | 2 | 19920 | 0 | 16 |
+| 755433 | tablas por bajas | 2 | 20000 | 0 | 1 |
+
+Lo medido: cuatro de ocho partidas se resuelven por eliminación dentro de los
+20000 ticks, con la primera victoria en el tick 8417. Las cuatro tablas no son
+empates sin contacto: en 739595 hay 48 bajas y aun así nadie elimina al rival, y
+en 700000 y 755433 el contacto es mínimo (3 y 1 bajas). Eso deja dos problemas
+distintos: partidas donde el ejército golpea pero no remata, y partidas donde
+apenas se encuentran.
+
+El sesgo de ganador es claro: seis de ocho las gana el jugador 2, y las tres
+semillas con más de 15 bajas también. No está medido si viene de la civilización
+(egipcios contra romanos), del orden de actualización de jugadores o de la
+posición en el mapa, así que queda como hipótesis a medir, no como conclusión.
+
+Con esto el banco tiene partidas resueltas, que era la condición que faltaba para
+poder hablar de balance. Sigue sin haber una medición de winrate estable: ocho
+partidas no bastan para afirmar porcentajes.
+
 ## Estado de las condiciones de aceptación
 
 1. **Todas las pruebas pasan: cumplida.** 1978 comprobaciones, 0 fallos, y la
