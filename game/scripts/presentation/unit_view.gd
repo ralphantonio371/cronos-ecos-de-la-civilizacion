@@ -41,20 +41,27 @@ var _contact_shadow: MeshInstance3D
 ## su nodo para poder girarla en el paso y en el golpe. Cuando hay cuerpo
 ## articulado, la malla de una pieza queda oculta.
 var _rig: Node3D
-var _rig_torso: MeshInstance3D
-var _rig_head: MeshInstance3D
-var _rig_arm_left: MeshInstance3D
-var _rig_arm_right: MeshInstance3D
-var _rig_leg_left: MeshInstance3D
-var _rig_leg_right: MeshInstance3D
-## Altura de la cadera del cuerpo articulado, en unidades del modelo. El vaivén
-## del paso se suma a esta altura, no la sustituye.
-var _rig_hip: float = 0.0
+## Piezas del cuerpo por nombre, con su posición de reposo. La pose se aplica
+## como un giro sobre esa posición, así que hace falta recordarla: el vaivén del
+## paso se suma a la altura de reposo, no la sustituye.
+var _rig_pieces: Dictionary = {}
+var _rig_rest: Dictionary = {}
+## Primera pieza del cuerpo: es la que se informa como malla en dibujo.
+var _rig_main: MeshInstance3D
+var _rig_era: int = 0
+var _rig_role: StringName = &""
+## Banderín del edificio: el paño ondea con el tick. Un edificio quieto se lee
+## como una caja; con la bandera moviéndose se lee como algo vivo.
+var _banner: Node3D
+var _banner_material: ShaderMaterial
 
 ## Distancias a las que la unidad cambia de nivel de detalle, en unidades de
 ## mundo (una celda del mapa mide una unidad).
 const LOD_DISTANCE_1 := 26.0
 const LOD_DISTANCE_2 := 55.0
+## Velocidad con la que ondea el banderín, en radianes por tick.
+const BANNER_SPEED := 0.40
+const BANNER_SHADER := "res://shaders/banderin.gdshader"
 
 
 func setup(team_color: Color) -> void:
@@ -149,12 +156,15 @@ func apply_era_style(era: int, civilization: StringName, role: StringName = &"")
 		## plano del suelo y conserva su altura real.
 		var footprint_scale := maxf(float(_footprint), 1.0) / 2.4
 		_mesh.scale = Vector3(footprint_scale, 1.0, footprint_scale)
+		_build_banner(footprint_scale)
 	elif ModelLibrary.has_rig(safe_role) and not _is_resource:
 		## El rol tiene cuerpo articulado: se monta por piezas para poder animar
 		## el paso y el golpe de verdad.
+		_clear_banner()
 		_build_rig(era, civilization, safe_role, material)
 	else:
 		_clear_rig()
+		_clear_banner()
 		_mesh.visible = true
 		_mesh.mesh = ModelLibrary.unit_mesh(era, civilization, style_role)
 	_setup_lods(era, material, civilization)
@@ -243,28 +253,93 @@ func _build_rig(
 	## y la cabeza del torso, para que al inclinarse el cuerpo la cabeza y los
 	## brazos lo acompañen.
 	_clear_rig()
-	var parts := ModelLibrary.rig_parts(era, civilization, role)
+	var body := ModelLibrary.rig_body(era, civilization, role)
+	if body.is_empty():
+		return
 	_rig = Node3D.new()
-	var factor := float(parts[&"scale"])
+	var factor := float(body[&"scale"])
 	_rig.scale = Vector3(factor, factor, factor)
 	add_child(_rig)
-	_rig_hip = float(parts[&"hip_height"])
+	_rig_era = era
+	_rig_role = role
 	_mesh.visible = false
-	_rig_torso = _rig_piece(parts[&"torso"], material, Vector3(0.0, _rig_hip, 0.0), _rig)
-	_rig_head = _rig_piece(
-		parts[&"head"],
-		material,
-		Vector3(0.0, float(parts[&"shoulder_offset"]), 0.0),
-		_rig_torso
-	)
-	var arm_x := float(parts[&"arm_offset"])
-	var arm_y := float(parts[&"arm_height"])
-	_rig_arm_left = _rig_piece(parts[&"arm_left"], material, Vector3(-arm_x, arm_y, 0.0), _rig_torso)
-	_rig_arm_right = _rig_piece(parts[&"arm_right"], material, Vector3(arm_x, arm_y, 0.0), _rig_torso)
-	var leg_x := float(parts[&"leg_offset"])
-	var leg_y := float(parts[&"leg_pivot"])
-	_rig_leg_left = _rig_piece(parts[&"leg_left"], material, Vector3(-leg_x, leg_y, 0.0), _rig)
-	_rig_leg_right = _rig_piece(parts[&"leg_right"], material, Vector3(leg_x, leg_y, 0.0), _rig)
+	for part: Dictionary in body[&"parts"]:
+		var parent: Node3D = _rig
+		var parent_name := part[&"parent"] as StringName
+		if parent_name != &"" and _rig_pieces.has(parent_name):
+			parent = _rig_pieces[parent_name] as Node3D
+		var piece := _rig_piece(part[&"mesh"], material, part[&"position"], parent)
+		var name := part[&"name"] as StringName
+		_rig_pieces[name] = piece
+		_rig_rest[name] = part[&"position"]
+		if _rig_main == null:
+			_rig_main = piece
+
+
+func _build_banner(footprint_scale: float) -> void:
+	## Banderín sobre la cumbre del edificio. El asta nace en el punto más alto del
+	## modelo: puesta en una esquina quedaría flotando junto al faldón del tejado,
+	## que es peor que no tener bandera.
+	_clear_banner()
+	if _mesh == null or _mesh.mesh == null:
+		return
+	var shader := load(BANNER_SHADER) as Shader
+	if shader == null:
+		return
+	var box := _mesh.mesh.get_aabb()
+	var pole_height := maxf(box.size.y * 0.42, 0.5)
+	var length := maxf(box.size.x * footprint_scale * 0.55, 0.32)
+	var cloth_height := pole_height * 0.40
+	_banner = Node3D.new()
+	_banner.position = Vector3(0.0, box.end.y - 0.02, 0.0)
+	add_child(_banner)
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.016
+	pole.bottom_radius = 0.024
+	pole.height = pole_height
+	pole.radial_segments = 6
+	var rod := MeshInstance3D.new()
+	rod.mesh = pole
+	rod.material_override = _material
+	rod.position.y = pole_height * 0.5
+	_banner.add_child(rod)
+	_banner_material = ShaderMaterial.new()
+	_banner_material.shader = shader
+	## La bandera lleva el color del bando: es lo que deja saber de quién es el
+	## edificio de un vistazo, a la distancia a la que se juega.
+	_banner_material.set_shader_parameter(&"cloth_color", base_color)
+	var cloth := ModelLibrary.pennant_mesh(length, cloth_height)
+	var flag := MeshInstance3D.new()
+	flag.mesh = cloth
+	flag.material_override = _banner_material
+	## El paño nace en el propio asta —su malla arranca en el origen— y cuelga hacia
+	## un lado con el ancho a lo largo de la fachada: de frente se ve la tela entera
+	## y el ondeo se lee en el borde.
+	flag.position = Vector3(0.0, pole_height - cloth_height * 0.5 - 0.02, 0.0)
+	_banner.add_child(flag)
+
+
+func _clear_banner() -> void:
+	_banner_material = null
+	if _banner == null:
+		return
+	remove_child(_banner)
+	_banner.queue_free()
+	_banner = null
+
+
+func banner() -> Node3D:
+	## Banderín del edificio, o nulo si no es un edificio.
+	return _banner
+
+
+func update_banner(tick: int) -> void:
+	## La fase del ondeo sale del tick y del identificador: cada edificio ondea a
+	## su aire y la misma bandera se ve igual en todos los clientes.
+	if _banner_material == null:
+		return
+	var phase := float(maxi(tick, 0)) * BANNER_SPEED + float(absi(entity_id) % 7) * 0.9
+	_banner_material.set_shader_parameter(&"phase", phase)
 
 
 func _rig_piece(
@@ -279,17 +354,16 @@ func _rig_piece(
 
 
 func _clear_rig() -> void:
+	_rig_pieces.clear()
+	_rig_rest.clear()
+	_rig_main = null
+	_rig_era = 0
+	_rig_role = &""
 	if _rig == null:
 		return
 	remove_child(_rig)
 	_rig.queue_free()
 	_rig = null
-	_rig_torso = null
-	_rig_head = null
-	_rig_arm_left = null
-	_rig_arm_right = null
-	_rig_leg_left = null
-	_rig_leg_right = null
 
 
 func rig() -> Node3D:
@@ -300,8 +374,8 @@ func rig() -> Node3D:
 func current_mesh() -> Mesh:
 	## Malla que se está dibujando. Sirve para comprobar qué modelo quedó montado
 	## y que no se rehace cuando no cambia la era.
-	if _rig != null and _rig_torso != null:
-		return _rig_torso.mesh
+	if _rig_main != null:
+		return _rig_main.mesh
 	return _mesh.mesh if _mesh != null else null
 
 
@@ -411,6 +485,8 @@ func update_from(entity: SimEntity, delta: float, tick: int = -1) -> void:
 			mesh.position.y = _mesh_base_y + float(pose[&"bob"])
 			mesh.rotation.x = float(pose[&"lean"])
 			mesh.rotation.z = float(pose[&"swing"]) * 0.5
+	if _is_building and tick >= 0:
+		update_banner(tick)
 	if _health_bar != null:
 		# La barra es hija de la unidad, pero no debe girar con ella: se gira al
 		# revés para que quede siempre alineada con el mundo y plana.
@@ -436,19 +512,16 @@ func pose_rig(tick: int, moving: bool, attack: float = -1.0) -> void:
 	## golpe; en el juego la pose la pide `update_from` con el tick real.
 	if _rig == null:
 		return
-	var pose := UnitAnimation.rig_pose(
-		_era_for_animation, tick, moving, entity_id, attack
+	var pose := UnitAnimation.pose_body(
+		_rig_role, _era_for_animation, tick, moving, entity_id, attack
 	)
-	if _rig_torso != null:
-		_rig_torso.position.y = _rig_hip + float(pose[&"bob"])
-		_rig_torso.rotation.x = float(pose[&"torso_pitch"])
-	if _rig_leg_left != null:
-		_rig_leg_left.rotation.x = float(pose[&"leg_left"])
-	if _rig_leg_right != null:
-		_rig_leg_right.rotation.x = float(pose[&"leg_right"])
-	if _rig_arm_left != null:
-		_rig_arm_left.rotation.x = float(pose[&"arm_left"])
-	if _rig_arm_right != null:
-		_rig_arm_right.rotation.x = float(pose[&"arm_right"])
-	if _rig != null:
-		_rig.position.z = float(pose[&"lunge"])
+	var parts := pose[&"parts"] as Dictionary
+	for name: StringName in parts:
+		var piece := _rig_pieces.get(name) as Node3D
+		if piece == null:
+			continue
+		var entry := parts[name] as Dictionary
+		piece.rotation = entry[&"rotation"] as Vector3
+		piece.position = (_rig_rest[name] as Vector3) + (entry[&"offset"] as Vector3)
+	var root := pose[&"root"] as Vector3
+	_rig.position.z = root.z

@@ -96,6 +96,142 @@ static func rig_pose(
 	return result
 
 
+## Amplitud del galope, en radianes: cuánto abre cada pata al correr.
+const GALLOP_STRIDE := 0.62
+## Vaivén del lomo y del jinete al galope, en radianes y en unidades de mundo.
+const GALLOP_BODY := 0.05
+const GALLOP_BOB := 0.030
+## Inclinación fija del jinete sobre la silla, en radianes.
+const RIDER_LEAN := 0.12
+## Giro de las ruedas de asedio por tick, en radianes.
+const WHEEL_SPIN := 0.34
+
+
+## Pose de cualquier cuerpo articulado, por nombre de pieza. Devuelve el giro de
+## cada pieza y el desplazamiento de la raíz; así la vista aplica la pose sin
+## saber si anima a una persona, a un jinete o a una máquina. Todo sale del tick,
+## nunca del reloj, para que dos clientes vean lo mismo.
+static func pose_body(
+	role: StringName,
+	era: int,
+	tick: int,
+	moving: bool,
+	entity_id: int = 0,
+	attack: float = -1.0
+) -> Dictionary:
+	match role:
+		&"caballeria":
+			return _cavalry_pose(era, tick, moving, entity_id, attack)
+		&"asedio":
+			return _siege_pose(era, tick, moving, entity_id, attack)
+	return _humanoid_pose(era, tick, moving, entity_id, attack)
+
+
+static func _humanoid_pose(
+	era: int, tick: int, moving: bool, entity_id: int, attack: float
+) -> Dictionary:
+	## La pose de a pie ya está resuelta pieza a pieza en `rig_pose`; aquí solo se
+	## envuelve en el formato general, con el balanceo como desplazamiento del
+	## torso y el empuje del golpe como desplazamiento de la raíz.
+	var pose := rig_pose(era, tick, moving, entity_id, attack)
+	return {
+		&"root": Vector3(0.0, 0.0, float(pose[&"lunge"])),
+		&"parts": {
+			&"torso":
+			{
+				&"rotation": Vector3(float(pose[&"torso_pitch"]), 0.0, 0.0),
+				&"offset": Vector3(0.0, float(pose[&"bob"]), 0.0),
+			},
+			&"head": {&"rotation": Vector3.ZERO, &"offset": Vector3.ZERO},
+			&"arm_left": {&"rotation": Vector3(float(pose[&"arm_left"]), 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"arm_right":
+			{&"rotation": Vector3(float(pose[&"arm_right"]), 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"leg_left": {&"rotation": Vector3(float(pose[&"leg_left"]), 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"leg_right": {&"rotation": Vector3(float(pose[&"leg_right"]), 0.0, 0.0), &"offset": Vector3.ZERO},
+		},
+	}
+
+
+static func _cavalry_pose(
+	era: int, tick: int, moving: bool, entity_id: int, attack: float
+) -> Dictionary:
+	## Galope a cuatro tiempos: las patas van en diagonal por parejas —delantera
+	## izquierda con trasera derecha—, que es como galopa un cuadrúpedo de verdad.
+	## El lomo se mece, el jinete se inclina sobre la silla y, si ataca, se echa
+	## adelante con el empuje.
+	var weight := _weight(era)
+	var phase := _phase(tick, entity_id)
+	var swing := sin(phase) * GALLOP_STRIDE * weight if moving else 0.0
+	var body := sin(phase * 2.0) * GALLOP_BODY * weight if moving else 0.0
+	var bob := absf(sin(phase)) * GALLOP_BOB * weight if moving else 0.0
+	var lean := RIDER_LEAN
+	if moving:
+		lean += sin(phase * 2.0) * 0.03 * weight
+	var root := Vector3.ZERO
+	if attack >= 0.0:
+		## El jinete carga: se echa adelante al golpear y vuelve a la silla.
+		var push := sin(clampf((clampf(attack, 0.0, 1.0) - 0.2) / 0.6, 0.0, 1.0) * PI)
+		lean += push * 0.22
+		root.z = push * 0.05
+	return {
+		&"root": root,
+		&"parts": {
+			&"horse":
+			{
+				&"rotation": Vector3(body, 0.0, 0.0),
+				&"offset": Vector3(0.0, bob, 0.0),
+			},
+			&"leg_front_left": {&"rotation": Vector3(swing, 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"leg_back_right": {&"rotation": Vector3(swing, 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"leg_front_right": {&"rotation": Vector3(-swing, 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"leg_back_left": {&"rotation": Vector3(-swing, 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"rider": {&"rotation": Vector3(lean, 0.0, 0.0), &"offset": Vector3.ZERO},
+		},
+	}
+
+
+static func _siege_pose(
+	era: int, tick: int, moving: bool, entity_id: int, attack: float
+) -> Dictionary:
+	## La máquina avanza rodando: las ruedas giran con el tick, sin dar saltos.
+	## Al atacar, el brazo se echa atrás, descarga y vuelve, y el bastidor se
+	## mece con el golpe.
+	var weight := _weight(era)
+	var spin := float(maxi(tick, 0)) * WHEEL_SPIN if moving else 0.0
+	var arm := 0.0
+	var shake := 0.0
+	var root := Vector3.ZERO
+	if attack >= 0.0:
+		var safe_attack := clampf(attack, 0.0, 1.0)
+		var windup := clampf(safe_attack / 0.40, 0.0, 1.0)
+		var release := clampf((safe_attack - 0.40) / 0.25, 0.0, 1.0)
+		var recover := clampf((safe_attack - 0.65) / 0.35, 0.0, 1.0)
+		arm = lerpf(0.0, 0.55, _ease(windup))
+		arm = lerpf(arm, -1.20, _ease(release))
+		arm = lerpf(arm, 0.0, _ease(recover))
+		shake = sin(clampf((safe_attack - 0.40) / 0.30, 0.0, 1.0) * PI) * 0.05
+		root.z = shake * 0.6
+	return {
+		&"root": root,
+		&"parts": {
+			&"base": {&"rotation": Vector3(-shake, 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"wheel_left": {&"rotation": Vector3(spin, 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"wheel_right": {&"rotation": Vector3(spin, 0.0, 0.0), &"offset": Vector3.ZERO},
+			&"arm": {&"rotation": Vector3(arm, 0.0, 0.0), &"offset": Vector3.ZERO},
+		},
+	}
+
+
+static func _weight(era: int) -> float:
+	## Las eras antiguas son más pausadas: la animación pierde fuerza con los
+	## siglos de la partida, igual que en la pose de a pie.
+	return clampf(1.0 - float(clampi(era, 1, 15) - 1) * 0.03, 0.70, 1.0)
+
+
+static func _phase(tick: int, entity_id: int) -> float:
+	return TAU * float((maxi(tick, 0) + _phase_offset(entity_id)) % STEP_TICKS) / float(STEP_TICKS)
+
+
 static func attack_progress(cooldown_ticks: int, cooldown_remaining: int) -> float:
 	## Avance del golpe a partir del enfriamiento de ataque de la simulación.
 	## Devuelve -1 si la unidad no está atacando, que es lo que espera `rig_pose`.

@@ -20,8 +20,11 @@ static func run(t: TestContext) -> void:
 	_test_roles(t)
 	_test_wear(t)
 	_test_contact_shadow(t)
+	_test_banner(t)
 	_test_rig_parts(t)
+	_test_rig_mounts(t)
 	_test_rig_pose(t)
+	_test_role_poses(t)
 	_test_rig_view(t)
 
 
@@ -597,13 +600,97 @@ static func _test_contact_shadow(t: TestContext) -> void:
 	view.free()
 
 
+static func _test_banner(t: TestContext) -> void:
+	t.begin("Modelos: banderín del edificio")
+	var cloth := ModelLibrary.pennant_mesh(1.0, 0.4)
+	t.eq(cloth.get_surface_count(), 1, "el paño del banderín es una sola superficie")
+	var arrays := cloth.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	t.ok(verts.size() > 30, "el paño tiene vértices de sobra para ondear (%d)" % verts.size())
+	t.eq(uvs.size(), verts.size(), "el paño trae coordenadas de textura por vértice")
+	t.eq(normals.size(), verts.size(), "el paño trae normales: sin ellas la tela sale negra")
+	var box := cloth.get_aabb()
+	t.ok(
+		absf(box.position.x) < 0.01 and absf(box.end.x - 1.0) < 0.01,
+		"el paño arranca en el asta y llega hasta la punta (de %.2f a %.2f)"
+		% [box.position.x, box.end.x]
+	)
+	t.ok(
+		box.size.y > 0.3 and box.size.y < 0.45,
+		"el paño cuelga con la altura pedida (%.2f)" % box.size.y
+	)
+	# El paño se afila hacia la punta: si fuera un rectángulo perfecto se leería
+	# como un cartel y no como un estandarte.
+	var punta_baja := 0.0
+	var punta_alta := 0.0
+	for index: int in verts.size():
+		if verts[index].x > 0.98:
+			punta_baja = minf(punta_baja if punta_baja < 0.0 else verts[index].y, verts[index].y)
+			punta_alta = maxf(punta_alta, verts[index].y)
+	t.ok(
+		punta_alta - punta_baja < box.size.y * 0.95,
+		"el paño se afila en la punta (%.2f contra %.2f)" % [punta_alta - punta_baja, box.size.y]
+	)
+
+	var building := UnitView.new()
+	building.entity_id = 4
+	building.setup_building(Color(0.32, 0.48, 0.86), 2)
+	t.ok(building.banner() == null, "un edificio sin estilo aún no tiene banderín")
+	building.apply_era_style(5, &"romanos", &"")
+	var banner := building.banner()
+	t.ok(banner != null, "el edificio monta su banderín")
+	if banner != null:
+		t.eq(banner.get_child_count(), 2, "el banderín lleva asta y paño")
+		t.ok(
+			banner.position.y > 0.5,
+			"el asta nace en lo alto del edificio (%.2f)" % banner.position.y
+		)
+		var flag := banner.get_child(1) as MeshInstance3D
+		t.ok(flag != null and flag.mesh != null, "el paño es una malla propia")
+		var cloth_material := flag.material_override as ShaderMaterial
+		t.ok(cloth_material != null, "el paño lleva el shader que lo hace ondear")
+		if cloth_material != null:
+			t.ok(
+				cloth_material.shader != null,
+				"el shader del banderín está cargado"
+			)
+			building.update_banner(12)
+			var phase_12 := float(cloth_material.get_shader_parameter(&"phase"))
+			building.update_banner(12)
+			t.eq(
+				float(cloth_material.get_shader_parameter(&"phase")),
+				phase_12,
+				"el ondeo es determinista con el mismo tick"
+			)
+			building.update_banner(20)
+			t.ne(
+				float(cloth_material.get_shader_parameter(&"phase")),
+				phase_12,
+				"el ondeo avanza con el tick"
+			)
+			t.ok(phase_12 > 0.0, "el paño ya está ondeando en el primer tick")
+	var unit := UnitView.new()
+	unit.setup(Color(0.3, 0.5, 0.9))
+	unit.apply_era_style(5, &"romanos", &"infanteria")
+	t.ok(unit.banner() == null, "una unidad de a pie no lleva banderín")
+	unit.apply_era_style(5, &"romanos", &"")
+	t.ok(unit.banner() == null, "un rol sin cuerpo tampoco lleva banderín")
+	# Cambiar de era reconstruye el edificio y su banderín sigue ahí.
+	building.apply_era_style(9, &"romanos", &"")
+	t.ok(building.banner() != null, "al cambiar de era el edificio conserva su banderín")
+	building.free()
+	unit.free()
+
+
 static func _test_rig_parts(t: TestContext) -> void:
 	t.begin("Modelos: cuerpo articulado por articulaciones")
 	t.ok(ModelLibrary.has_rig(&"infanteria"), "la infantería se monta articulada")
 	t.ok(ModelLibrary.has_rig(&"civil"), "el civil se monta articulado")
 	t.ok(ModelLibrary.has_rig(&"arquero"), "el arquero se monta articulado")
-	t.ok(not ModelLibrary.has_rig(&"caballeria"), "la caballería sigue siendo una pieza")
-	t.ok(not ModelLibrary.has_rig(&"asedio"), "el asedio sigue siendo una pieza")
+	t.ok(ModelLibrary.has_rig(&"caballeria"), "la caballería se monta articulada")
+	t.ok(ModelLibrary.has_rig(&"asedio"), "el asedio se monta articulado")
 	t.ok(not ModelLibrary.has_rig(&""), "el rol genérico sigue siendo una pieza")
 	t.ok(not ModelLibrary.has_rig(&"inventado"), "un rol que no existe no se articula")
 	var parts := ModelLibrary.rig_parts(5, &"romanos", &"infanteria")
@@ -664,6 +751,219 @@ static func _test_rig_parts(t: TestContext) -> void:
 		(parts[&"leg_left"] as Mesh).get_aabb().get_center().x
 		< (parts[&"leg_right"] as Mesh).get_aabb().get_center().x,
 		"las piernas salen a lados contrarios"
+	)
+
+
+static func _part_by_name(parts: Array[Dictionary], name: StringName) -> Dictionary:
+	for part: Dictionary in parts:
+		if part[&"name"] == name:
+			return part
+	return {}
+
+
+static func _test_rig_mounts(t: TestContext) -> void:
+	t.begin("Modelos: caballo con jinete y máquina de asedio por piezas")
+	var horse_body := ModelLibrary.rig_body(5, &"romanos", &"caballeria")
+	var horse_parts: Array[Dictionary] = []
+	horse_parts.assign(horse_body[&"parts"])
+	var horse_names: Array[StringName] = [
+		&"horse",
+		&"leg_front_left",
+		&"leg_front_right",
+		&"leg_back_left",
+		&"leg_back_right",
+		&"rider",
+	]
+	t.eq(horse_parts.size(), 6, "el caballo se monta en seis piezas")
+	var single := true
+	for key: StringName in horse_names:
+		var part := _part_by_name(horse_parts, key)
+		t.ok(not part.is_empty(), "la caballería trae la pieza %s" % key)
+		var piece := part.get(&"mesh") as Mesh
+		if piece == null or piece.get_surface_count() != 1:
+			single = false
+	t.ok(single, "las piezas del caballo son mallas de una superficie")
+	# Las patas cuelgan de su cadera: el giro del galope las abre desde arriba y no
+	# las hace girar por la mitad, que sería un molinillo. La cadera de cada pata
+	# queda en su pivote, así que es el pivote el que dice dónde va cada una.
+	var legs_hang := true
+	var front_ahead := true
+	for key: StringName in [
+		&"leg_front_left", &"leg_front_right", &"leg_back_left", &"leg_back_right"
+	]:
+		var part := _part_by_name(horse_parts, key)
+		var box := ((part[&"mesh"]) as Mesh).get_aabb()
+		if box.end.y > 0.06 or box.position.y > -0.2:
+			legs_hang = false
+		var hip_z := float((part[&"position"] as Vector3).z)
+		if key == &"leg_front_left" or key == &"leg_front_right":
+			front_ahead = front_ahead and hip_z > 0.1
+		else:
+			front_ahead = front_ahead and hip_z < -0.1
+	t.ok(legs_hang, "las cuatro patas cuelgan de su cadera")
+	t.ok(front_ahead, "las patas delanteras van delante y las traseras detrás")
+	var horse_box := ((_part_by_name(horse_parts, &"horse")[&"mesh"]) as Mesh).get_aabb()
+	t.ok(
+		horse_box.position.y < -0.1 and horse_box.end.y > 0.1,
+		"el lomo pivota por el centro del cuerpo (de %.2f a %.2f)"
+		% [horse_box.position.y, horse_box.end.y]
+	)
+	t.ok(
+		horse_box.size.z > horse_box.size.y,
+		"el caballo es más largo que alto (%.2f contra %.2f)" % [horse_box.size.z, horse_box.size.y]
+	)
+	var rider_box := ((_part_by_name(horse_parts, &"rider")[&"mesh"]) as Mesh).get_aabb()
+	t.ok(
+		rider_box.end.y > 0.1 and rider_box.position.y < -0.05,
+		"el jinete se apoya en la silla y sube desde ahí (de %.2f a %.2f)"
+		% [rider_box.position.y, rider_box.end.y]
+	)
+	t.ok(
+		float(_part_by_name(horse_parts, &"rider")[&"position"].y)
+		> float(_part_by_name(horse_parts, &"horse")[&"position"].y),
+		"el jinete va montado por encima del lomo"
+	)
+	var horse_scale := float(horse_body[&"scale"])
+	t.ok(
+		horse_scale > 1.0 and horse_scale < 1.8,
+		"la escala deja el jinete a la altura de su rol (%.3f)" % horse_scale
+	)
+
+	var siege_body := ModelLibrary.rig_body(5, &"romanos", &"asedio")
+	var siege_parts: Array[Dictionary] = []
+	siege_parts.assign(siege_body[&"parts"])
+	t.eq(siege_parts.size(), 4, "la máquina se monta en cuatro piezas")
+	for key: StringName in [&"base", &"wheel_left", &"wheel_right", &"arm"]:
+		t.ok(not _part_by_name(siege_parts, key).is_empty(), "el asedio trae la pieza %s" % key)
+	var base_box := ((_part_by_name(siege_parts, &"base")[&"mesh"]) as Mesh).get_aabb()
+	t.ok(
+		base_box.position.y > -0.02 and base_box.end.y > 0.3,
+		"el bastidor se apoya en el suelo y sube hasta los montantes"
+	)
+	# Las ruedas giran sobre su eje: el pivote cae en el centro de la rueda y el
+	# grupo abarca las de delante y las de atrás del mismo lado.
+	var wheel_left_box := ((_part_by_name(siege_parts, &"wheel_left")[&"mesh"]) as Mesh).get_aabb()
+	var wheel_right_box := ((_part_by_name(siege_parts, &"wheel_right")[&"mesh"]) as Mesh).get_aabb()
+	t.ok(
+		absf(wheel_left_box.get_center().y) < 0.02,
+		"la rueda gira sobre su eje (centro a %.3f)" % wheel_left_box.get_center().y
+	)
+	t.ok(
+		wheel_left_box.size.z > 0.2 and wheel_right_box.size.z > 0.2,
+		"cada lado lleva rueda delantera y trasera"
+	)
+	t.ok(
+		float((_part_by_name(siege_parts, &"wheel_left")[&"position"] as Vector3).x) < 0.0
+		and float((_part_by_name(siege_parts, &"wheel_right")[&"position"] as Vector3).x) > 0.0,
+		"las ruedas van a los dos lados del bastidor"
+	)
+	var arm_box := ((_part_by_name(siege_parts, &"arm")[&"mesh"]) as Mesh).get_aabb()
+	t.ok(
+		arm_box.end.y > 0.3 and arm_box.position.y < -0.05,
+		"el brazo pivota en su base y sube hasta la cuchara (de %.2f a %.2f)"
+		% [arm_box.position.y, arm_box.end.y]
+	)
+	var siege_scale := float(siege_body[&"scale"])
+	t.ok(
+		siege_scale > 1.0 and siege_scale < 1.8,
+		"la escala deja la máquina a la altura de su rol (%.3f)" % siege_scale
+	)
+
+
+static func _test_role_poses(t: TestContext) -> void:
+	t.begin("Modelos: galope del jinete y disparo de la máquina")
+	var gallop := UnitAnimation.pose_body(&"caballeria", 5, 40, true, 3)
+	var gallop_parts: Dictionary = gallop[&"parts"]
+	var front_left := float((gallop_parts[&"leg_front_left"] as Dictionary)[&"rotation"].x)
+	var front_right := float((gallop_parts[&"leg_front_right"] as Dictionary)[&"rotation"].x)
+	var back_left := float((gallop_parts[&"leg_back_left"] as Dictionary)[&"rotation"].x)
+	var back_right := float((gallop_parts[&"leg_back_right"] as Dictionary)[&"rotation"].x)
+	t.ok(absf(front_left) > 0.01, "al galope las patas se abren (%.3f)" % front_left)
+	# Un cuadrúpedo galopa por diagonales: delantera izquierda con trasera derecha.
+	t.eq(front_left, back_right, "la pata delantera izquierda va con la trasera derecha")
+	t.eq(front_right, back_left, "la pata delantera derecha va con la trasera izquierda")
+	t.eq(front_left, -front_right, "las dos diagonales van en contrafase")
+	t.ok(
+		absf(front_left) <= UnitAnimation.GALLOP_STRIDE + 0.001,
+		"el galope no pasa de su amplitud (%.3f)" % absf(front_left)
+	)
+	var horse_pitch := float((gallop_parts[&"horse"] as Dictionary)[&"rotation"].x)
+	var horse_bob := float((gallop_parts[&"horse"] as Dictionary)[&"offset"].y)
+	t.ok(absf(horse_pitch) > 0.0 and horse_bob > 0.0, "el lomo se mece y sube al galope")
+	var lean := float((gallop_parts[&"rider"] as Dictionary)[&"rotation"].x)
+	t.ok(lean > 0.0, "el jinete va inclinado sobre la silla (%.3f)" % lean)
+	var charge := float(
+		((UnitAnimation.pose_body(&"caballeria", 5, 40, true, 3, 0.5)[&"parts"] as Dictionary)[&"rider"]
+		as Dictionary)[&"rotation"].x
+	)
+	t.ok(charge > lean, "al cargar el jinete se echa más adelante (%.3f -> %.3f)" % [lean, charge])
+	t.ok(
+		float(UnitAnimation.pose_body(&"caballeria", 5, 40, true, 3, 0.5)[&"root"].z) > 0.0,
+		"la carga empuja al caballo hacia delante"
+	)
+	var still_horse := UnitAnimation.pose_body(&"caballeria", 5, 40, false, 3)
+	var still_parts: Dictionary = still_horse[&"parts"]
+	t.eq(
+		float((still_parts[&"leg_front_left"] as Dictionary)[&"rotation"].x),
+		0.0,
+		"parado el caballo no galopa"
+	)
+	t.eq(
+		gallop,
+		UnitAnimation.pose_body(&"caballeria", 5, 40, true, 3),
+		"el galope es determinista"
+	)
+
+	var roll := UnitAnimation.pose_body(&"asedio", 5, 40, true, 7)
+	var roll_parts: Dictionary = roll[&"parts"]
+	var spin := float((roll_parts[&"wheel_left"] as Dictionary)[&"rotation"].x)
+	t.ok(spin > 0.0, "las ruedas giran mientras la máquina avanza (%.3f)" % spin)
+	t.eq(
+		spin,
+		float((roll_parts[&"wheel_right"] as Dictionary)[&"rotation"].x),
+		"las dos ruedas giran igual"
+	)
+	var spin_next := float((UnitAnimation.pose_body(&"asedio", 5, 41, true, 7)[&"parts"]
+		[&"wheel_left"] as Dictionary)[&"rotation"].x)
+	t.ok(
+		absf((spin_next - spin) - UnitAnimation.WHEEL_SPIN) < 0.001,
+		"la rueda gira un paso por tick (%.3f)" % (spin_next - spin)
+	)
+	t.eq(
+		float((UnitAnimation.pose_body(&"asedio", 5, 40, false, 7)[&"parts"]
+		[&"wheel_left"] as Dictionary)[&"rotation"].x),
+		0.0,
+		"parada la máquina no gira las ruedas"
+	)
+	var windup := float((UnitAnimation.pose_body(&"asedio", 5, 40, true, 7, 0.3)[&"parts"]
+		[&"arm"] as Dictionary)[&"rotation"].x)
+	var release := float((UnitAnimation.pose_body(&"asedio", 5, 40, true, 7, 0.6)[&"parts"]
+		[&"arm"] as Dictionary)[&"rotation"].x)
+	var settle := float((UnitAnimation.pose_body(&"asedio", 5, 40, true, 7, 1.0)[&"parts"]
+		[&"arm"] as Dictionary)[&"rotation"].x)
+	t.ok(windup > 0.0, "el brazo se echa atrás al cargar (%.3f)" % windup)
+	t.ok(release < 0.0, "el brazo descarga hacia delante (%.3f)" % release)
+	t.ok(absf(settle) < 0.001, "al terminar el disparo el brazo vuelve a su sitio (%.3f)" % settle)
+	t.ok(
+		absf(float((UnitAnimation.pose_body(&"asedio", 5, 40, true, 7, 0.55)[&"parts"]
+		[&"base"] as Dictionary)[&"rotation"].x)) > 0.0,
+		"el bastidor se mece con el golpe"
+	)
+	t.eq(
+		roll,
+		UnitAnimation.pose_body(&"asedio", 5, 40, true, 7),
+		"el rodar de la máquina es determinista"
+	)
+	# Un rol sin cuerpo propio cae en la pose de a pie, no se queda sin animar.
+	var fallback := UnitAnimation.pose_body(&"inventado", 5, 40, true, 3)
+	t.ok((fallback[&"parts"] as Dictionary).has(&"torso"), "un rol desconocido se anima como a pie")
+	var humanoid := UnitAnimation.pose_body(&"infanteria", 5, 40, true, 3, 0.5)
+	t.ok(
+		absf(
+			float(((humanoid[&"parts"] as Dictionary)[&"arm_right"] as Dictionary)[&"rotation"].x)
+			- float(UnitAnimation.rig_pose(5, 40, true, 3, 0.5)[&"arm_right"])
+		) < 0.0001,
+		"la pose general de a pie coincide con la de siempre"
 	)
 
 
@@ -773,7 +1073,18 @@ static func _test_rig_view(t: TestContext) -> void:
 	view.pose_rig(40, true, 0.5)
 	t.ok(true, "la vista acepta una pose de paso y una de golpe sin fallar")
 	view.apply_era_style(5, &"romanos", &"caballeria")
-	t.ok(view.rig() == null, "al pasar a caballería se desmonta el cuerpo articulado")
+	var rig_horse := view.rig()
+	t.ok(rig_horse != null, "al pasar a caballería se monta el caballo con jinete")
+	if rig_horse != null:
+		# El caballo, sus cuatro patas y el jinete cuelgan todos de la raíz.
+		t.eq(rig_horse.get_child_count(), 6, "la caballería monta caballo, cuatro patas y jinete")
+	view.apply_era_style(5, &"romanos", &"asedio")
+	var rig_siege := view.rig()
+	t.ok(rig_siege != null, "al pasar a asedio se monta la máquina por partes")
+	if rig_siege != null:
+		t.eq(rig_siege.get_child_count(), 4, "el asedio monta bastidor, dos ruedas y brazo")
+	view.apply_era_style(5, &"romanos", &"")
+	t.ok(view.rig() == null, "sin rol articulado se desmonta el cuerpo")
 	view.apply_era_style(5, &"romanos", &"arquero")
 	t.ok(view.rig() != null, "al pasar a arquero se monta otro cuerpo articulado")
 	view.apply_era_style(6, &"romanos", &"arquero")

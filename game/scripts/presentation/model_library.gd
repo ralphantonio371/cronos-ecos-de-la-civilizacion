@@ -413,11 +413,12 @@ static func _add_role_gear(
 static func _add_cavalry(st: SurfaceTool, height: float, torso_width: float) -> void:
 	## Jinete a caballo. El caballo es un cuerpo alargado sobre cuatro patas, con
 	## cuello, cabeza y cola, y el jinete va montado encima.
-	var length := height * 1.24
+	var length := height * 1.10
 	# El lomo sube y el cuerpo engorda: con el lomo bajo y las patas largas el
-	# caballo se leía como un animal zancudo y no como un caballo.
+	# caballo se leía como un animal zancudo y no como un caballo. El cuerpo va
+	# recogido, que alargarlo lo convertía en un tronco con patas.
 	var body_y := height * 0.56
-	var radius := height * 0.16
+	var radius := height * 0.175
 	_limb(
 		st,
 		Vector3(0.0, body_y, -length * 0.42),
@@ -436,15 +437,15 @@ static func _add_cavalry(st: SurfaceTool, height: float, torso_width: float) -> 
 			)
 			_limb(st, hip, hoof, height * 0.052, height * 0.036, 6)
 	## Cuello y cabeza.
-	var neck_base := Vector3(0.0, body_y + height * 0.05, length * 0.38)
-	var neck_top := Vector3(0.0, body_y + height * 0.30, length * 0.52)
-	_limb(st, neck_base, neck_top, height * 0.085, height * 0.11, 8)
+	var neck_base := Vector3(0.0, body_y + height * 0.04, length * 0.38)
+	var neck_top := Vector3(0.0, body_y + height * 0.34, length * 0.46)
+	_limb(st, neck_base, neck_top, height * 0.085, height * 0.12, 8)
 	_limb(
 		st,
 		neck_top,
-		Vector3(0.0, body_y + height * 0.25, length * 0.68),
+		Vector3(0.0, body_y + height * 0.24, length * 0.66),
 		height * 0.055,
-		height * 0.075,
+		height * 0.085,
 		6
 	)
 	## Cola.
@@ -488,13 +489,13 @@ static func _add_siege(st: SurfaceTool, height: float) -> void:
 	## de lo anterior.
 	var deck_y := height * 0.20
 	var deck := BoxMesh.new()
-	deck.size = Vector3(height * 1.10, height * 0.09, height * 0.55)
+	deck.size = Vector3(height * 1.10, height * 0.13, height * 0.55)
 	_append(st, deck, Transform3D(Basis(), Vector3(0.0, deck_y, 0.0)))
 	for side: float in [-1.0, 1.0]:
 		for front: float in [-1.0, 1.0]:
 			var wheel := CylinderMesh.new()
-			wheel.top_radius = height * 0.13
-			wheel.bottom_radius = height * 0.13
+			wheel.top_radius = height * 0.17
+			wheel.bottom_radius = height * 0.17
 			wheel.height = height * 0.07
 			wheel.radial_segments = 12
 			_append(
@@ -502,7 +503,7 @@ static func _add_siege(st: SurfaceTool, height: float) -> void:
 				wheel,
 				Transform3D(
 					Basis(Vector3.BACK, deg_to_rad(90.0)),
-					Vector3(height * 0.56 * side, height * 0.13, height * 0.22 * front)
+					Vector3(height * 0.56 * side, height * 0.17, height * 0.22 * front)
 				)
 			)
 		## Montantes del bastidor.
@@ -519,19 +520,21 @@ static func _add_siege(st: SurfaceTool, height: float) -> void:
 		st,
 		Vector3(0.0, height * 0.58, -height * 0.34),
 		Vector3(0.0, height * 1.28, height * 0.30),
-		height * 0.034,
-		height * 0.042,
+		height * 0.046,
+		height * 0.056,
 		6
 	)
 	var cup := BoxMesh.new()
 	cup.size = Vector3(height * 0.22, height * 0.10, height * 0.14)
 	_append(st, cup, Transform3D(Basis(), Vector3(0.0, height * 1.30, height * 0.32)))
+	## El contrapeso va sobre el extremo bajo del brazo, no colgando debajo de
+	## él: si no, se lee como una caja suelta al lado de la máquina.
 	var weight := BoxMesh.new()
-	weight.size = Vector3(height * 0.24, height * 0.20, height * 0.18)
+	weight.size = Vector3(height * 0.24, height * 0.26, height * 0.20)
 	_append(
 		st,
 		weight,
-		Transform3D(Basis(), Vector3(0.0, height * 0.50, -height * 0.40))
+		Transform3D(Basis(), Vector3(0.0, height * 0.54, -height * 0.38))
 	)
 
 
@@ -1033,6 +1036,52 @@ static func resource_mesh(kind: StringName) -> ArrayMesh:
 	return st.commit()
 
 
+## Columnas y filas del paño del banderín. Con una sola cara de cuatro esquinas
+## el shader no tendría dónde doblar la tela y la bandera saldría rígida como un
+## cartel: el ondeo necesita vértices de sobra.
+const PENNANT_COLUMNS := 12
+const PENNANT_ROWS := 4
+
+
+static func pennant_mesh(length: float, height: float) -> ArrayMesh:
+	## Paño del banderín: rectángulo subdividido que se afila un poco hacia la
+	## punta. Va tumbado sobre su eje X, con el asta en el origen, y el ancho del
+	## paño a lo largo de X, que es lo que lee el shader para ondearlo.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var columns := PENNANT_COLUMNS
+	var rows := PENNANT_ROWS
+	for i in columns:
+		for j in rows:
+			var t0 := float(i) / float(columns)
+			var t1 := float(i + 1) / float(columns)
+			var v0 := float(j) / float(rows)
+			var v1 := float(j + 1) / float(rows)
+			var a := _pennant_point(length, height, t0, v0)
+			var b := _pennant_point(length, height, t0, v1)
+			var c := _pennant_point(length, height, t1, v0)
+			var d := _pennant_point(length, height, t1, v1)
+			_pennant_vertex(st, a, Vector2(t0, v0))
+			_pennant_vertex(st, c, Vector2(t1, v0))
+			_pennant_vertex(st, b, Vector2(t0, v1))
+			_pennant_vertex(st, b, Vector2(t0, v1))
+			_pennant_vertex(st, c, Vector2(t1, v0))
+			_pennant_vertex(st, d, Vector2(t1, v1))
+	st.index()
+	st.generate_normals()
+	return st.commit()
+
+
+static func _pennant_point(length: float, height: float, t: float, v: float) -> Vector3:
+	var half := height * 0.5 * lerpf(1.0, 0.86, t)
+	return Vector3(length * t, lerpf(-half, half, v), 0.0)
+
+
+static func _pennant_vertex(st: SurfaceTool, point: Vector3, uv: Vector2) -> void:
+	st.set_uv(uv)
+	st.add_vertex(point)
+
+
 static func scenery_mesh(kind: StringName) -> ArrayMesh:
 	## Decoración del terreno. Son mallas mínimas porque se dibujan por miles con
 	## MultiMesh, pero con forma: la hierba son hojas afiladas que se abren desde
@@ -1172,14 +1221,244 @@ static func unit_height(era: int) -> float:
 	return UNIT_BASE_HEIGHT + UNIT_HEIGHT_PER_ERA * float(clampi(era, 1, 15) - 1)
 
 
-## Roles que se montan como cuerpo articulado: cada extremidad es una pieza con
-## su eje de giro, así que se puede animar un paso de verdad. La caballería y el
-## asedio siguen siendo una pieza sola porque no tienen ese esqueleto.
-const RIG_ROLES: Array[StringName] = [&"civil", &"infanteria", &"arquero"]
+## Roles que se montan por piezas: cada pieza tiene su eje de giro, así que se
+## puede animar de verdad. Los tres roles de a pie llevan cuerpo humano
+## articulado; el jinete lleva caballo con cuatro patas y jinete encima; y la
+## máquina de asedio lleva ruedas que giran y brazo que lanza.
+const RIG_ROLES: Array[StringName] = [
+	&"civil", &"infanteria", &"arquero", &"caballeria", &"asedio"
+]
 
 
 static func has_rig(role: StringName) -> bool:
 	return normalize_role(role) in RIG_ROLES
+
+
+## Cuerpo articulado de cualquier rol, en piezas con su jerarquía. Cada pieza
+## trae su malla —ya desplazada para que el origen caiga en su articulación—, el
+## nombre de la pieza de la que cuelga y su posición. Con eso la vista monta el
+## cuerpo sin saber qué animal o máquina está montando.
+static func rig_body(era: int, civilization: StringName, role: StringName) -> Dictionary:
+	var safe_role := normalize_role(role)
+	if not has_rig(safe_role):
+		return {}
+	match safe_role:
+		&"caballeria":
+			return _rig_cavalry(era)
+		&"asedio":
+			return _rig_siege(era)
+	return _rig_humanoid(era, civilization, safe_role)
+
+
+static func _rig_humanoid(era: int, civilization: StringName, role: StringName) -> Dictionary:
+	## El cuerpo de a pie ya estaba resuelto en `rig_parts`; aquí solo se le pone
+	## jerarquía: el torso y las piernas cuelgan de la raíz, y la cabeza y los
+	## brazos del torso, para que al inclinarse el cuerpo la acompañen.
+	var parts := rig_parts(era, civilization, role)
+	var list: Array[Dictionary] = [
+		_rig_entry(&"torso", parts[&"torso"], &"", Vector3(0.0, float(parts[&"hip_height"]), 0.0)),
+		_rig_entry(&"head", parts[&"head"], &"torso", Vector3(0.0, float(parts[&"shoulder_offset"]), 0.0)),
+		_rig_entry(
+			&"arm_left",
+			parts[&"arm_left"],
+			&"torso",
+			Vector3(-float(parts[&"arm_offset"]), float(parts[&"arm_height"]), 0.0)
+		),
+		_rig_entry(
+			&"arm_right",
+			parts[&"arm_right"],
+			&"torso",
+			Vector3(float(parts[&"arm_offset"]), float(parts[&"arm_height"]), 0.0)
+		),
+		_rig_entry(
+			&"leg_left",
+			parts[&"leg_left"],
+			&"",
+			Vector3(-float(parts[&"leg_offset"]), float(parts[&"leg_pivot"]), 0.0)
+		),
+		_rig_entry(
+			&"leg_right",
+			parts[&"leg_right"],
+			&"",
+			Vector3(float(parts[&"leg_offset"]), float(parts[&"leg_pivot"]), 0.0)
+		),
+	]
+	return {&"scale": float(parts[&"scale"]), &"parts": list}
+
+
+static func _rig_entry(name: StringName, mesh: Mesh, parent: StringName, position: Vector3) -> Dictionary:
+	return {&"name": name, &"mesh": mesh, &"parent": parent, &"position": position}
+
+
+static func _rig_cavalry(era: int) -> Dictionary:
+	## Caballo y jinete por separado: el lomo pivota para mecer el galope, las
+	## cuatro patas cuelgan de su cadera para poder alternar, y el jinete pivota
+	## en la silla para inclinarse. Un jinete de una pieza no podría hacer nada
+	## de eso.
+	var safe_era := clampi(era, 1, 15)
+	var height := unit_height(safe_era)
+	var shape: Array = UNIT_SHAPES[safe_era]
+	var torso_width := height * float(shape[1])
+	var length := height * 1.10
+	var body_y := height * 0.56
+	var radius := height * 0.175
+	var horse := SurfaceTool.new()
+	horse.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_limb(
+		horse,
+		Vector3(0.0, body_y, -length * 0.42),
+		Vector3(0.0, body_y + height * 0.02, length * 0.40),
+		radius * 0.92,
+		radius,
+		8
+	)
+	var neck_base := Vector3(0.0, body_y + height * 0.04, length * 0.38)
+	var neck_top := Vector3(0.0, body_y + height * 0.34, length * 0.46)
+	_limb(horse, neck_base, neck_top, height * 0.085, height * 0.12, 8)
+	_limb(
+		horse,
+		neck_top,
+		Vector3(0.0, body_y + height * 0.24, length * 0.66),
+		height * 0.055,
+		height * 0.085,
+		6
+	)
+	_limb(
+		horse,
+		Vector3(0.0, body_y + height * 0.02, -length * 0.42),
+		Vector3(0.0, body_y - height * 0.22, -length * 0.54),
+		height * 0.035,
+		height * 0.018,
+		5
+	)
+	var list: Array[Dictionary] = [
+		_rig_entry(
+			&"horse",
+			_shift_mesh(horse.commit(), Vector3(0.0, -body_y, 0.0)),
+			&"",
+			Vector3(0.0, body_y, 0.0)
+		)
+	]
+	for side: float in [-1.0, 1.0]:
+		for front: float in [-1.0, 1.0]:
+			var hip := Vector3(radius * 0.62 * side, body_y - radius * 0.20, length * 0.30 * front)
+			var hoof := Vector3(radius * 0.72 * side, 0.0, length * 0.34 * front)
+			var leg := SurfaceTool.new()
+			leg.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_limb(leg, hip, hoof, height * 0.052, height * 0.036, 6)
+			var leg_name := &"leg_front_left" if front > 0.0 and side < 0.0 else &""
+			if front > 0.0 and side > 0.0:
+				leg_name = &"leg_front_right"
+			elif front < 0.0 and side < 0.0:
+				leg_name = &"leg_back_left"
+			elif front < 0.0 and side > 0.0:
+				leg_name = &"leg_back_right"
+			list.append(_rig_entry(leg_name, _shift_mesh(leg.commit(), -hip), &"", hip))
+	var rider_height := height * 0.58
+	var rider_width := torso_width * 0.86
+	var rider := SurfaceTool.new()
+	rider.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_body(
+		rider,
+		rider_height,
+		rider_width,
+		rider_height * 0.44,
+		rider_height * 0.36,
+		rider_height * 0.075
+	)
+	list.append(
+		_rig_entry(
+			&"rider",
+			_shift_mesh(rider.commit(), Vector3(0.0, -rider_height * 0.44, 0.0)),
+			&"",
+			Vector3(0.0, body_y + radius, -length * 0.02)
+		)
+	)
+	var target := height * float(ROLE_HEIGHT[&"caballeria"])
+	return {&"scale": _rig_scale(list, target), &"parts": list}
+
+
+static func _rig_siege(era: int) -> Dictionary:
+	## Máquina por partes: bastidor fijo, las dos ruedas de cada lado —que giran
+	## sobre su eje— y el brazo de lanzar con su contrapeso, que pivota en la
+	## base para poder echarse atrás y descargar.
+	var safe_era := clampi(era, 1, 15)
+	var height := unit_height(safe_era)
+	var deck_y := height * 0.20
+	var base := SurfaceTool.new()
+	base.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var deck := BoxMesh.new()
+	deck.size = Vector3(height * 1.10, height * 0.13, height * 0.55)
+	_append(base, deck, Transform3D(Basis(), Vector3(0.0, deck_y, 0.0)))
+	for side: float in [-1.0, 1.0]:
+		_limb(
+			base,
+			Vector3(height * 0.14 * side, deck_y, 0.0),
+			Vector3(height * 0.09 * side, height * 0.62, 0.0),
+			height * 0.030,
+			height * 0.038,
+			6
+		)
+	var list: Array[Dictionary] = [
+		_rig_entry(&"base", base.commit(), &"", Vector3.ZERO)
+	]
+	for side: float in [-1.0, 1.0]:
+		var wheels := SurfaceTool.new()
+		wheels.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for front: float in [-1.0, 1.0]:
+			var wheel := CylinderMesh.new()
+			wheel.top_radius = height * 0.17
+			wheel.bottom_radius = height * 0.17
+			wheel.height = height * 0.07
+			wheel.radial_segments = 12
+			_append(
+				wheels,
+				wheel,
+				Transform3D(
+					Basis(Vector3.BACK, deg_to_rad(90.0)),
+					Vector3(height * 0.56 * side, height * 0.17, height * 0.22 * front)
+				)
+			)
+		var axle := Vector3(height * 0.56 * side, height * 0.17, 0.0)
+		var wheel_name := &"wheel_left" if side < 0.0 else &"wheel_right"
+		list.append(_rig_entry(wheel_name, _shift_mesh(wheels.commit(), -axle), &"", axle))
+	var arm := SurfaceTool.new()
+	arm.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_limb(
+		arm,
+		Vector3(0.0, height * 0.58, -height * 0.34),
+		Vector3(0.0, height * 1.28, height * 0.30),
+		height * 0.046,
+		height * 0.056,
+		6
+	)
+	var cup := BoxMesh.new()
+	cup.size = Vector3(height * 0.22, height * 0.10, height * 0.14)
+	_append(arm, cup, Transform3D(Basis(), Vector3(0.0, height * 1.30, height * 0.32)))
+	## El contrapeso va sobre el extremo bajo del brazo, no colgando debajo de
+	## él: si no, se lee como una caja suelta al lado de la máquina.
+	var weight := BoxMesh.new()
+	weight.size = Vector3(height * 0.24, height * 0.26, height * 0.20)
+	_append(arm, weight, Transform3D(Basis(), Vector3(0.0, height * 0.54, -height * 0.38)))
+	var pivot := Vector3(0.0, height * 0.58, -height * 0.34)
+	list.append(_rig_entry(&"arm", _shift_mesh(arm.commit(), -pivot), &"", pivot))
+	var target := height * float(ROLE_HEIGHT[&"asedio"])
+	return {&"scale": _rig_scale(list, target), &"parts": list}
+
+
+static func _rig_scale(parts: Array[Dictionary], target_height: float) -> float:
+	## Factor de escala que deja el cuerpo montado a la altura del rol. Se mide
+	## la pieza que más sube —contando lo que sobresale de su eje— y se ajusta a
+	## la altura objetivo, igual que hace el modelo de una pieza.
+	var top := 0.0
+	for part: Dictionary in parts:
+		var mesh := part[&"mesh"] as Mesh
+		if mesh == null:
+			continue
+		top = maxf(top, (part[&"position"] as Vector3).y + mesh.get_aabb().end.y)
+	if top <= 0.0:
+		return 1.0
+	return target_height / top
 
 
 static func rig_parts(era: int, civilization: StringName, role: StringName) -> Dictionary:

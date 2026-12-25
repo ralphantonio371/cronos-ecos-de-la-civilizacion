@@ -91,6 +91,10 @@ func _build_case() -> void:
 			_build_decoration()
 		"animacion":
 			_build_animation()
+		"animacion_roles":
+			_build_role_animation()
+		"edificios":
+			_build_buildings()
 		_:
 			push_error("caso desconocido: " + _case)
 
@@ -236,6 +240,55 @@ func _build_decoration() -> void:
 	# Las tres piezas ocupan poco: de cerca se ve la forma de la mata y del
 	# abeto, que es lo que hay que juzgar.
 	_add_camera(Vector3(0.0, 1.15, 4.0), Vector3(0.0, 0.5, 0.0))
+
+
+func _build_role_animation() -> void:
+	## Galope del jinete y avance y disparo de la máquina de asedio. Son los dos
+	## roles que antes iban de una pieza: aquí se ve que el caballo mueve las
+	## cuatro patas y que la máquina gira las ruedas y descarga el brazo.
+	_ground(40.0, Color(0.30, 0.35, 0.26))
+	var poses := [
+		{"role": &"caballeria", "tick": 0, "moving": true, "attack": -1.0},
+		{"role": &"caballeria", "tick": 3, "moving": true, "attack": -1.0},
+		{"role": &"caballeria", "tick": 9, "moving": true, "attack": -1.0},
+		{"role": &"caballeria", "tick": 0, "moving": false, "attack": 0.55},
+		{"role": &"asedio", "tick": 16, "moving": true, "attack": -1.0},
+		{"role": &"asedio", "tick": 0, "moving": false, "attack": 0.5},
+	]
+	var index := 0
+	for pose: Dictionary in poses:
+		var unit := UnitView.new()
+		unit.setup(Color(0.32, 0.48, 0.86))
+		unit.apply_era_style(5, &"romanos", pose["role"])
+		unit.entity_id = index
+		unit.position = Vector3(-4.4 + 1.76 * float(index), 0.0, 0.0)
+		## Un giro menor que en el cuerpo de a pie: al jinete hay que verle la
+		## cabeza y al caballo el cuello, y de perfil se pierden los dos.
+		unit.rotation.y = -0.55
+		_root.add_child(unit)
+		unit.pose_rig(int(pose["tick"]), bool(pose["moving"]), float(pose["attack"]))
+		index += 1
+	_add_camera(Vector3(0.0, 1.45, 6.0), Vector3(0.0, 0.62, 0.0))
+
+
+func _build_buildings() -> void:
+	## Edificios con su banderín, cada uno en un momento distinto del ondeo: es la
+	## toma que demuestra que también los edificios se mueven. La bandera lleva el
+	## color del bando, que es lo que deja saber de quién es el edificio.
+	_ground(40.0, Color(0.30, 0.35, 0.26))
+	var ticks: Array[int] = [0, 9, 18, 27]
+	var index := 0
+	for tick: int in ticks:
+		var building := UnitView.new()
+		building.setup_building(Color(0.32, 0.48, 0.86), 2)
+		building.entity_id = index
+		building.apply_era_style(5, &"romanos", &"")
+		building.position = Vector3(-3.3 + 2.2 * float(index), 0.0, 0.0)
+		building.rotation.y = -0.35
+		_root.add_child(building)
+		building.update_banner(tick)
+		index += 1
+	_add_camera(Vector3(0.0, 3.4, 9.4), Vector3(0.0, 1.15, 0.0))
 
 
 func _build_animation() -> void:

@@ -466,7 +466,8 @@ arquitectónicas`. Auditoría de siluetas: `OK`.
 - El paso es articulado, pero sin cinemática inversa: el pie no se clava en el suelo, así que en una caminata
   larga puede deslizar un poco. La animación es determinista y se lee, pero no es captura de movimiento.
 - La caballería y el asedio siguen animándose como una pieza sola, con balanceo. No tienen esqueleto por
-  articulaciones y no se les ha inventado uno.
+  articulaciones y no se les ha inventado uno. (Esto lo resuelve la fase S8, más abajo: los cinco roles se
+  montan por piezas.)
 - El brazo se mueve rígido desde el hombro: tiene codo en la geometría, pero el codo no se dobla al golpear.
 - Las piezas son volúmenes de pocos lados: de cerca se nota que son geométricas. A distancia de mapa, que es
   como se juega, se leen bien.
@@ -474,3 +475,87 @@ arquitectónicas`. Auditoría de siluetas: `OK`.
   humedad permanente ni charcos.
 - Sigue sin haber medida de rendimiento en GPU: en este entorno no hay tarjeta gráfica, así que el coste de la
   franja de tierra en la lámina de agua está justificado por construcción, no medido en fotogramas.
+
+## S8 — Todos los roles articulados y el edificio que ondea
+
+La caballería y el asedio se quedaban fuera del cuerpo articulado: se animaban como una pieza sola y el
+jinete no existía por separado del caballo. Ahora los cinco roles se montan por piezas, y además los
+edificios tienen algo que se mueve.
+
+### Caballo, jinete y máquina
+
+El montaje dejó de estar escrito para una persona y pasó a ser general: la biblioteca de modelos devuelve una
+lista de piezas con nombre, malla y pivote, y cada pieza declara de qué otra cuelga. La vista las monta en ese
+orden, así que añadir un cuerpo nuevo es describir sus piezas, no tocar la vista.
+
+El caballo son seis piezas: el lomo —que pivota por el centro del cuerpo para mecerse—, cuatro patas que cuelgan
+de su cadera y el jinete, que pivota en la silla. El galope va por diagonales, como el de un cuadrúpedo de
+verdad: la pata delantera izquierda avanza con la trasera derecha y las otras dos van en contra. El lomo cabecea
+al doble de la frecuencia del paso y sube y baja con cada tranco, y el jinete va inclinado sobre la silla y se
+echa más adelante al cargar, empujando al caballo hacia delante.
+
+La máquina de asedio son cuatro piezas: el bastidor con su armazón, las dos ruedas de cada lado —que giran sobre
+su eje con el tick mientras la máquina avanza— y el brazo con su contrapeso, que pivota en su base. Al disparar
+el brazo se echa atrás, descarga hacia delante y vuelve a su sitio en tres tramos, y el bastidor se mece con el
+golpe. El contrapeso se apoyó sobre el extremo bajo del brazo: colgando debajo se leía como una caja suelta al
+lado de la máquina.
+
+### El edificio que respira
+
+Un edificio quieto se lee como una caja, así que cada edificio lleva un banderín con el color de su bando. El
+asta nace en el punto más alto del modelo —en una esquina quedaría flotando junto al faldón del tejado— y el
+paño cuelga de ella con el ancho a lo largo de la fachada.
+
+La tela ondea en el sombreador: la malla del paño está subdividida en doce columnas por cuatro filas, y cada
+vértice se desplaza con una suma de dos senos cuya amplitud crece con el cuadrado de la distancia al asta. Con
+una cara de cuatro esquinas el sombreador no tendría dónde doblar la tela y la bandera saldría rígida como un
+cartel. La fase sale del tick de simulación y del identificador del edificio, así que cada uno ondea a su aire y
+dos clientes ven la misma bandera en el mismo instante. El paño se afila un poco hacia la punta y lleva un poco
+de emisión, porque la cara a contraluz salía casi negra y la bandera se leía como un agujero.
+
+### Evidencia visual
+
+```bash
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=animacion_roles --nombre=s8_animacion_roles
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=edificios --nombre=s8_banderin
+```
+
+| Toma | Brillo medio | Desviación | Qué enseña |
+| --- | --- | --- | --- |
+| `s8_animacion_roles.png` | 0,4912 | 0,1107 | Tres momentos del galope, una carga de caballería, la máquina rodando y la máquina disparando |
+| `s8_banderin.png` | 0,4793 | 0,1164 | Cuatro edificios con el banderín en cuatro momentos del ondeo, cada uno con su fase |
+
+En la toma de roles la cámara va girada medio cuarto de vuelta: al jinete hay que verle la cabeza y al caballo el
+cuello, y de perfil se pierden los dos.
+
+### Pruebas
+
+`game/tests/test_models.gd` gana tres bloques y retoca los anteriores. El de montaje comprueba que la caballería
+trae seis piezas de una superficie, que las cuatro patas cuelgan de su cadera, que las delanteras van delante y
+las traseras detrás, que el lomo pivota por el centro del cuerpo y es más largo que alto, que el jinete se apoya
+en la silla por encima del lomo, y que la máquina de asedio trae bastidor, dos grupos de ruedas y brazo, con las
+ruedas girando sobre su eje a los dos lados del bastidor y el brazo pivotando en su base. El de poses comprueba
+que el galope va por diagonales exactas y en contrafase, que no pasa de su amplitud, que el lomo se mece y sube,
+que el jinete va inclinado y se echa más al cargar, que parado no galopa, que las dos ruedas giran igual y un paso
+por tick, que parada la máquina no giran, que el brazo se echa atrás, descarga hacia delante y vuelve, que el
+bastidor se mece, que todo es determinista y que un rol desconocido se anima como a pie. El del banderín comprueba
+que el paño es una superficie con textura y normales, que arranca en el asta y llega a la punta, que cuelga con la
+altura pedida, que se afila en la punta, que el edificio monta asta y paño con el sombreador cargado, que el ondeo
+es determinista y avanza con el tick, y que ni una unidad de a pie ni un rol sin cuerpo llevan banderín.
+
+Suite completa: **2376 comprobaciones, 0 fallos, 103405 ms**. Arquitectura: `OK — sin violaciones
+arquitectónicas`. Auditoría de siluetas: `OK`.
+
+### Lo que queda corto, dicho claro
+
+- El jinete es una pieza sola sobre la silla: se inclina, pero no mueve piernas ni brazos por separado.
+- El galope es un ciclo de senos, no captura de movimiento: las patas no se clavan en el suelo y a poca
+  velocidad puede notarse que patinan.
+- Las ruedas giran con el tick, no con la velocidad real de la máquina: si la máquina va despacio, las ruedas
+  giran igual.
+- El banderín es una tela de un solo paño: no choca con nada, no se rompe y no responde al viento del mapa más
+  allá de su fase.
+- La máquina de asedio sigue siendo una silueta sencilla: bastidor, ruedas, brazo y contrapeso. No lleva cuerdas,
+  tensores ni munición.
