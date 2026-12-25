@@ -35,8 +35,12 @@ func _step_attack(state: GameState, entity: SimEntity) -> void:
 	var distance_squared := dx * dx + dy * dy
 	if distance_squared > reach * reach:
 		if not entity.has_path():
-			var max_radius := 8 if target.is_building else 3
-			PathHelper.approach(state, entity, target, reach, max_radius)
+			# Sin ruta no hay forma de llegar: se suelta la orden para que la IA
+			# reasigne la unidad, en vez de esperar un camino que no existe.
+			if not PathHelper.approach(
+				state, entity, target, reach, PathHelper.attack_radius(target), not target.is_building
+			):
+				entity.clear_task()
 		return
 	entity.clear_path()
 	if entity.attack_cooldown_remaining > 0:

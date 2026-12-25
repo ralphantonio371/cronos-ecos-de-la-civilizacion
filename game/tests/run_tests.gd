@@ -22,6 +22,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_ai.gd"),
 	preload("res://tests/test_ai_army.gd"),
 	preload("res://tests/test_combat_approach.gd"),
+	preload("res://tests/test_combat_unreachable.gd"),
 	preload("res://tests/test_online.gd"),
 	preload("res://tests/test_connectivity.gd"),
 	preload("res://tests/test_relay.gd"),

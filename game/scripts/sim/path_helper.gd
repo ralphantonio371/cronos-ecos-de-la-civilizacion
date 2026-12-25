@@ -6,31 +6,91 @@ extends RefCounted
 ## cada sistema resuelva a su manera los edificios de varias celdas.
 
 
+## Alcance de ataque de `entity` contra `target`, en unidades crudas. Es la misma
+## distancia que usa el combate para decidir si ya puede golpear.
+static func attack_reach(entity: SimEntity, target: SimEntity) -> int:
+	return maxi(entity.attack_range_raw, entity.radius_raw + target.radius_raw)
+
+
+## Radio, en celdas, en el que se busca un punto desde el que golpear. Los
+## edificios ocupan varias celdas, así que se busca más lejos.
+static func attack_radius(target: SimEntity) -> int:
+	return 8 if target.is_building else 3
+
+
+## ¿Hay ruta para que `entity` llegue a golpear a `target`? No cambia la unidad.
+## La IA lo usa para no elegir enemigos a los que nunca podrá llegar.
+static func can_reach(state: GameState, entity: SimEntity, target: SimEntity) -> bool:
+	var route := approach_route(
+		state,
+		entity,
+		target,
+		attack_reach(entity, target),
+		attack_radius(target),
+		not target.is_building
+	)
+	return not route.is_empty()
+
+
+## Ruta de ataque hasta un objetivo. Las unidades pueden ocupar la celda del
+## objetivo; los edificios no, así que para ellos se busca en los vecinos.
 static func approach(
 	state: GameState,
 	entity: SimEntity,
 	target: SimEntity,
 	stop_distance: int,
-	max_radius: int = 3
+	max_radius: int = 3,
+	include_target_cell: bool = false
 ) -> bool:
-	## Calcula una ruta hasta una celda transitable lo bastante cerca del
-	## objetivo. Se tantan anillos sucesivos y se descartan las celdas que
-	## quedan fuera del radio de interacción: si no, la unidad llegaría a un
-	## punto desde el que no puede interactuar y se quedaría oscilando.
-	if state.map == null or state.pathfinder == null:
+	## Asigna a la unidad la ruta hasta el punto de interacción. Devuelve false si
+	## no existe ninguna, para que el llamador decida qué hacer en vez de quedarse
+	## esperando un camino que nunca llegará.
+	var path := approach_route(
+		state, entity, target, stop_distance, max_radius, include_target_cell
+	)
+	if path.is_empty():
 		return false
+	entity.path = path
+	entity.path_index = 1 if path.size() > 1 else 0
+	if entity.path_index >= entity.path.size():
+		entity.clear_path()
+	return true
+
+
+## Ruta hasta una celda transitable lo bastante cerca del objetivo, sin tocar la
+## unidad. Vacía si no hay punto de interacción o no hay camino hasta él.
+static func approach_route(
+	state: GameState,
+	entity: SimEntity,
+	target: SimEntity,
+	stop_distance: int,
+	max_radius: int,
+	include_target_cell: bool = false
+) -> PackedInt32Array:
+	## Se tantan anillos sucesivos y se descartan las celdas que quedan fuera del
+	## radio de interacción: si no, la unidad llegaría a un punto desde el que no
+	## puede interactuar y se quedaría oscilando.
+	##
+	## Las rutas terminan en centros de celda, que distan 1000 unidades crudas. Un
+	## alcance menor que eso (el guerrero tiene 850) no lo cumple ningún vecino, así
+	## que contra una unidad hay que poder ocupar la celda del propio objetivo: es
+	## lo que hace un cuerpo a cuerpo al trabarse con su enemigo.
+	var empty := PackedInt32Array()
+	var first_radius := 0 if include_target_cell else 1
+	if state.map == null or state.pathfinder == null:
+		return empty
 	var start_cell := state.map.cell_at_raw(entity.position.x.raw, entity.position.y.raw)
 	if start_cell < 0:
-		return false
+		return empty
 	var target_cell := state.map.cell_at_raw(target.position.x.raw, target.position.y.raw)
 	if target_cell < 0:
-		return false
+		return empty
 	var target_x := state.map.cell_x(target_cell)
 	var target_y := state.map.cell_y(target_cell)
 	var stop_squared := stop_distance * stop_distance
 	var best_cell := -1
 	var best_distance := 0x7FFFFFFFFFFFFFFF
-	for radius: int in range(1, max_radius + 1):
+	for radius: int in range(first_radius, max_radius + 1):
 		for offset_y: int in range(-radius, radius + 1):
 			for offset_x: int in range(-radius, radius + 1):
 				if maxi(absi(offset_x), absi(offset_y)) != radius:
@@ -56,12 +116,5 @@ static func approach(
 			# objetivo, así que no hace falta seguir ampliando.
 			break
 	if best_cell < 0:
-		return false
-	var path := state.pathfinder.find_path(start_cell, best_cell)
-	if path.is_empty():
-		return false
-	entity.path = path
-	entity.path_index = 1 if path.size() > 1 else 0
-	if entity.path_index >= entity.path.size():
-		entity.clear_path()
-	return true
+		return empty
+	return state.pathfinder.find_path(start_cell, best_cell)

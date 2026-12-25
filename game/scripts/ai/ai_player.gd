@@ -16,6 +16,7 @@ extends RefCounted
 const COMMAND_DELAY_TICKS: int = 2
 const MAX_GATHER_ORDERS: int = 4
 const MAX_ATTACK_ORDERS: int = 12
+const MAX_REACH_CHECKS: int = 4
 const MAX_SCOUT_ORDERS: int = 1
 const DEFAULT_DIFFICULTY: StringName = &"normal"
 
@@ -687,9 +688,12 @@ func _collect_era_order(
 # --- Militar y exploración ------------------------------------------------
 
 
+## Enemigo visible más cercano al que la unidad puede llegar. Un objetivo sin
+## ruta se descarta: antes la IA lo elegía igual y la unidad se quedaba parada
+## para siempre con la orden de ataque. Solo se comprueban los MAX_REACH_CHECKS
+## más cercanos para que el coste por decisión siga acotado.
 func _visible_enemy(state: GameState, from: SimEntity) -> SimEntity:
-	var best: SimEntity = null
-	var best_distance := 0
+	var candidates: Array = []
 	for entity_id: int in state.sorted_entity_ids():
 		var target: SimEntity = state.entities[entity_id]
 		if not _is_enemy(state, target):
@@ -697,13 +701,19 @@ func _visible_enemy(state: GameState, from: SimEntity) -> SimEntity:
 		var cell := _entity_cell(state, target)
 		if cell < 0 or not state.is_visible_to(player_id, cell):
 			continue
-		var distance := _distance_sq(from, target)
-		if best == null or distance < best_distance or (
-			distance == best_distance and target.id < best.id
-		):
-			best = target
-			best_distance = distance
-	return best
+		candidates.append([_distance_sq(from, target), target.id])
+	candidates.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
+	)
+	var checks := 0
+	for pair: Array in candidates:
+		if checks >= MAX_REACH_CHECKS:
+			break
+		checks += 1
+		var target: SimEntity = state.entities[pair[1]]
+		if PathHelper.can_reach(state, from, target):
+			return target
+	return null
 
 
 func _collect_attack_orders(state: GameState, units: Array, commands: Array) -> void:
