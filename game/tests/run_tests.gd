@@ -44,6 +44,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_balance.gd"),
 	preload("res://tests/test_docs_guia.gd"),
 	preload("res://tests/test_spawn_ownership.gd"),
+	preload("res://tests/test_villager_carry.gd"),
 ]
 
 

@@ -37,8 +37,21 @@ func _effective_gather_ticks(state: GameState, entity: SimEntity, resource_kind:
 func _step_gather(state: GameState, entity: SimEntity) -> void:
 	var target: SimEntity = state.get_entity(entity.gather_target_id)
 	if target == null or target.resource_amount <= 0:
-		entity.clear_task()
+		# El nodo se agotó o desapareció. Si el aldeano ya lleva carga no se
+		# puede quedar parado con ella: antes se limpiaba la tarea y quedaba
+		# IDLE cargando, invisible para la IA y sin volver nunca a depositar,
+		# así que la economía perdía aldeanos para siempre. Ahora devuelve la
+		# carga y luego vuelve a estar disponible.
 		entity.clear_path()
+		if entity.is_carrying():
+			_start_return(state, entity)
+		else:
+			entity.clear_task()
+		return
+	if entity.carry_amount >= entity.carry_capacity:
+		# Carga ya completa (por ejemplo, tras una orden nueva sobre un aldeano
+		# que venía cargado): deposita antes de seguir recolectando.
+		_start_return(state, entity)
 		return
 	if _distance_squared(entity, target) > ADJACENT_RAW * ADJACENT_RAW:
 		if not entity.has_path():

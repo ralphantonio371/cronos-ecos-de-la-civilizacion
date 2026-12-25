@@ -278,8 +278,6 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 		if entity.task == SimEntity.Task.RETURN:
 			# Está volviendo con la carga: interrumpirlo perdería el viaje.
 			continue
-		if entity.carry_amount > 0:
-			continue
 		if entity.task == SimEntity.Task.GATHER:
 			var current: SimEntity = state.get_entity(entity.gather_target_id)
 			if current != null and current.is_alive() and current.resource_amount > 0:
