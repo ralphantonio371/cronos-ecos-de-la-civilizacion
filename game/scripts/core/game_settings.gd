@@ -11,6 +11,8 @@ const MIN_SCALE: float = 0.75
 const MAX_SCALE: float = 2.0
 const COLORBLIND_OFF: StringName = &"ninguno"
 const COLORBLIND_MODES := [&"ninguno", &"deuteranopia", &"protanopia", &"tritanopia"]
+const GRAPHICS_PRESET_DEFAULT: StringName = &"medium"
+const GRAPHICS_PRESETS := [&"low", &"medium", &"high", &"ultra"]
 
 ## Teclas por defecto de cada acción reasignable. El orden importa para la
 ## interfaz: se muestra tal cual.
@@ -75,9 +77,11 @@ const ERR_INVALID_KEY: int = -3
 ## dibujar, así que se guarda lo último aplicado y no lo que tenga abierto la
 ## pantalla de ajustes, que puede estar a medio editar.
 static var _active_colorblind_mode: StringName = COLORBLIND_OFF
+static var _active_graphics_preset: StringName = GRAPHICS_PRESET_DEFAULT
 
 var ui_scale: float = 1.0
 var colorblind_mode: StringName = COLORBLIND_OFF
+var graphics_preset: StringName = GRAPHICS_PRESET_DEFAULT
 var subtitles: bool = true
 var master_volume: int = 80
 var music_volume: int = 70
@@ -102,6 +106,7 @@ func _init() -> void:
 func reset() -> void:
 	ui_scale = 1.0
 	colorblind_mode = COLORBLIND_OFF
+	graphics_preset = GRAPHICS_PRESET_DEFAULT
 	subtitles = true
 	master_volume = 80
 	music_volume = 70
@@ -129,6 +134,7 @@ func apply() -> void:
 	_apply_volume(&"SFX", sfx_volume)
 	Locale.set_language(language)
 	_active_colorblind_mode = colorblind_mode
+	_active_graphics_preset = graphics_preset
 	apply_bindings()
 
 
@@ -203,6 +209,15 @@ static func active_colorblind_mode() -> StringName:
 	return _active_colorblind_mode
 
 
+static func active_graphics_preset() -> StringName:
+	return _active_graphics_preset
+
+
+static func graphics_preset_index(preset_name: StringName = _active_graphics_preset) -> int:
+	var idx := GRAPHICS_PRESETS.find(preset_name)
+	return idx if idx >= 0 else 1
+
+
 static func palette(mode: StringName) -> Dictionary:
 	return (PALETTES.get(mode, PALETTES[COLORBLIND_OFF]) as Dictionary).duplicate()
 
@@ -214,6 +229,7 @@ func to_dictionary() -> Dictionary:
 	return {
 		&"ui_scale": ui_scale,
 		&"colorblind_mode": String(colorblind_mode),
+		&"graphics_preset": String(graphics_preset),
 		&"subtitles": subtitles,
 		&"master_volume": master_volume,
 		&"music_volume": music_volume,
@@ -227,6 +243,7 @@ func save_to(path: String = FILE_PATH) -> bool:
 	var config := ConfigFile.new()
 	config.set_value("video", "ui_scale", ui_scale)
 	config.set_value("video", "colorblind_mode", String(colorblind_mode))
+	config.set_value("video", "graphics_preset", String(graphics_preset))
 	config.set_value("audio", "subtitles", subtitles)
 	config.set_value("audio", "master_volume", master_volume)
 	config.set_value("audio", "music_volume", music_volume)
@@ -247,6 +264,8 @@ func load_from(path: String = FILE_PATH) -> bool:
 	ui_scale = clamp_scale(float(config.get_value("video", "ui_scale", ui_scale)))
 	var mode := StringName(config.get_value("video", "colorblind_mode", String(colorblind_mode)))
 	colorblind_mode = mode if COLORBLIND_MODES.has(mode) else COLORBLIND_OFF
+	var preset := StringName(config.get_value("video", "graphics_preset", String(graphics_preset)))
+	graphics_preset = preset if GRAPHICS_PRESETS.has(preset) else GRAPHICS_PRESET_DEFAULT
 	subtitles = bool(config.get_value("audio", "subtitles", subtitles))
 	master_volume = clamp_volume(int(config.get_value("audio", "master_volume", master_volume)))
 	music_volume = clamp_volume(int(config.get_value("audio", "music_volume", music_volume)))
