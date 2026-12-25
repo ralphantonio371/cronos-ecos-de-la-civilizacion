@@ -1,7 +1,8 @@
 # Fase 14 — Cierre gráfico realista
 
-Estado: en curso. Instrucción de trabajo: `docs/29_prompt_fase_grafica.md`. Norma visual: `docs/17`.
-Presets y presupuestos: `docs/18`.
+Estado: en curso — entregados y verificados los pasos S1 a S7 del prompt; faltan S8, S9 y S10. Instrucción de
+trabajo: `docs/29_prompt_fase_grafica.md`. Norma visual: `docs/17`. Presets y presupuestos: `docs/18`. Revisión de
+todo lo entregado, con evidencia y medidas: `docs/progreso/fase_14_entregado.md`.
 
 Todo lo que sigue se midió en esta máquina con Godot 4.8 stable
 (`4.8.stable.official.6b1d9928d`, `/home/user/workspace/godot/Godot_v4.8-stable_linux.x86_64`) sobre el
@@ -433,10 +434,15 @@ xvfb-run -a godot --path game --rendering-driver opengl3 \
 | Toma | Brillo medio | Desviación | Qué enseña |
 | --- | --- | --- | --- |
 | `s7_animacion.png` | 0,5014 | 0,0896 | Cuatro momentos del paso y dos del golpe, de perfil: pierna adelantada, brazo contrario y el empuje del golpe |
-| `s7_agua.png` | 0,3822 | 0,1051 | La costa con la playa mojada por la subida del agua y su orla de espuma |
+| `s7_agua.png` | 0,5671 | 0,1403 | La costa con la playa mojada por la subida del agua y su orla de espuma |
 
 Las figuras de la toma de animación van giradas tres cuartos hacia el lado del brazo que golpea. De frente el
 paso y el empuje se acortan y no se distingue si el brazo sube, baja o empuja.
+
+La toma de agua se reencuadró en la revisión de cierre: la cámara anterior metía una roca de decoración pegada al
+objetivo y se veía como un manchón gris borroso en la esquina que no dejaba juzgar ni la orla de espuma ni la
+playa. La cámara nueva mira desde más cerca y más baja, con el agua en el primer plano, y la medida cambió de
+0,3822 a 0,5671 de brillo medio por eso, no por un cambio en el agua.
 
 ### Pruebas
 

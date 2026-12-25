@@ -1,0 +1,109 @@
+# Fase 14 — Estado verificado de lo entregado
+
+Qué es este documento: la revisión de cierre de **todo lo entregado hasta ahora** de la fase 14, paso por paso,
+con su evidencia medida y con lo que falta dicho sin adornos. El detalle de cómo se hizo cada paso está en
+`docs/progreso/fase_14.md`. La instrucción de trabajo es `docs/29_prompt_fase_grafica.md`.
+
+Todo lo que sigue se midió en esta máquina con Godot 4.8 stable
+(`4.8.stable.official.6b1d9928d`) sobre el proyecto de `game/`, **sin GPU**: el render se ejecuta con
+`--rendering-driver opengl3` sobre `xvfb-run`, con Mesa llvmpipe. Es renderizado por software y así se declara; en
+este documento no hay ni un número que sea un FPS de GPU real.
+
+## Alcance: siete de los diez pasos del prompt
+
+El prompt de la fase tiene diez pasos (S1 a S10). Están entregados y verificados **los siete primeros**; los tres
+últimos no están hechos y se detallan al final, en «Lo que falta de la fase». Los pasos del prompt S6 se partieron
+en tres entregas en el diario (`S6`, `S7` y `S8` de `docs/progreso/fase_14.md`) porque el trabajo daba para tres
+commits; la iluminación es el paso S7 del prompt y va como `S9` en el diario.
+
+| Paso del prompt | Entrega en el diario | Qué quedó hecho | Evidencia | Medida | Estado |
+| --- | --- | --- | --- | --- | --- |
+| S1 | S1 | Norma visual escrita y conflicto documental resuelto: una sola definición de la dirección visual | `docs/17_direccion_visual_realista.md` | — | Cerrado |
+| S2 | S2 | Validador de assets, manifiesto del arte y herramienta de línea de comandos; cada pieza con receta, semilla y licencia | `game/scripts/presentation/asset_validator.gd`, `asset_manifest.gd`, `game/scripts/tools/validate_assets.gd`, `docs/creditos_assets.md` | 28 entradas, `RESULTADO: OK — todo el arte cumple la norma`, 149,3 MB estimados en preset alto | Cerrado |
+| S3 | S3 | Materiales PBR generados por código: albedo, normal, rugosidad y oclusión por material | `docs/capturas/fase_14/s3_materiales.png` | brillo 0,3849, desviación 0,1671 | Cerrado |
+| S4 | S4 | Terreno con splatmapping, con antes y después sobre el mismo mapa | `s4_terreno.png`, `s4_terreno_antes.png`, `s4_terreno_despues.png`, `s4_terreno_cerca.png`, `s4_materiales.png` | brillo 0,3273, desviación 0,1251 | Cerrado |
+| S5 | S5 | Agua con oleaje por tick y vegetación con viento | `s5_agua.png`, `s5_vegetacion.png` | agua 0,3815 / 0,1041 · vegetación 0,3998 / 0,0992 | Cerrado |
+| S6 | S6, S7 y S8 | Figura humana en los cinco roles, cuerpo articulado con paso y golpe, caballo y jinete, máquina de asedio con ruedas y brazo, costa que sube a la playa y banderín ondeando en los edificios | `s6_unidades.png`, `s6_agua.png`, `s6_vegetacion.png`, `s6_decoracion.png`, `s7_animacion.png`, `s7_agua.png`, `s7_vegetacion.png`, `s8_animacion_roles.png`, `s8_banderin.png` | unidades 0,5053 · agua 0,5671 · vegetación 0,3944 · decoración 0,4965 · animación 0,5014 · roles 0,4912 · banderín 0,4793 | Cerrado |
+| S7 | S9 | Iluminación, atmósfera y postproceso: ciclo de día atado al tick, cielo según hora y tiempo, sombra suave y postproceso suave por preset, atmósfera de la era aplicada de verdad | `s9_amanecer.png`, `s9_mediodia.png`, `s9_atardecer.png`, `s9_noche.png`, `s9_lluvia.png` | 0,3418 · 0,5717 · 0,2961 · 0,1023 · 0,5392 | Cerrado |
+| S8 | — | Efectos, destrucción y persistencia | — | — | **No hecho** |
+| S9 | — | Legibilidad, accesibilidad y HUD sobre el arte nuevo | — | — | **No hecho** |
+| S10 | — | Cierre documental y verificación final de la fase | — | — | **No hecho** |
+
+Las 22 capturas viven en `docs/capturas/fase_14/`, todas generadas por el propio juego con
+`game/scripts/tools/capture_graphics.gd`. Ninguna está retocada a mano.
+
+## Verificación de la revisión de cierre
+
+Medido el 25 de diciembre de 2026 con los comandos de la última sección:
+
+- Suite completa: **2410 comprobaciones, 0 fallos, 102410 ms**.
+- Arquitectura: **OK — sin violaciones arquitectónicas** sobre los 16 archivos de `res://scripts/sim`.
+- Auditoría de siluetas: **OK**. Unidades con geometría real: 15 de 15. Peor solape de roles en la era 12: 0,661
+  entre infantería y arquero, con límite 0,80.
+- Validador de assets: **28 entradas, `RESULTADO: OK — todo el arte cumple la norma`**.
+- Banco de render por software, caso `unidades` sin LOD con 400 objetos: **472,30 ms por cuadro**.
+
+## Qué se corrigió en esta revisión
+
+Se revisaron las 22 capturas una por una buscando defectos, no impresiones. Resultado: un defecto real, y estaba
+en el encuadre de una toma, no en el motor. La captura de agua de S7 metía una roca de decoración pegada al
+objetivo y se veía como un manchón gris borroso en la esquina, que impedía juzgar la orla de espuma y la playa.
+La cámara se reencuadró —más cerca y más baja, con el agua en el primer plano— y la toma se volvió a medir: su
+brillo medio pasa de 0,3822 a 0,5671 por el encuadre nuevo, no por un cambio en el agua. Está anotado en
+`docs/progreso/fase_14.md` junto a la tabla de esa entrega.
+
+El borde azul claro que se ve en el contorno de la isla en las tomas amplias no es un defecto: es la orla de
+espuma del agua en el borde del mapa vista en escorzo, la misma que rodea el lago, y ya estaba en las capturas
+que diste por buenas.
+
+## Lo que esta máquina no puede cerrar
+
+No es trabajo a medias: es lo que no se puede medir ni ver sin hardware que aquí no hay, o decisiones de diseño
+ya tomadas y documentadas. Se dice para que nadie confunda «no verificado» con «hecho».
+
+- **Sin GPU no hay FPS real.** Los 472,30 ms por cuadro del banco son llvmpipe dibujando por software. Ningún
+  número de este proyecto afirma qué rendimiento tendrá en una tarjeta gráfica de verdad.
+- **Niebla volumétrica y SDFGI/SSIL no se pueden ver aquí.** El renderizador de compatibilidad no los tiene. Están
+  configurados en los presets Alto y Ultra y no hay captura que los enseñe.
+- **El coste en GPU de la sombra suave no se puede medir aquí.** Está configurada por preset con sus valores; su
+  precio en una GPU real queda por medir en una máquina que tenga una.
+- **No hay partículas de lluvia.** La precipitación es un número que mueve la niebla y apaga el sol, y en la toma de
+  lluvia se ve cielo cubierto y luz plana, no gotas. Las partículas y los efectos entran en el paso S8 del prompt,
+  que no está hecho.
+- **La noche y la duración del día son estilizadas.** El ambiente sube de noche más de lo que subiría en la
+  realidad, porque la prioridad era que el mapa se pudiera jugar, y el día dura doce minutos de partida porque no
+  depende de ninguna fecha del juego.
+- **La fidelidad artística tiene el techo del proyecto.** No hay ni una malla importada ni una textura de artista:
+  todo sale de primitivas y de texturas generadas por código, que es la norma del proyecto. La figura humana se lee
+  como figura humana articulada, no como un modelo escaneado.
+
+## Lo que falta de la fase
+
+Los tres pasos que quedan, tal como los define `docs/29_prompt_fase_grafica.md`:
+
+- **S8 — Efectos, destrucción y persistencia.** Fuego y humo al arder edificios, polvo al derrumbarse, impactos y
+  cráteres, ceniza y huellas que persisten durante la partida con límite de decals y reciclado determinista, y
+  proyectiles visuales para arqueros y asedio. Todo reducible en Bajo sin perder información de juego y sin tocar
+  el estado de la simulación, con prueba de que no altera el hash de simulación.
+- **S9 — Legibilidad, accesibilidad y HUD sobre el arte nuevo.** Revisar todo el HUD sobre los fondos nuevos con
+  medición de contraste, mantener el modo daltónico, el escalado de interfaz y los subtítulos, y actualizar el
+  informe de accesibilidad sin regresiones.
+- **S10 — Cierre documental y verificación final.** Recorrido completo en `docs/progreso/fase_14.md`, actualización
+  de `docs/progreso/cierre_total.md`, `docs/estado_y_continuacion.md` y `README.md`, y la verificación completa
+  corrida una última vez.
+
+## Cómo comprobarlo
+
+```bash
+cd game
+godot --headless --path . --import
+godot --headless --path . --script res://tests/run_tests.gd
+godot --headless --path . --script res://scripts/tools/check_architecture.gd
+godot --headless --path . --script res://scripts/tools/audit_silhouette.gd
+godot --headless --path . --script res://scripts/tools/validate_assets.gd
+xvfb-run -a godot --path . --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=iluminacion --tick=7200 --nombre=s9_mediodia
+```
+
+La suite imprime `Comprobaciones: N | Fallos: N | Tiempo: X ms` y después `RESULTADO: OK`. Las capturas se escriben
+en `docs/capturas/fase_14/` y cada una imprime su brillo medio y su desviación.

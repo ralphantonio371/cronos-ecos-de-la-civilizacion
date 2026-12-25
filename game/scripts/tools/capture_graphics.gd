@@ -168,7 +168,10 @@ func _build_water() -> void:
 	# captura enseñe el agua en movimiento y no una lámina quieta.
 	water.update_from_tick(74)
 	var lake := _largest_water_center(map)
-	_add_camera(lake + Vector3(-6.0, 9.0, 14.0), lake + Vector3(0.0, 0.0, -1.0))
+	# Cámara un poco más cerca y más alta que en la primera versión: con la anterior
+	# entraba una roca de decoración pegada al objetivo y se veía como un manchón
+	# gris borroso en la esquina, que no dejaba juzgar el agua.
+	_add_camera(lake + Vector3(0.4, 4.6, 8.8), lake + Vector3(0.0, 0.3, -1.4))
 
 
 func _build_vegetation() -> void:
