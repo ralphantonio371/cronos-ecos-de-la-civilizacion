@@ -1,21 +1,70 @@
 class_name GraphicsQuality
 extends RefCounted
 
-## Base de presentación disponible con Godot 4.8 oficial. No usa el fork
-## Mariner, no carga assets externos y no convierte la escena en fotorrealista:
-## solo activa efectos de entorno conservadores sobre la dirección visual
-## vigente. La simulación no depende de este módulo.
+## Base de presentación para Godot 4.8 oficial alineada con la dirección visual
+## realista y escalable de docs/17_direccion_visual_realista.md (bloques 3–5 de
+## docs/27_prompt_cierre_total.md). Prioriza eficiencia en equipos de 8–16 GB de
+## RAM y 2–4 GB de VRAM. La simulación no depende de este módulo.
 
 enum Preset {
 	LOW,
 	MEDIUM,
 	HIGH,
+	ULTRA,
 }
 
 const PRESET_NAMES := {
 	Preset.LOW: &"low",
 	Preset.MEDIUM: &"medium",
 	Preset.HIGH: &"high",
+	Preset.ULTRA: &"ultra",
+}
+
+const PRESET_SPECS := {
+	Preset.LOW: {
+		&"target_resolution": Vector2i(1280, 720),
+		&"target_fps": 30,
+		&"ram_budget_gb": 8,
+		&"vram_budget_mb": 1536,
+		&"render_scale": 0.75,
+		&"shadow_cascades": 1,
+		&"gi_mode": &"ssao",
+		&"vegetation_density": 0.35,
+		&"aa_mode": &"none",
+	},
+	Preset.MEDIUM: {
+		&"target_resolution": Vector2i(1920, 1080),
+		&"target_fps": 60,
+		&"ram_budget_gb": 8,
+		&"vram_budget_mb": 2048,
+		&"render_scale": 1.0,
+		&"shadow_cascades": 2,
+		&"gi_mode": &"ssao_ssil",
+		&"vegetation_density": 0.65,
+		&"aa_mode": &"msaa_2x",
+	},
+	Preset.HIGH: {
+		&"target_resolution": Vector2i(2560, 1440),
+		&"target_fps": 60,
+		&"ram_budget_gb": 16,
+		&"vram_budget_mb": 3584,
+		&"render_scale": 1.0,
+		&"shadow_cascades": 4,
+		&"gi_mode": &"sdfgi",
+		&"vegetation_density": 0.85,
+		&"aa_mode": &"taa",
+	},
+	Preset.ULTRA: {
+		&"target_resolution": Vector2i(2560, 1440),
+		&"target_fps": 60,
+		&"ram_budget_gb": 16,
+		&"vram_budget_mb": 4096,
+		&"render_scale": 1.0,
+		&"shadow_cascades": 4,
+		&"gi_mode": &"sdfgi",
+		&"vegetation_density": 1.0,
+		&"aa_mode": &"taa_msaa_2x",
+	},
 }
 
 
@@ -23,68 +72,107 @@ static func preset_name(preset: int) -> StringName:
 	return PRESET_NAMES.get(preset, &"high") as StringName
 
 
+static func preset_spec(preset: int) -> Dictionary:
+	var clamped_preset := clampi(preset, Preset.LOW, Preset.ULTRA)
+	return (PRESET_SPECS[clamped_preset] as Dictionary).duplicate()
+
+
 static func apply_to_environment(environment: Environment, preset: int = Preset.HIGH) -> void:
 	if environment == null:
 		return
-	var clamped_preset := clampi(preset, Preset.LOW, Preset.HIGH)
+	var clamped_preset := clampi(preset, Preset.LOW, Preset.ULTRA)
 
-	# Oclusión y luz indirecta: asientan unidades y edificios sobre el terreno
-	# sin cambiar la geometría ni la lectura de los colores de bando.
-	if clamped_preset == Preset.LOW:
-		environment.ssao_enabled = false
-		environment.ssil_enabled = false
-		environment.glow_enabled = false
-		environment.fog_enabled = false
-		environment.adjustment_enabled = true
-		environment.adjustment_brightness = 1.0
-		environment.adjustment_contrast = 1.02
-		environment.adjustment_saturation = 1.0
-		return
-
+	# Oclusión ambiental (SSAO) activa en todos los presets para asentar
+	# unidades y edificios sobre el terreno sin coste excesivo de VRAM.
 	environment.ssao_enabled = true
-	environment.ssao_radius = 1.1
-	environment.ssao_intensity = 0.85 if clamped_preset == Preset.MEDIUM else 1.15
+	environment.ssao_radius = 1.0 if clamped_preset == Preset.LOW else 1.1
+	match clamped_preset:
+		Preset.LOW:
+			environment.ssao_intensity = 0.70
+			environment.ssao_detail = 0.25
+		Preset.MEDIUM:
+			environment.ssao_intensity = 0.90
+			environment.ssao_detail = 0.35
+		Preset.HIGH:
+			environment.ssao_intensity = 1.15
+			environment.ssao_detail = 0.45
+		Preset.ULTRA:
+			environment.ssao_intensity = 1.25
+			environment.ssao_detail = 0.55
 	environment.ssao_power = 1.35
-	environment.ssao_detail = 0.35 if clamped_preset == Preset.MEDIUM else 0.45
 	environment.ssao_light_affect = 0.08
 
-	if clamped_preset == Preset.HIGH:
-		environment.ssil_enabled = true
-		environment.ssil_radius = 3.5
-		environment.ssil_intensity = 0.65
+	# Luz indirecta de pantalla (SSIL) a partir de Medio; SDFGI en Alto/Ultra
+	# (desactivado en Bajo/Medio para respetar equipos de 2 GB de VRAM).
+	environment.ssil_enabled = clamped_preset >= Preset.MEDIUM
+	if environment.ssil_enabled:
+		environment.ssil_radius = 3.0 if clamped_preset == Preset.MEDIUM else 3.5
+		environment.ssil_intensity = 0.50 if clamped_preset == Preset.MEDIUM else 0.65
 		environment.ssil_sharpness = 0.85
 		environment.ssil_normal_rejection = 1.0
-	else:
-		environment.ssil_enabled = false
+
+	environment.sdfgi_enabled = clamped_preset >= Preset.HIGH
 
 	# Brillo contenido para no perder contraste en la interfaz ni en los bandos.
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.25 if clamped_preset == Preset.MEDIUM else 0.35
-	environment.glow_strength = 1.0
-	environment.glow_bloom = 0.03 if clamped_preset == Preset.MEDIUM else 0.04
-	environment.glow_hdr_threshold = 1.1
+	environment.glow_enabled = clamped_preset >= Preset.MEDIUM
+	if environment.glow_enabled:
+		environment.glow_intensity = 0.25 if clamped_preset == Preset.MEDIUM else 0.35
+		environment.glow_strength = 1.0
+		environment.glow_bloom = 0.03 if clamped_preset == Preset.MEDIUM else 0.04
+		environment.glow_hdr_threshold = 1.1
 
 	# Niebla de profundidad suave: da atmósfera sin ocultar siluetas lejanas.
-	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.62, 0.72, 0.82)
-	environment.fog_light_energy = 0.55
-	environment.fog_density = 0.0012 if clamped_preset == Preset.MEDIUM else 0.0015
-	environment.fog_sky_affect = 0.15
-	environment.fog_aerial_perspective = 0.15 if clamped_preset == Preset.MEDIUM else 0.25
+	environment.fog_enabled = clamped_preset >= Preset.MEDIUM
+	if environment.fog_enabled:
+		environment.fog_light_color = Color(0.62, 0.72, 0.82)
+		environment.fog_light_energy = 0.55
+		environment.fog_density = 0.0012 if clamped_preset == Preset.MEDIUM else 0.0015
+		environment.fog_sky_affect = 0.15
+		environment.fog_aerial_perspective = 0.15 if clamped_preset == Preset.MEDIUM else 0.25
 
-	# Ajuste final moderado; el tono filmic y la exposición siguen siendo los
-	# actuales para no alterar la paleta normativa de docs/08.
+	# Ajuste final moderado; el tono filmic se conserva para mantener la
+	# lectura y la paleta normativa de materiales.
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 1.0
-	environment.adjustment_contrast = 1.04
-	environment.adjustment_saturation = 1.03
+	environment.adjustment_contrast = 1.02 if clamped_preset == Preset.LOW else 1.04
+	environment.adjustment_saturation = 1.0 if clamped_preset == Preset.LOW else 1.03
 
 
 static func apply_to_light(sun: DirectionalLight3D, preset: int = Preset.HIGH) -> void:
 	if sun == null:
 		return
-	var clamped_preset := clampi(preset, Preset.LOW, Preset.HIGH)
-	sun.shadow_enabled = clamped_preset != Preset.LOW
+	var clamped_preset := clampi(preset, Preset.LOW, Preset.ULTRA)
+	sun.shadow_enabled = true
+	match clamped_preset:
+		Preset.LOW:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		Preset.MEDIUM:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		_:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+
+
+static func apply_to_viewport(viewport: Viewport, preset: int = Preset.HIGH) -> void:
+	if viewport == null:
+		return
+	var clamped_preset := clampi(preset, Preset.LOW, Preset.ULTRA)
+	match clamped_preset:
+		Preset.LOW:
+			viewport.scaling_3d_scale = 0.75
+			viewport.msaa_3d = Viewport.MSAA_DISABLED
+			viewport.use_taa = false
+		Preset.MEDIUM:
+			viewport.scaling_3d_scale = 1.0
+			viewport.msaa_3d = Viewport.MSAA_2X
+			viewport.use_taa = false
+		Preset.HIGH:
+			viewport.scaling_3d_scale = 1.0
+			viewport.msaa_3d = Viewport.MSAA_DISABLED
+			viewport.use_taa = true
+		Preset.ULTRA:
+			viewport.scaling_3d_scale = 1.0
+			viewport.msaa_3d = Viewport.MSAA_2X
+			viewport.use_taa = true
 
 
 static func apply_era_atmosphere(
@@ -95,13 +183,13 @@ static func apply_era_atmosphere(
 ) -> void:
 	apply_to_environment(environment, preset)
 	apply_to_light(sun, preset)
-	var clamped_preset := clampi(preset, Preset.LOW, Preset.HIGH)
+	var clamped_preset := clampi(preset, Preset.LOW, Preset.ULTRA)
 	if sun != null:
 		if era_style.has(&"sun_color"):
 			sun.light_color = era_style[&"sun_color"] as Color
 		if era_style.has(&"sun_energy"):
 			sun.light_energy = float(era_style[&"sun_energy"])
-	if environment != null and clamped_preset != Preset.LOW and era_style.has(&"fog_density"):
+	if environment != null and clamped_preset >= Preset.MEDIUM and era_style.has(&"fog_density"):
 		var raw_density := clampf(float(era_style[&"fog_density"]), 0.0, 0.05)
 		var fog_scale := 0.10 if clamped_preset == Preset.MEDIUM else 0.15
 		environment.fog_density = maxf(0.0005, raw_density * fog_scale)
