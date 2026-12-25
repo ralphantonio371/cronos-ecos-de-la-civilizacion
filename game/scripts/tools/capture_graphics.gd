@@ -142,7 +142,14 @@ func _build_water() -> void:
 	var terrain := TerrainView.new()
 	_root.add_child(terrain)
 	terrain.build(map)
-	_add_camera(Vector3(24.0, 34.0, 58.0), Vector3(24.0, 0.0, 28.0))
+	var water := WaterView.new()
+	_root.add_child(water)
+	water.build(map)
+	# El tick es de presentación: aquí se adelanta el tiempo de ola para que la
+	# captura enseñe el agua en movimiento y no una lámina quieta.
+	water.update_from_tick(74)
+	var lake := _largest_water_center(map)
+	_add_camera(lake + Vector3(-6.0, 9.0, 14.0), lake + Vector3(0.0, 0.0, -1.0))
 
 
 func _build_vegetation() -> void:
@@ -150,10 +157,49 @@ func _build_vegetation() -> void:
 	var terrain := TerrainView.new()
 	_root.add_child(terrain)
 	terrain.build(map)
+	var water := WaterView.new()
+	_root.add_child(water)
+	water.build(map)
 	var scenery := SceneryField.new()
 	_root.add_child(scenery)
 	scenery.setup(map, 3, 99, 1.0)
-	_add_camera(Vector3(24.0, 26.0, 54.0), Vector3(24.0, 0.0, 28.0))
+	scenery.update_wind_from_tick(74)
+	var meadow := _largest_water_center(map)
+	_add_camera(meadow + Vector3(-4.0, 6.0, 11.0), meadow + Vector3(0.0, 0.0, 2.0))
+
+
+func _largest_water_center(map: MapDef) -> Vector3:
+	## Centro del lago más grande del mapa: sin esto la cámara puede acabar
+	## mirando hierba y la captura no enseña el agua.
+	var best := Vector3.ZERO
+	var best_size := 0
+	var visited := PackedByteArray()
+	visited.resize(map.cell_count())
+	for cell: int in range(map.cell_count()):
+		if visited[cell] == 1 or map.terrain[cell] != MapDef.Terrain.AGUA:
+			continue
+		var queue: Array[int] = [cell]
+		visited[cell] = 1
+		var sum := Vector2.ZERO
+		var size := 0
+		while not queue.is_empty():
+			var current: int = queue.pop_back()
+			sum += Vector2(float(map.cell_x(current)), float(map.cell_y(current)))
+			size += 1
+			for offset: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var x := map.cell_x(current) + offset.x
+				var y := map.cell_y(current) + offset.y
+				if not map.in_bounds(x, y):
+					continue
+				var next := map.index(x, y)
+				if visited[next] == 1 or map.terrain[next] != MapDef.Terrain.AGUA:
+					continue
+				visited[next] = 1
+				queue.append(next)
+		if size > best_size:
+			best_size = size
+			best = Vector3(sum.x / float(size), 0.0, sum.y / float(size))
+	return best
 
 
 func _process(_delta: float) -> bool:

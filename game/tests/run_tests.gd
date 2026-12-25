@@ -29,6 +29,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_graphics.gd"),
 	preload("res://tests/test_asset_validator.gd"),
 	preload("res://tests/test_terrain_view.gd"),
+	preload("res://tests/test_water_view.gd"),
 	preload("res://tests/test_cost_report.gd"),
 	preload("res://tests/test_locale.gd"),
 	preload("res://tests/test_build.gd"),

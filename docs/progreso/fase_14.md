@@ -206,3 +206,85 @@ Queda pendiente para más adelante, y se dice aquí porque se ve en la captura: 
 sigue siendo más ancha de lo que sería ideal y el terreno no tiene todavía formas de relieve grandes, porque
 las alturas por bioma son las mismas que antes. Ambas cosas pertenecen a la generación de mapa, no a la
 presentación, y no se tocan en esta fase para no alterar la simulación.
+
+## S5 — Agua y vegetación
+
+El agua deja de ser una lámina plana de color para pasar a una superficie con oleaje, transparencia por
+profundidad y espuma en la costa, y la vegetación se mueve con el viento. Las dos cosas se mueven con el tick
+de la partida, nunca con el reloj del sistema, así que dos clientes que ven el mismo tick ven el mismo oleaje y
+la misma hierba meciéndose.
+
+### Agua
+
+`game/scripts/presentation/water_view.gd` construye **una sola lámina** sobre todo el mapa, con los mismos
+vértices compartidos que el terreno. La primera versión levantaba un cuadro independiente por celda de agua y
+el resultado se veía exactamente como lo que era: un mosaico de cuadrados con el color cortado a escalones. Al
+compartir vértices, la cercanía a la orilla y la proporción de agua de cada vértice se interpolan entre celdas,
+y el borde del lago pasa a ser una franja continua que sigue la costa.
+
+- `shore_distance()` mide en celdas cuánto hay hasta la tierra firme, recortado a `MAX_SHORE_DISTANCE = 6`.
+  Es una función pura del mapa: el mismo mapa da siempre las mismas distancias, y por eso la espuma cae siempre
+  en el mismo sitio.
+- `game/shaders/water.gdshader` suma tres senos en el vértice para la ola y saca la normal de la derivada
+  analítica de esa misma suma, así que la luz responde al oleaje de verdad y no a una textura que se desplaza.
+  El color va de agua somera a agua profunda según la distancia a la orilla, el fresnel refleja el cielo en
+  horizontal y la espuma aparece en la costa y en las crestas.
+- La transparencia depende de la profundidad y del borde: en la orilla se ve el fondo, en el centro del lago el
+  agua tapa, y el borde se desvanece en vez de cortarse. Los fragmentos con alfa despreciable se descartan.
+
+### Vegetación
+
+`game/shaders/foliage.gdshader` mece cada adorno con una fase propia —`INSTANCE_CUSTOM.r`, sacada de un hash de
+su índice— de modo que la decoración no se mueve toda a la vez como un bloque. `SceneryField` pasa a usar
+`ShaderMaterial` y empuja el tiempo de viento desde el tick.
+
+### Medidas
+
+```
+MEDIDA s5_agua: brillo medio 0.3815, desviación 0.1041
+MEDIDA s5_vegetacion: brillo medio 0.3998, desviación 0.0992
+MEDIDA s5_vegetacion: alta frecuencia izquierda 0.01095, derecha 0.00814, relación 0.74
+viento: 4.50 en el tick 90, fuerza 0.18 en medio y 0.32 en ultra
+```
+
+Fuerza de la ola por preset: 0,04 en Bajo, 0,14 en Medio, 0,20 en Alto y 0,26 en Ultra. Fuerza del viento:
+0,06 / 0,18 / 0,26 / 0,32. En Bajo las dos cosas se quedan casi quietas porque el movimiento por vértice y el
+sombreado por píxel cuestan y no aportan a la lectura del mapa a esa calidad.
+
+### Evidencia visual
+
+```bash
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=agua --nombre=s5_agua
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=vegetacion --nombre=s5_vegetacion
+```
+
+- `s5_agua.png`: el lago del mapa de 48×48. El agua tiene gradiente de somero a profundo y la costa ya no está
+  dibujada a cuadros.
+- `s5_vegetacion.png`: el mismo mapa con la decoración y el viento. La hierba y las piedras se dibujan en dos
+  llamadas.
+
+### Pruebas
+
+`game/tests/test_water_view.gd` comprueba: que la lámina es una sola superficie, que los vértices se comparten
+entre celdas —que es lo que quita los escalones—, que todos los vértices están a la altura del agua y dentro del
+mapa, que la UV lleva distancia a la orilla y proporción de agua válidas, que la distancia a la orilla vale 1 en
+el borde del lago y 3 en su centro, que en mar abierto se recorta al máximo, que la fuerza de la ola crece con el
+preset y se recorta en los extremos, y que el oleaje depende solo del tick: mismo tick, mismo oleaje, y volver a
+un tick anterior devuelve exactamente el valor anterior. En `game/tests/test_models.gd` se añadió la misma
+comprobación para el viento de la decoración.
+
+Suite completa: **2201 comprobaciones, 0 fallos, 100667 ms**. Arquitectura: `OK — sin violaciones
+arquitectónicas`.
+
+### Lo que queda corto, dicho claro
+
+- La costa sigue cuantizada a la rejilla: el borde del agua avanza en pasos de una celda. Con vértices
+  compartidos el escalón es una cuesta y no un corte, pero a poca distancia todavía se ven los dientes de
+  sierra. Arreglarlo del todo pide una malla de agua con más resolución que el mapa de simulación, y eso es
+  trabajo aparte.
+- La espuma es discreta y las olas casi no se notan desde la cámara de juego; se ven sobre todo de cerca. El
+  agua se lee como agua, no como un charco de plástico, pero no es agua de mar con rompientes.
+- La vegetación es escasa y los árboles salen finos: la densidad por preset es la que ya estaba y la geometría
+  del adorno no se ha tocado en este paso, solo el material y el viento.

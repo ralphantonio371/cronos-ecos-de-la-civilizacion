@@ -15,6 +15,7 @@ static func run(t: TestContext) -> void:
 	_test_silhouettes(t)
 	_test_lod(t)
 	_test_scenery(t)
+	_test_scenery_wind(t)
 	_test_animation(t)
 
 
@@ -371,3 +372,40 @@ static func _test_animation(t: TestContext) -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/presentation/unit_animation.gd")
 	t.ok(not source.contains("Time."), "la animación no consulta el reloj del sistema")
 	t.ok(not source.contains("randf("), "la animación no usa azar global")
+
+
+static func _test_scenery_wind(t: TestContext) -> void:
+	t.begin("Modelos: el viento de la decoración lo empuja el tick")
+	var map := MapGenerator.generate(32, 32, 777)
+	var field := SceneryField.new()
+	field.setup(map, 3, 99)
+	t.eq(field.wind_time(), 0.0, "la decoración nace quieta")
+	field.update_wind_from_tick(90)
+	var first := field.wind_time()
+	t.ok(first > 0.0, "el tick mueve el viento (%.2f)" % first)
+	field.update_wind_from_tick(180)
+	t.ok(field.wind_time() > first, "otro tick da otro viento")
+	# Volver al mismo tick tiene que devolver exactamente el mismo viento: si
+	# dependiera del reloj, dos clientes verían la hierba moverse distinto.
+	field.update_wind_from_tick(90)
+	t.eq(field.wind_time(), first, "volver al mismo tick devuelve el mismo viento")
+	var low := SceneryField.wind_strength_for(GraphicsQuality.Preset.LOW)
+	var medium := SceneryField.wind_strength_for(GraphicsQuality.Preset.MEDIUM)
+	var high := SceneryField.wind_strength_for(GraphicsQuality.Preset.HIGH)
+	var ultra := SceneryField.wind_strength_for(GraphicsQuality.Preset.ULTRA)
+	t.ok(low < medium and medium < high and high < ultra, "más preset, más viento")
+	t.eq(
+		SceneryField.wind_strength_for(-3),
+		low,
+		"un preset por debajo del mínimo se recorta al más bajo"
+	)
+	t.eq(
+		SceneryField.wind_strength_for(42),
+		ultra,
+		"un preset por encima del máximo se recorta al más alto"
+	)
+	print(
+		"  viento: %.2f en el tick 90, fuerza %.2f en medio y %.2f en ultra"
+		% [first, medium, ultra]
+	)
+	field.free()

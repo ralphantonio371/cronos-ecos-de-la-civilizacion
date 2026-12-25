@@ -1,0 +1,83 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
+
+// Agua de río y costa. La ola se calcula en el vértice —suma de tres senos— y su
+// normal sale de la derivada analítica de esa misma suma, así que la luz responde
+// al oleaje de verdad y no a una textura que se mueve. La espuma aparece en la
+// costa, donde llega el dato de cercanía a tierra, y en las crestas.
+
+uniform vec4 shallow_color : source_color = vec4(0.14, 0.38, 0.46, 1.0);
+uniform vec4 deep_color : source_color = vec4(0.03, 0.10, 0.20, 1.0);
+uniform vec4 foam_color : source_color = vec4(0.86, 0.90, 0.92, 1.0);
+uniform vec3 sky_color : source_color = vec3(0.52, 0.66, 0.82);
+
+// Tiempo de presentación en segundos de juego: lo empuja el tick de la partida,
+// nunca el reloj del sistema, para que el agua no se desfase entre clientes.
+uniform float wave_time = 0.0;
+uniform float wave_scale = 0.55;
+uniform float wave_strength = 0.10;
+uniform float wave_speed = 1.1;
+// Ancho de la franja de espuma, en fracción de cinco celdas de costa.
+uniform float foam_reach = 0.12;
+
+varying vec2 shore_data;
+varying vec3 world_position;
+varying float crest;
+
+float wave_height(vec2 point, float time) {
+	float first = sin(point.x * 1.7 + time * 1.3) * 0.55;
+	float second = sin(point.y * 1.1 - time * 0.9) * 0.30;
+	float third = sin((point.x + point.y) * 2.3 + time * 1.7) * 0.15;
+	return first + second + third;
+}
+
+void vertex() {
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	shore_data = UV;
+	vec2 point = world_position.xz * wave_scale;
+	float time = wave_time * wave_speed;
+	float height = wave_height(point, time);
+	VERTEX.y += height * wave_strength;
+	// Derivada analítica de la suma de senos: la normal sigue al oleaje.
+	float delta = 0.05;
+	float dx = (
+		wave_height(point + vec2(delta, 0.0), time) - wave_height(point - vec2(delta, 0.0), time)
+	) / (2.0 * delta);
+	float dz = (
+		wave_height(point + vec2(0.0, delta), time) - wave_height(point - vec2(0.0, delta), time)
+	) / (2.0 * delta);
+	NORMAL = normalize(vec3(-dx * wave_strength * wave_scale * 3.0, 1.0, -dz * wave_strength * wave_scale * 3.0));
+	crest = clamp(height * 0.5 + 0.5, 0.0, 1.0);
+}
+
+void fragment() {
+	// shore_data.x son las celdas hasta la orilla —interpoladas, así que la costa
+	// es una franja continua— y shore_data.y la proporción del vértice que es
+	// agua, que se usa para desvanecer el borde en vez de cortarlo en escalones.
+	float shore_cells = max(shore_data.x, 0.0);
+	float coverage = clamp(shore_data.y, 0.0, 1.0);
+	float depth = clamp(shore_cells / 3.5, 0.0, 1.0);
+	vec3 water = mix(shallow_color.rgb, deep_color.rgb, smoothstep(0.0, 0.6, depth));
+
+	// Fresnel: el agua refleja el cielo casi en horizontal y casi nada en picado.
+	float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float fresnel = pow(1.0 - facing, 3.0);
+	water = mix(water, sky_color, fresnel * 0.5);
+
+	// Espuma: una orla en la costa y algo en las crestas altas, con borde suave.
+	float coast_foam = 1.0 - smoothstep(0.15, 1.7, shore_cells);
+	float crest_foam = smoothstep(0.72, 1.0, crest) * 0.3;
+	float foam = clamp(coast_foam + crest_foam, 0.0, 1.0);
+
+	ALBEDO = mix(water, foam_color.rgb, foam * 0.7);
+	ROUGHNESS = mix(0.06, 0.55, foam);
+	METALLIC = 0.05;
+	SPECULAR = 0.65;
+	// Transparencia: en la orilla se ve el fondo, en el centro del lago el agua
+	// tapa; el borde se desvanece con la proporción de agua del vértice.
+	float body = mix(0.55, 0.93, depth) + foam * 0.3;
+	ALPHA = clamp(body * smoothstep(0.0, 0.75, coverage), 0.0, 1.0);
+	if (ALPHA < 0.01) {
+		discard;
+	}
+}
