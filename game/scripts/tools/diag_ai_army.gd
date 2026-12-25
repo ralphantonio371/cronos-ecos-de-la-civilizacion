@@ -97,11 +97,66 @@ func _per_player_summary(state: GameState, brains: Dictionary) -> String:
 				villagers += 1
 			elif entity.attack > 0:
 				military += 1
+		var attacking := 0
+		var moving := 0
+		var idle := 0
+		var hp_sum := 0
+		var nearest := 1 << 30
+		var targets_buildings := 0
+		for entity_id: int in state.sorted_entity_ids():
+			var unit: SimEntity = state.entities[entity_id]
+			if unit.owner_id != player_id or not unit.is_alive() or unit.is_building:
+				continue
+			if unit.attack <= 0:
+				continue
+			var def := GameData.unit(unit.type_id)
+			if def != null and def.can_gather:
+				continue
+			if unit.task == SimEntity.Task.ATTACK:
+				attacking += 1
+				hp_sum += unit.hp
+				var target: SimEntity = state.get_entity(unit.attack_target_id)
+				if target != null and target.is_alive():
+					var dx := target.position.x.raw - unit.position.x.raw
+					var dy := target.position.y.raw - unit.position.y.raw
+					var dist := int(sqrt(float(dx * dx + dy * dy)))
+					if dist < nearest:
+						nearest = dist
+					if target.is_building:
+						targets_buildings += 1
+			elif unit.has_path():
+				moving += 1
+			elif unit.task == SimEntity.Task.IDLE:
+				idle += 1
+		var probe_path := -1
+		if state.pathfinder != null and state.map != null:
+			for entity_id: int in state.sorted_entity_ids():
+				var unit: SimEntity = state.entities[entity_id]
+				if unit.owner_id != player_id or not unit.is_alive() or unit.is_building:
+					continue
+				if unit.task != SimEntity.Task.ATTACK:
+					continue
+				var target: SimEntity = state.get_entity(unit.attack_target_id)
+				if target == null or not target.is_alive():
+					continue
+				var a := state.map.cell_at_raw(unit.position.x.raw, unit.position.y.raw)
+				var b := state.map.cell_at_raw(target.position.x.raw, target.position.y.raw)
+				if a >= 0 and b >= 0:
+					probe_path = state.pathfinder.find_path(a, b).size()
+				break
+		var visible_enemies := 0
+		for entity_id: int in state.sorted_entity_ids():
+			var other: SimEntity = state.entities[entity_id]
+			if other.owner_id == player_id or not other.is_alive():
+				continue
+			var cell := state.map.cell_at_raw(other.position.x.raw, other.position.y.raw) if state.map != null else -1
+			if cell >= 0 and state.is_visible_to(player_id, cell):
+				visible_enemies += 1
 		var probe := AIPlayer.new()
 		probe.setup(player_id, &"normal")
 		var would: int = probe.decide(state).size()
 		parts.append(
-			"J%d(v=%d,m=%d,pob=%d/%d,cola=%d,edif=%d,decidiria=%d,mil=%s)"
+			"J%d(v=%d,m=%d,pob=%d/%d,cola=%d,edif=%d,decidiria=%d,atk=%d,mov=%d,par=%d,ven=%d,hp=%d,dmin=%d,tged=%d,cam=%d,mil=%s)"
 			% [
 				player_id,
 				villagers,
@@ -111,6 +166,14 @@ func _per_player_summary(state: GameState, brains: Dictionary) -> String:
 				player.production.size(),
 				buildings,
 				would,
+				attacking,
+				moving,
+				idle,
+				visible_enemies,
+				hp_sum,
+				nearest,
+				targets_buildings,
+				probe_path,
 				_military_probe(state, player),
 			]
 		)

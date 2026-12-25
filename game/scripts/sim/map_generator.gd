@@ -157,16 +157,34 @@ static func _carve_corridor(
 			best_cell = candidate
 	var goal_x := map.cell_x(best_cell)
 	var goal_y := map.cell_y(best_cell)
+	## El corredor se abre con tres celdas de ancho. Medido: con una sola celda,
+	## las entidades que se colocan al montar la partida (árboles, minas,
+	## edificios) lo sellaban y los dos bandos quedaban incomunicados en 2 de 8
+	## semillas, con lo que la partida no podía resolverse nunca.
 	var x := start_x
 	while x != goal_x:
-		map.set_cell(x, start_y, MapDef.Terrain.HIERBA, true)
+		_carve_column(map, x, start_y)
 		x += signi(goal_x - x)
-	map.set_cell(goal_x, start_y, MapDef.Terrain.HIERBA, true)
+	_carve_column(map, goal_x, start_y)
 	var y := start_y
 	while y != goal_y:
-		map.set_cell(goal_x, y, MapDef.Terrain.HIERBA, true)
+		_carve_row(map, goal_x, y)
 		y += signi(goal_y - y)
-	map.set_cell(goal_x, goal_y, MapDef.Terrain.HIERBA, true)
+	_carve_row(map, goal_x, goal_y)
+
+
+static func _carve_column(map: MapDef, x: int, center_y: int) -> void:
+	for offset: int in range(-1, 2):
+		var y := center_y + offset
+		if map.in_bounds(x, y):
+			map.set_cell(x, y, MapDef.Terrain.HIERBA, true)
+
+
+static func _carve_row(map: MapDef, center_x: int, y: int) -> void:
+	for offset: int in range(-1, 2):
+		var x := center_x + offset
+		if map.in_bounds(x, y):
+			map.set_cell(x, y, MapDef.Terrain.HIERBA, true)
 
 
 static func _walkable_components(map: MapDef) -> Array:
