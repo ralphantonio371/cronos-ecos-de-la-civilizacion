@@ -6,7 +6,7 @@ cerrado, bloqueado.
 
 | Bloque | Estado | Evidencia | Commit |
 |---|---|---|---|
-| A — Partidas que se resuelven y balance | en curso | Dos defectos de IA corregidos y medidos: primer ataque en el tick 9531 y 7 bajas en 20000 ticks; sin eliminación todavía. Ver `fase_13.md` | `0d7bc0d` |
+| A — Partidas que se resuelven y balance | en curso | Tres defectos corregidos: aldeanos, ejército y tope de ejército al ahorrar era. Ataques en el tick 4311; sin eliminación. Bloqueo medido: unidades atacan objetivos sin ruta alcanzable. Ver `fase_13.md` | `29a5c10` |
 | B — Rendimiento medido y presupuestos | pendiente | Sin GPU en el entorno; procedimiento por documentar | — |
 | C — Resolución, ventana y presets | pendiente | No existe ningún control hoy: viewport fijo 1920×1080 | — |
 | D — Dirección visual realista y pipeline | pendiente | Arte generado por código, sin assets externos | — |

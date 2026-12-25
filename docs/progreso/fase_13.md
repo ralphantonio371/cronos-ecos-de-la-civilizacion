@@ -360,6 +360,38 @@ comprobaciones con `militar=2`; con la corrección pasa.
   baja. El resultado sigue siendo tablas por bajas, así que el ritmo de partida
   continúa abierto: la IA ya combate, pero no elimina al rival dentro del tope.
 
+## Bloqueo de combate: objetivos sin ruta (24 de diciembre de 2026)
+
+Con el umbral de ejército corregido, los ataques llegan antes pero las bajas
+siguen siendo bajas. La medición localiza el motivo.
+
+### Qué se midió
+
+`diag_ai_army.gd` sobre dos jugadores, mapa 48, semilla 700000, con los campos
+nuevos de tarea, vida, distancia al objetivo y ruta calculable:
+
+| tick | jugador | militares | en tarea de ataque | con ruta | distancia mínima | ruta al objetivo |
+|---|---|---|---|---|---|---|
+| 8000 | J1 | 10 | 10 | 0 | 8538 | vacía |
+| 8000 | J2 | 12 | 11 | 0 | 2212 | vacía |
+
+La columna de ruta llama a `find_path` entre la celda de la unidad y la de su
+objetivo y devuelve cero celdas: **el objetivo no es alcanzable**. Las unidades
+quedan con la tarea de ataque, sin movimiento y sin hacer daño, y la IA no vuelve
+a elegir otro objetivo mientras el actual siga vivo.
+
+En campo abierto el combate sí funciona: una prueba con atacante y defensor a seis
+celdas de distancia cierra la distancia hasta 707 unidades, golpea y mata al
+defensor en unos 450 ticks. El problema no es el combate, es la selección de
+objetivos inalcanzables.
+
+### Estado
+
+Corregido el umbral que limitaba el ejército a la mitad, pendiente de corregir el
+reaprovisionamiento de objetivo cuando no hay ruta y de comprobar si el generador
+de mapas produce regiones separadas por terreno infranqueable. Ambas cosas son
+hipótesis a medir, no conclusiones.
+
 ## Estado de las condiciones de aceptación
 
 1. **Todas las pruebas pasan: cumplida.** 1978 comprobaciones, 0 fallos, y la
