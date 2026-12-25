@@ -187,7 +187,9 @@ func _build_views() -> void:
 	world_environment.ambient_light_color = Color(0.62, 0.66, 0.74)
 	world_environment.ambient_light_energy = 1.1
 	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	GraphicsQuality.apply_to_environment(world_environment)
+	var gfx_preset := GameSettings.graphics_preset_index()
+	GraphicsQuality.apply_to_environment(world_environment, gfx_preset)
+	GraphicsQuality.apply_to_viewport(get_viewport(), gfx_preset)
 	environment.environment = world_environment
 	add_child(environment)
 
@@ -197,6 +199,7 @@ func _build_views() -> void:
 	sun.light_energy = 1.15
 	sun.light_color = Color(1.0, 0.96, 0.88)
 	sun.shadow_enabled = true
+	GraphicsQuality.apply_to_light(sun, gfx_preset)
 	add_child(sun)
 
 	terrain_view = TerrainView.new()
