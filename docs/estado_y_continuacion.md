@@ -31,9 +31,10 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma **1978 comprobaciones sin fallos** y tarda unos 92 s en esta máquina. La
-comprobación de arquitectura revisa **16 archivos** de `scripts/sim`: prohíbe nodos, presentación,
-aleatoriedad global y relojes del sistema. La CI de GitHub ejecuta lo mismo en cada push a `main`.
+La suite rápida suma **2027 comprobaciones sin fallos** y tardó 93739 ms en la medición del 25 de diciembre
+de 2026 con Godot 4.8 stable (`4.8.stable.official.6b1d9928d`). La comprobación de arquitectura revisa
+**16 archivos** de `scripts/sim`: prohíbe nodos, presentación, aleatoriedad global y relojes del sistema, y
+respondió `OK — sin violaciones arquitectónicas`. La CI de GitHub ejecuta lo mismo en cada push a `main`.
 
 La prueba de larga duración del multijugador se ejecuta aparte y tarda unos diez minutos:
 

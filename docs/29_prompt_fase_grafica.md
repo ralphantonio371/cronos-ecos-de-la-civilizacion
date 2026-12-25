@@ -26,8 +26,10 @@ conversación:
 
 - Godot 4.8 stable instalado en `/home/user/workspace/godot/Godot_v4.8-stable_linux.x86_64`
   (`4.8.stable.official.6b1d9928d`). No está en `PATH`: exporta `GODOT_BIN` en cada sesión.
-- La importación headless del proyecto termina con código 0. La suite de pruebas pasa sin fallos y la
-  comprobación de arquitectura revisa 16 archivos de `scripts/sim` sin violaciones.
+- La importación headless del proyecto termina con código 0 (medido el 25 de diciembre de 2026 con
+  `4.8.stable.official.6b1d9928d`). La suite suma **2027 comprobaciones, 0 fallos, 93739 ms** y la
+  comprobación de arquitectura responde `OK — sin violaciones arquitectónicas` sobre 16 archivos de
+  `scripts/sim`. Esa es la línea base contra la que se mide esta fase.
 - Fases 0 a 12 cerradas. La fase 13 está abierta por balance, rendimiento en GPU real y empaquetado: **no
   es el objeto de esta fase**.
 - **El proyecto no contiene ni un solo asset externo**: cero texturas, cero shaders `.gdshader`, cero

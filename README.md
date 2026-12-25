@@ -50,8 +50,8 @@ un nodo con carga encima quedaban parados para siempre, y el ejército se quedab
 la IA insistía en una unidad de legado que no podía pagar. Ambos están corregidos, con prueba de
 regresión y medidos; la IA ya combate y el banco ya resuelve la mitad de las partidas por eliminación.
 
-La suite suma 1978 comprobaciones sin fallos y la comprobación de arquitectura cubre 16 archivos de la
-simulación. El estado completo, los comandos de verificación y lo que queda están en
+La suite suma 2027 comprobaciones sin fallos (93,7 s medidos el 25 de diciembre de 2026 con Godot 4.8
+stable) y la comprobación de arquitectura cubre 16 archivos de la simulación. El estado completo, los comandos de verificación y lo que queda están en
 [`docs/estado_y_continuacion.md`](docs/estado_y_continuacion.md). La instrucción vigente para cerrar el
 proyecto es el [prompt de continuación hasta terminar](docs/28_prompt_continuacion_hasta_terminar.md); el
 [prompt de fase única del cierre gráfico](docs/29_prompt_fase_grafica.md) aísla la fase 14 para ejecutarla
