@@ -425,6 +425,16 @@ y repetir el banco de partidas para saber el balance real, ahora sin la excusa d
 mapa. Sigue sin haber ninguna partida resuelta por eliminación, así que el bloque A
 no está cerrado.
 
+### Sonda de ruta de la IA, corregida y aún sin explicar
+
+`diag_ai_army.gd` sondeaba la ruta hasta la celda del objetivo, que en un edificio
+no es transitable, así que devolvía cero celdas siempre. Corregido para usar la
+celda transitable más cercana al objetivo, la medición en la semilla 700000 sigue
+devolviendo cero celdas al tick 8000, con diez unidades atacando en cada bando y
+distancias mínimas de 18073 y 3048 unidades crudas. Es decir: el artefacto estaba,
+pero no explica el resultado. Queda abierto por qué el buscador de rutas no
+devuelve camino entre una unidad y una celda transitable junto a su objetivo.
+
 ## Banco de partidas del bloque A (24 de diciembre de 2026)
 
 Ocho partidas medidas con `balance_sim`, mapa 48, dificultad normal, dos

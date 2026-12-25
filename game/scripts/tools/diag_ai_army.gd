@@ -140,7 +140,7 @@ func _per_player_summary(state: GameState, brains: Dictionary) -> String:
 				if target == null or not target.is_alive():
 					continue
 				var a := state.map.cell_at_raw(unit.position.x.raw, unit.position.y.raw)
-				var b := state.map.cell_at_raw(target.position.x.raw, target.position.y.raw)
+				var b := _nearest_walkable(state.map, state.map.cell_at_raw(target.position.x.raw, target.position.y.raw))
 				if a >= 0 and b >= 0:
 					probe_path = state.pathfinder.find_path(a, b).size()
 				break
@@ -235,3 +235,23 @@ func _military_probe(state: GameState, player: PlayerState) -> String:
 		train_commands.size(),
 	])
 	return ",".join(out)
+
+
+## Celda transitable más cercana. El centro de un edificio no es transitable, así
+## que sondear la ruta hasta él siempre devolvía cero celdas y hacía parecer que
+## el objetivo era inalcanzable.
+func _nearest_walkable(map: MapDef, cell: int) -> int:
+	if cell < 0:
+		return -1
+	if map.is_walkable_index(cell):
+		return cell
+	var cx := map.cell_x(cell)
+	var cy := map.cell_y(cell)
+	for radius: int in range(1, 9):
+		for offset_y: int in range(-radius, radius + 1):
+			for offset_x: int in range(-radius, radius + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != radius:
+					continue
+				if map.is_walkable_xy(cx + offset_x, cy + offset_y):
+					return map.index(cx + offset_x, cy + offset_y)
+	return -1
