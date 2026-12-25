@@ -381,3 +381,96 @@ arquitectónicas`. Auditoría de siluetas: `OK`.
 - No hay medida de rendimiento en GPU: en este entorno no hay tarjeta gráfica, así que el coste de la tercera
   capa de decoración y de la malla de agua subdividida está justificado por construcción, no medido con
   números de fotogramas.
+
+## S7 — Cuerpo articulado y costa que sube a la playa
+
+Dos cosas que faltaban y que se notaban al mirar el mapa de cerca: las unidades animaban el cuerpo entero
+como una pieza —un balanceo— sin piernas que dieran un paso, y el agua se quedaba clavada en la orilla porque
+la lámina solo existía sobre celdas que la simulación marcaba como agua. Las dos se resuelven en la
+presentación, sin tocar la simulación y sin depender del reloj del sistema.
+
+### Cuerpo por articulaciones
+
+`ModelLibrary.rig_parts` devuelve el cuerpo humano en seis piezas —torso, cabeza, dos brazos y dos piernas—,
+cada una desplazada para que su origen caiga en su articulación: la pierna pivota en la cadera, el brazo en el
+hombro y la cabeza en el cuello. Solo se articulan los roles que tienen ese esqueleto: civil, infantería y
+arquero. La caballería, el asedio, los edificios y los recursos siguen siendo una pieza sola, porque no tienen
+articulaciones que animar y así conservan su LOD y su silueta.
+
+`UnitView` monta esas piezas en árbol: de la raíz cuelgan el torso y las dos piernas, y del torso cuelgan la
+cabeza y los brazos. Esa jerarquía es lo que hace que, al inclinarse el cuerpo al caminar, la cabeza y los
+brazos lo acompañen en vez de quedarse clavados en el aire.
+
+`UnitAnimation.rig_pose` da el giro de cada extremidad a partir del tick: las piernas alternan en contrafase,
+los brazos contradicen a las piernas como al caminar de verdad y el cuerpo se inclina dos veces por paso. El
+golpe va en tres tramos medidos con el enfriamiento de ataque que ya trae la simulación —echar el brazo atrás,
+clavarlo adelante y volver a la pose—, con el torso empujando y la pierna de apoyo afirmándose. El brazo va
+hacia delante y no por encima de la cabeza: girando hacia atrás se cruzaba con la cabeza y se leía como un palo
+atravesado.
+
+### Costa que invade la playa
+
+La lámina de agua ahora incluye también la franja de tierra junto a la orilla, y el campo de distancia a la
+orilla va con signo: positivo dentro del agua y negativo tierra adentro. Con eso el sombreador sabe cuánta
+playa le queda por subir en cada vértice. Una onda larga y lenta —desfasada de la ola corta— levanta la lámina
+sobre la arena y la retira, con su propia orla de espuma, así que la línea del agua sube y baja de verdad en
+vez de quedarse quieta.
+
+El nivel de reposo del agua queda por debajo de la arena: en calma la playa está seca y quien la moja es la
+subida de la ola. Para que el agua que sube no se corte a dientes contra el terreno, cada vértice lleva la
+altura del suelo que tiene debajo y el sombreador apaga la lámina justo cuando se queda a ras de suelo: el agua
+adelgaza y se retira como una película fina en vez de terminar en un borde recortado.
+
+### Evidencia visual
+
+```bash
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=animacion --nombre=s7_animacion
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=agua --nombre=s7_agua
+```
+
+| Toma | Brillo medio | Desviación | Qué enseña |
+| --- | --- | --- | --- |
+| `s7_animacion.png` | 0,5014 | 0,0896 | Cuatro momentos del paso y dos del golpe, de perfil: pierna adelantada, brazo contrario y el empuje del golpe |
+| `s7_agua.png` | 0,3822 | 0,1051 | La costa con la playa mojada por la subida del agua y su orla de espuma |
+
+Las figuras de la toma de animación van giradas tres cuartos hacia el lado del brazo que golpea. De frente el
+paso y el empuje se acortan y no se distingue si el brazo sube, baja o empuja.
+
+### Pruebas
+
+`game/tests/test_models.gd` gana tres bloques. El de piezas comprueba que solo los tres roles con esqueleto se
+articulan, que el cuerpo trae las seis piezas con geometría, que la pierna y el brazo cuelgan de su articulación
+—su caja envolvente baja del origen—, que el torso se apoya en la cadera y sube desde ahí, que las dos mitades
+salen a lados contrarios, que la escala deja la figura a la altura del rol y que las dieciséis combinaciones de
+preset se recortan bien. El de pose comprueba que quieta no se mueve nada, que las piernas van en contrafase
+exacta y los brazos al revés que las piernas, que el paso y el braceo no pasan de su amplitud, que la pose es
+determinista y se repite cada paso completo, que el avance del golpe sale del enfriamiento —con el enfriamiento
+agotado ya no hay golpe en curso—, que el brazo sube, descarga por delante del cuerpo y vuelve a su sitio, y que
+el cuerpo se echa adelante al golpear aunque la unidad esté parada. El de vista comprueba que la infantería
+monta cuerpo articulado con tres piezas en la raíz y tres colgando del torso, que conserva la sombra de
+contacto, que al pasar a caballería se desmonta, que al pasar a arquero se monta otro y que subir de era lo
+conserva.
+
+`game/tests/test_water_view.gd` comprueba ahora que el campo de distancia a la orilla va con signo, que cada
+vértice lleva la altura del terreno que tiene debajo, que la lámina incluye tierra junto a la orilla sin meterse
+más de lo previsto, que la subida de agua crece con el preset, que en reposo la arena queda seca y que en la
+cresta la ola sí rebosa sobre la playa.
+
+Suite completa: **2304 comprobaciones, 0 fallos, 103528 ms**. Arquitectura: `OK — sin violaciones
+arquitectónicas`. Auditoría de siluetas: `OK`.
+
+### Lo que queda corto, dicho claro
+
+- El paso es articulado, pero sin cinemática inversa: el pie no se clava en el suelo, así que en una caminata
+  larga puede deslizar un poco. La animación es determinista y se lee, pero no es captura de movimiento.
+- La caballería y el asedio siguen animándose como una pieza sola, con balanceo. No tienen esqueleto por
+  articulaciones y no se les ha inventado uno.
+- El brazo se mueve rígido desde el hombro: tiene codo en la geometría, pero el codo no se dobla al golpear.
+- Las piezas son volúmenes de pocos lados: de cerca se nota que son geométricas. A distancia de mapa, que es
+  como se juega, se leen bien.
+- La costa sube a la playa, pero no esculpe arena: el agua se retira y deja la arena como estaba, sin marca de
+  humedad permanente ni charcos.
+- Sigue sin haber medida de rendimiento en GPU: en este entorno no hay tarjeta gráfica, así que el coste de la
+  franja de tierra en la lámina de agua está justificado por construcción, no medido en fotogramas.

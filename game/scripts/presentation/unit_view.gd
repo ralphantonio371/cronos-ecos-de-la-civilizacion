@@ -37,6 +37,19 @@ var style_role: StringName = &""
 ## Sombra de contacto: una mancha suave bajo la unidad que la asienta en el
 ## suelo. Sin ella la unidad parece flotar sobre el terreno.
 var _contact_shadow: MeshInstance3D
+## Cuerpo articulado: la raíz con las piezas de la unidad, y cada extremidad en
+## su nodo para poder girarla en el paso y en el golpe. Cuando hay cuerpo
+## articulado, la malla de una pieza queda oculta.
+var _rig: Node3D
+var _rig_torso: MeshInstance3D
+var _rig_head: MeshInstance3D
+var _rig_arm_left: MeshInstance3D
+var _rig_arm_right: MeshInstance3D
+var _rig_leg_left: MeshInstance3D
+var _rig_leg_right: MeshInstance3D
+## Altura de la cadera del cuerpo articulado, en unidades del modelo. El vaivén
+## del paso se suma a esta altura, no la sustituye.
+var _rig_hip: float = 0.0
 
 ## Distancias a las que la unidad cambia de nivel de detalle, en unidades de
 ## mundo (una celda del mapa mide una unidad).
@@ -128,16 +141,22 @@ func apply_era_style(era: int, civilization: StringName, role: StringName = &"")
 	material.albedo_color = base_color.lerp(material.albedo_color, STYLE_BLEND)
 	_material = material
 	_mesh.material_override = material
-	_mesh.mesh = (
-		ModelLibrary.building_mesh(era)
-		if _is_building
-		else ModelLibrary.unit_mesh(era, civilization, style_role)
-	)
 	if _is_building:
+		_clear_rig()
+		_mesh.visible = true
+		_mesh.mesh = ModelLibrary.building_mesh(era)
 		## La huella del edificio manda en el ancho: el modelo se escala en el
 		## plano del suelo y conserva su altura real.
 		var footprint_scale := maxf(float(_footprint), 1.0) / 2.4
 		_mesh.scale = Vector3(footprint_scale, 1.0, footprint_scale)
+	elif ModelLibrary.has_rig(safe_role) and not _is_resource:
+		## El rol tiene cuerpo articulado: se monta por piezas para poder animar
+		## el paso y el golpe de verdad.
+		_build_rig(era, civilization, safe_role, material)
+	else:
+		_clear_rig()
+		_mesh.visible = true
+		_mesh.mesh = ModelLibrary.unit_mesh(era, civilization, style_role)
 	_setup_lods(era, material, civilization)
 
 
@@ -191,6 +210,13 @@ func _setup_lods(era: int, material: StandardMaterial3D, civilization: StringNam
 	_lod_meshes.clear()
 	if _mesh == null:
 		return
+	if _rig != null:
+		## El cuerpo articulado se dibuja siempre completo: sus piezas son tan
+		## pequeñas que un nivel de detalle menor no ahorraría nada legible, y
+		## además hay que poder animarlas.
+		_mesh.visibility_range_begin = 0.0
+		_mesh.visibility_range_end = 0.0
+		return
 	for level: int in [1, 2]:
 		var lod := MeshInstance3D.new()
 		if _is_building:
@@ -209,9 +235,73 @@ func _setup_lods(era: int, material: StandardMaterial3D, civilization: StringNam
 	_mesh.visibility_range_end = LOD_DISTANCE_1
 
 
+func _build_rig(
+	era: int, civilization: StringName, role: StringName, material: StandardMaterial3D
+) -> void:
+	## Monta el cuerpo por piezas. La raíz lleva la escala del rol y cada
+	## extremidad cuelga de su articulación: las piernas de la raíz y los brazos
+	## y la cabeza del torso, para que al inclinarse el cuerpo la cabeza y los
+	## brazos lo acompañen.
+	_clear_rig()
+	var parts := ModelLibrary.rig_parts(era, civilization, role)
+	_rig = Node3D.new()
+	var factor := float(parts[&"scale"])
+	_rig.scale = Vector3(factor, factor, factor)
+	add_child(_rig)
+	_rig_hip = float(parts[&"hip_height"])
+	_mesh.visible = false
+	_rig_torso = _rig_piece(parts[&"torso"], material, Vector3(0.0, _rig_hip, 0.0), _rig)
+	_rig_head = _rig_piece(
+		parts[&"head"],
+		material,
+		Vector3(0.0, float(parts[&"shoulder_offset"]), 0.0),
+		_rig_torso
+	)
+	var arm_x := float(parts[&"arm_offset"])
+	var arm_y := float(parts[&"arm_height"])
+	_rig_arm_left = _rig_piece(parts[&"arm_left"], material, Vector3(-arm_x, arm_y, 0.0), _rig_torso)
+	_rig_arm_right = _rig_piece(parts[&"arm_right"], material, Vector3(arm_x, arm_y, 0.0), _rig_torso)
+	var leg_x := float(parts[&"leg_offset"])
+	var leg_y := float(parts[&"leg_pivot"])
+	_rig_leg_left = _rig_piece(parts[&"leg_left"], material, Vector3(-leg_x, leg_y, 0.0), _rig)
+	_rig_leg_right = _rig_piece(parts[&"leg_right"], material, Vector3(leg_x, leg_y, 0.0), _rig)
+
+
+func _rig_piece(
+	mesh: Mesh, material: StandardMaterial3D, offset: Vector3, parent: Node3D
+) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.mesh = mesh
+	piece.material_override = material
+	piece.position = offset
+	parent.add_child(piece)
+	return piece
+
+
+func _clear_rig() -> void:
+	if _rig == null:
+		return
+	remove_child(_rig)
+	_rig.queue_free()
+	_rig = null
+	_rig_torso = null
+	_rig_head = null
+	_rig_arm_left = null
+	_rig_arm_right = null
+	_rig_leg_left = null
+	_rig_leg_right = null
+
+
+func rig() -> Node3D:
+	## Raíz del cuerpo articulado, o nulo si la unidad se dibuja de una pieza.
+	return _rig
+
+
 func current_mesh() -> Mesh:
 	## Malla que se está dibujando. Sirve para comprobar qué modelo quedó montado
 	## y que no se rehace cuando no cambia la era.
+	if _rig != null and _rig_torso != null:
+		return _rig_torso.mesh
 	return _mesh.mesh if _mesh != null else null
 
 
@@ -309,13 +399,13 @@ func update_from(entity: SimEntity, delta: float, tick: int = -1) -> void:
 	if velocity.length_squared() > 0.01:
 		var desired_yaw := atan2(velocity.x, velocity.y)
 		rotation.y = lerp_angle(rotation.y, desired_yaw, clampf(delta * 10.0, 0.0, 1.0))
-	if _mesh != null and tick >= 0:
+	var moving := velocity.length_squared() > 0.01
+	if _rig != null and tick >= 0:
+		_animate_rig(entity, tick, moving)
+	elif _mesh != null and tick >= 0:
 		# Animación procedural: sale del tick de simulación, no del reloj real.
 		var pose := UnitAnimation.pose(
-			_era_for_animation,
-			tick,
-			velocity.length_squared() > 0.01,
-			entity.id
+			_era_for_animation, tick, moving, entity.id
 		)
 		for mesh: MeshInstance3D in [_mesh] + _lod_meshes:
 			mesh.position.y = _mesh_base_y + float(pose[&"bob"])
@@ -326,3 +416,39 @@ func update_from(entity: SimEntity, delta: float, tick: int = -1) -> void:
 		# revés para que quede siempre alineada con el mundo y plana.
 		_health_bar.rotation.y = -rotation.y
 	update_health(health_ratio_from(entity), selected)
+
+
+func _animate_rig(entity: SimEntity, tick: int, moving: bool) -> void:
+	## Paso y golpe del cuerpo articulado. El avance del golpe sale del
+	## enfriamiento de ataque de la simulación, así que dura lo que dura el
+	## ataque real y no una animación inventada aparte.
+	var attack := -1.0
+	if entity.attack_target_id != 0:
+		attack = UnitAnimation.attack_progress(
+			entity.attack_cooldown_ticks, entity.attack_cooldown_remaining
+		)
+	pose_rig(tick, moving, attack)
+
+
+func pose_rig(tick: int, moving: bool, attack: float = -1.0) -> void:
+	## Aplica la pose del cuerpo articulado sin pasar por la simulación. Lo usan
+	## las capturas y las pruebas para fijar un cuadro concreto del paso o del
+	## golpe; en el juego la pose la pide `update_from` con el tick real.
+	if _rig == null:
+		return
+	var pose := UnitAnimation.rig_pose(
+		_era_for_animation, tick, moving, entity_id, attack
+	)
+	if _rig_torso != null:
+		_rig_torso.position.y = _rig_hip + float(pose[&"bob"])
+		_rig_torso.rotation.x = float(pose[&"torso_pitch"])
+	if _rig_leg_left != null:
+		_rig_leg_left.rotation.x = float(pose[&"leg_left"])
+	if _rig_leg_right != null:
+		_rig_leg_right.rotation.x = float(pose[&"leg_right"])
+	if _rig_arm_left != null:
+		_rig_arm_left.rotation.x = float(pose[&"arm_left"])
+	if _rig_arm_right != null:
+		_rig_arm_right.rotation.x = float(pose[&"arm_right"])
+	if _rig != null:
+		_rig.position.z = float(pose[&"lunge"])

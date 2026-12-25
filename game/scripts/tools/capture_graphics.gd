@@ -89,6 +89,8 @@ func _build_case() -> void:
 			_build_units()
 		"decoracion":
 			_build_decoration()
+		"animacion":
+			_build_animation()
 		_:
 			push_error("caso desconocido: " + _case)
 
@@ -234,6 +236,38 @@ func _build_decoration() -> void:
 	# Las tres piezas ocupan poco: de cerca se ve la forma de la mata y del
 	# abeto, que es lo que hay que juzgar.
 	_add_camera(Vector3(0.0, 1.15, 4.0), Vector3(0.0, 0.5, 0.0))
+
+
+func _build_animation() -> void:
+	## Paso y golpe cuadro a cuadro. Cuatro momentos del paso y dos del golpe,
+	## todos con el mismo modelo: si la animación funciona, se ve la pierna
+	## adelantada y el brazo contrario, y el brazo del golpe clavado adelante.
+	## Las figuras van de perfil: de frente el paso y el golpe se ven acortados y
+	## no se distingue si el brazo sube, baja o empuja.
+	_ground(40.0, Color(0.30, 0.35, 0.26))
+	var poses := [
+		{"tick": 0, "moving": true, "attack": -1.0},
+		{"tick": 3, "moving": true, "attack": -1.0},
+		{"tick": 6, "moving": true, "attack": -1.0},
+		{"tick": 9, "moving": true, "attack": -1.0},
+		{"tick": 0, "moving": false, "attack": 0.25},
+		{"tick": 0, "moving": false, "attack": 0.55},
+	]
+	var index := 0
+	for pose: Dictionary in poses:
+		var unit := UnitView.new()
+		unit.setup(Color(0.32, 0.48, 0.86))
+		unit.apply_era_style(5, &"romanos", &"infanteria")
+		unit.entity_id = index
+		unit.position = Vector3(-2.8 + 1.12 * float(index), 0.0, 0.0)
+		## Tres cuartos desde el frente y por el lado derecho: así se ve la cara y
+		## el brazo del golpe, que es el que empuja. De frente el empuje se
+		## acorta y no se lee.
+		unit.rotation.y = -0.85
+		_root.add_child(unit)
+		unit.pose_rig(int(pose["tick"]), bool(pose["moving"]), float(pose["attack"]))
+		index += 1
+	_add_camera(Vector3(0.0, 1.15, 4.6), Vector3(0.0, 0.5, 0.0))
 
 
 func _largest_water_center(map: MapDef) -> Vector3:

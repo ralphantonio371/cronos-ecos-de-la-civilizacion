@@ -10,8 +10,11 @@ extends Node3D
 const SHADER_PATH := "res://shaders/water.gdshader"
 
 ## La lámina va un poco por encima de la altura del terreno de agua para no
-## pelearse con él por el mismo plano.
-const WATER_LEVEL := -0.14
+## pelearse con él por el mismo plano. Se queda por debajo de la arena (0,0) lo
+## justo para que la subida de la ola pueda rebosar sobre la playa: el agua
+## invade un poco la tierra y vuelve, en vez de quedarse clavada en la orilla.
+## El nivel de reposo deja la arena seca; quien moja la playa es la subida.
+const WATER_LEVEL := -0.12
 const MAX_SHORE_DISTANCE := 6
 ## La lámina se subdivide por debajo de la celda de simulación. La simulación
 ## sigue yendo a una celda por casilla; lo que se gana aquí es que la orilla no
@@ -21,6 +24,10 @@ const SUBDIVISION := 2
 ## terreno de agua está 0,04 por debajo del nivel del agua, así que una franja
 ## de 0,035 da un borde suave de menos de un cuarto de celda.
 const SHORE_BAND := 0.035
+## Celdas de tierra que se incluyen en la lámina para que el agua pueda subir a
+## la playa. Sin esta franja la malla termina en la orilla y la ola no tiene
+## dónde romper.
+const SPILL_CELLS := 2.5
 
 ## Fuerza de la ola por preset. En Bajo el agua se queda casi quieta porque el
 ## agua animada cuesta sombreado por píxel y no aporta a la lectura del mapa.
@@ -29,6 +36,15 @@ const WAVE_STRENGTH := {
 	GraphicsQuality.Preset.MEDIUM: 0.14,
 	GraphicsQuality.Preset.HIGH: 0.20,
 	GraphicsQuality.Preset.ULTRA: 0.26,
+}
+
+## Subida de agua sobre la orilla por preset, en unidades de mundo. Es lo que
+## hace que la línea del agua suba y baje por la arena.
+const SWASH_STRENGTH := {
+	GraphicsQuality.Preset.LOW: 0.06,
+	GraphicsQuality.Preset.MEDIUM: 0.16,
+	GraphicsQuality.Preset.HIGH: 0.20,
+	GraphicsQuality.Preset.ULTRA: 0.25,
 }
 
 var preset: int = GraphicsQuality.Preset.MEDIUM
@@ -56,6 +72,13 @@ func update_from_tick(tick: int) -> void:
 	wave_time = float(tick) * 0.05
 	if _material != null:
 		_material.set_shader_parameter("wave_time", wave_time)
+
+
+## Subida de agua sobre la orilla para un preset, en unidades de mundo.
+static func swash_strength_for(p_preset: int) -> float:
+	return float(
+		SWASH_STRENGTH.get(clampi(p_preset, GraphicsQuality.Preset.LOW, GraphicsQuality.Preset.ULTRA), 0.0)
+	)
 
 
 ## Fuerza de la ola para un preset, en unidades de mundo.
@@ -86,10 +109,33 @@ static func shore_distance(map: MapDef, cell: int) -> int:
 	return mini(best, MAX_SHORE_DISTANCE)
 
 
+## Celdas de tierra hasta el agua más cercana, recortadas a `MAX_SHORE_DISTANCE`.
+## Es la mitad que falta de `shore_distance`: allí se mide hacia dentro del agua
+## y aquí hacia dentro de la playa, para que la ola sepa cuánto puede subir.
+static func land_distance(map: MapDef, cell: int) -> int:
+	if map.terrain[cell] == MapDef.Terrain.AGUA:
+		return 0
+	var cell_x := map.cell_x(cell)
+	var cell_y := map.cell_y(cell)
+	for radius: int in range(1, MAX_SHORE_DISTANCE + 1):
+		for offset_y: int in range(-radius, radius + 1):
+			for offset_x: int in range(-radius, radius + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != radius:
+					continue
+				var x := cell_x + offset_x
+				var y := cell_y + offset_y
+				if not map.in_bounds(x, y):
+					continue
+				if map.terrain[map.index(x, y)] == MapDef.Terrain.AGUA:
+					return radius
+	return MAX_SHORE_DISTANCE
+
+
 func _build_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = load(SHADER_PATH) as Shader
 	material.set_shader_parameter("wave_strength", wave_strength_for(preset))
+	material.set_shader_parameter("swash_strength", swash_strength_for(preset))
 	return material
 
 
@@ -107,8 +153,10 @@ func _build_mesh(map: MapDef) -> ArrayMesh:
 	var fine_rows := (rows - 1) * SUBDIVISION + 1
 	var coverage := PackedFloat32Array()
 	var distance := PackedFloat32Array()
+	var ground := PackedFloat32Array()
 	coverage.resize(fine_columns * fine_rows)
 	distance.resize(fine_columns * fine_rows)
+	ground.resize(fine_columns * fine_rows)
 	for row: int in fine_rows:
 		for column: int in fine_columns:
 			var source := Vector2(float(column) / float(SUBDIVISION), float(row) / float(SUBDIVISION))
@@ -116,9 +164,14 @@ func _build_mesh(map: MapDef) -> ArrayMesh:
 			var index := row * fine_columns + column
 			coverage[index] = clampf((WATER_LEVEL - height) / SHORE_BAND, 0.0, 1.0)
 			distance[index] = _sample(shore, columns, rows, source)
+			# Altura del terreno bajo cada vértice. El sombreado la usa para
+			# apagar la lámina justo cuando se queda a ras de suelo, y así el
+			# agua que sube a la playa adelgaza en vez de cortarse a dientes.
+			ground[index] = height
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	var ground_uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	var remap := {}
 	for row: int in fine_rows - 1:
@@ -131,7 +184,9 @@ func _build_mesh(map: MapDef) -> ArrayMesh:
 			]
 			var touched := false
 			for corner: int in corners:
-				if coverage[corner] > 0.001:
+				## Se emite la celda si toca agua o si está en la franja de tierra
+				## junto al agua, que es donde la subida de la ola rompe.
+				if coverage[corner] > 0.001 or distance[corner] > -SPILL_CELLS:
 					touched = true
 					break
 			if not touched:
@@ -153,6 +208,7 @@ func _build_mesh(map: MapDef) -> ArrayMesh:
 					# UV.x son celdas hasta la orilla —dibuja color y espuma— y
 					# UV.y la profundidad relativa, que suaviza el borde.
 					uvs.append(Vector2(distance[corner], coverage[corner]))
+					ground_uvs.append(Vector2(ground[corner], 0.0))
 				local.append(remap[corner])
 			# Mismo orden de triángulos que el terreno: si se invierte, la cara
 			# queda oculta por el descarte de caras traseras.
@@ -167,6 +223,7 @@ func _build_mesh(map: MapDef) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = ground_uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -197,14 +254,16 @@ func _height_field(map: MapDef, columns: int, rows: int) -> PackedFloat32Array:
 
 
 func _shore_field(map: MapDef, columns: int, rows: int) -> PackedFloat32Array:
-	## Distancia a tierra en cada esquina de celda: cero en la costa y crece
-	## hacia dentro del agua. Es lo que decide el color y la espuma.
+	## Distancia con signo en cada esquina de celda: positiva hacia dentro del
+	## agua, negativa hacia dentro de la tierra. El signo es lo que deja que la
+	## ola sepa cuánto le queda de playa para subir y baje al alejarse.
 	var field := PackedFloat32Array()
 	field.resize(columns * rows)
 	for row: int in rows:
 		for column: int in columns:
 			var total := 0.0
 			var water := 0
+			var count := 0
 			for offset_y: int in [-1, 0]:
 				for offset_x: int in [-1, 0]:
 					var cell_x := column + offset_x
@@ -213,10 +272,13 @@ func _shore_field(map: MapDef, columns: int, rows: int) -> PackedFloat32Array:
 						continue
 					var cell := map.index(cell_x, cell_y)
 					if map.terrain[cell] != MapDef.Terrain.AGUA:
+						total -= float(land_distance(map, cell))
+						count += 1
 						continue
 					total += float(shore_distance(map, cell))
 					water += 1
-			field[row * columns + column] = total / float(water) if water > 0 else 0.0
+					count += 1
+			field[row * columns + column] = total / float(count) if count > 0 else 0.0
 	return field
 
 

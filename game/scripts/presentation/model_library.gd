@@ -1172,6 +1172,203 @@ static func unit_height(era: int) -> float:
 	return UNIT_BASE_HEIGHT + UNIT_HEIGHT_PER_ERA * float(clampi(era, 1, 15) - 1)
 
 
+## Roles que se montan como cuerpo articulado: cada extremidad es una pieza con
+## su eje de giro, así que se puede animar un paso de verdad. La caballería y el
+## asedio siguen siendo una pieza sola porque no tienen ese esqueleto.
+const RIG_ROLES: Array[StringName] = [&"civil", &"infanteria", &"arquero"]
+
+
+static func has_rig(role: StringName) -> bool:
+	return normalize_role(role) in RIG_ROLES
+
+
+static func rig_parts(era: int, civilization: StringName, role: StringName) -> Dictionary:
+	## Cuerpo humano dividido por articulaciones, con cada pieza pivotada en su
+	## eje: la pierna gira en la cadera, el brazo en el hombro y la cabeza en el
+	## cuello. Las piezas salen en coordenadas absolutas y se desplazan para que
+	## el origen de cada una caiga en su articulación; así la vista solo tiene
+	## que girar el nodo y la extremidad pivota donde debe.
+	var safe_era := clampi(era, 1, 15)
+	var shape: Array = UNIT_SHAPES[safe_era]
+	var base_height := unit_height(safe_era)
+	var leg_height := base_height * float(shape[0])
+	var torso_width := base_height * float(shape[1])
+	var torso_height := base_height * float(shape[2])
+	var head_radius := base_height * float(shape[3]) * 0.42
+	var half := torso_width * 0.5
+	var hip_y := leg_height * 0.98
+	var shoulder_y := leg_height + torso_height
+	var safe_role := normalize_role(role)
+	var head_y := shoulder_y + base_height * 0.022 + head_radius * 0.95
+	## Torso con el equipo del rol encima: la lanza, el escudo y el arco van en
+	## el cuerpo, así que acompañan al torso cuando se inclina al caminar.
+	var torso_surface := SurfaceTool.new()
+	torso_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_rig_torso(torso_surface, base_height, torso_width, leg_height, torso_height)
+	if safe_role == &"":
+		for item: StringName in shape[4]:
+			_add_unit_gear(
+				torso_surface,
+				item,
+				base_height,
+				torso_width,
+				leg_height,
+				torso_height,
+				head_radius,
+				head_y
+			)
+	else:
+		_add_role_gear(
+			torso_surface,
+			safe_role,
+			base_height,
+			torso_width,
+			leg_height,
+			torso_height,
+			head_radius,
+			head_y
+		)
+	var head_surface := SurfaceTool.new()
+	head_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_rig_head(head_surface, base_height, torso_height, head_radius, shoulder_y)
+	var arm_x := half * 0.86
+	var arm_y := shoulder_y - torso_height * 0.14
+	var arm_surfaces := {}
+	var leg_surfaces := {}
+	for side: float in [-1.0, 1.0]:
+		var arm_surface := SurfaceTool.new()
+		arm_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_rig_arm(arm_surface, base_height, torso_width, torso_height, shoulder_y, side)
+		arm_surfaces[side] = arm_surface
+		var leg_surface := SurfaceTool.new()
+		leg_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_rig_leg(leg_surface, base_height, torso_width, leg_height, side)
+		leg_surfaces[side] = leg_surface
+	## La escala deja la figura a la altura del rol, igual que la malla de una
+	## pieza, para que el cambio de modelo no cambie el tamaño en el mapa.
+	var target_height := base_height
+	if ROLE_HEIGHT.has(safe_role):
+		target_height = base_height * float(ROLE_HEIGHT[safe_role])
+	var measured := head_y + head_radius
+	var factor := target_height / measured if measured > 0.0 else 1.0
+	return {
+		&"torso": _shift_mesh(torso_surface.commit(), Vector3(0.0, -hip_y, 0.0)),
+		&"head": _shift_mesh(head_surface.commit(), Vector3(0.0, -shoulder_y, 0.0)),
+		&"arm_left": _shift_mesh(arm_surfaces[-1.0].commit(), Vector3(arm_x, -arm_y, 0.0)),
+		&"arm_right": _shift_mesh(arm_surfaces[1.0].commit(), Vector3(-arm_x, -arm_y, 0.0)),
+		&"leg_left": _shift_mesh(leg_surfaces[-1.0].commit(), Vector3(half * 0.42, -hip_y * 0.98, 0.0)),
+		&"leg_right": _shift_mesh(leg_surfaces[1.0].commit(), Vector3(-half * 0.42, -hip_y * 0.98, 0.0)),
+		&"hip_height": hip_y,
+		&"leg_pivot": hip_y * 0.98,
+		&"leg_offset": half * 0.42,
+		&"shoulder_offset": torso_height,
+		&"arm_offset": arm_x,
+		&"arm_height": torso_height * 0.86,
+		&"scale": factor,
+	}
+
+
+static func _rig_torso(
+	st: SurfaceTool, height: float, torso_width: float, leg_height: float, torso_height: float
+) -> void:
+	## Cadera, cintura y pecho, más la barra de los hombros. Sin piernas, sin
+	## brazos y sin cabeza: esas van en sus propias piezas.
+	var hip_y := leg_height
+	var shoulder_y := leg_height + torso_height
+	var half := torso_width * 0.5
+	_limb(
+		st,
+		Vector3(0.0, hip_y * 0.92, 0.0),
+		Vector3(0.0, hip_y * 1.10, 0.0),
+		torso_width * 0.30,
+		torso_width * 0.34,
+		8
+	)
+	_limb(
+		st,
+		Vector3(0.0, hip_y * 1.05, 0.0),
+		Vector3(0.0, shoulder_y - torso_height * 0.06, 0.0),
+		torso_width * 0.46,
+		torso_width * 0.29,
+		8
+	)
+	_limb(
+		st,
+		Vector3(-half * 0.90, shoulder_y - torso_height * 0.14, 0.0),
+		Vector3(half * 0.90, shoulder_y - torso_height * 0.14, 0.0),
+		torso_width * 0.14,
+		torso_width * 0.14,
+		8
+	)
+
+
+static func _rig_head(
+	st: SurfaceTool, height: float, torso_height: float, head_radius: float, shoulder_y: float
+) -> void:
+	## Cuello y cabeza, anclados en la base del cuello.
+	var neck_top := shoulder_y + height * 0.022
+	_limb(
+		st,
+		Vector3(0.0, shoulder_y - torso_height * 0.04, 0.0),
+		Vector3(0.0, neck_top, 0.0),
+		head_radius * 0.52,
+		head_radius * 0.64,
+		6
+	)
+	var head := SphereMesh.new()
+	head.radius = head_radius
+	head.height = head_radius * 2.05
+	head.radial_segments = 10
+	head.rings = 6
+	_append(st, head, Transform3D(Basis(), Vector3(0.0, neck_top + head_radius * 0.95, 0.0)))
+
+
+static func _rig_arm(
+	st: SurfaceTool,
+	height: float,
+	torso_width: float,
+	torso_height: float,
+	shoulder_y: float,
+	side: float
+) -> void:
+	## Brazo entero con codo, colgando del hombro: el hombro es el eje de giro.
+	var half := torso_width * 0.5
+	var shoulder := Vector3(half * 0.86 * side, shoulder_y - torso_height * 0.14, 0.0)
+	var elbow := Vector3(half * 1.00 * side, shoulder_y - torso_height * 0.62, height * 0.02)
+	var hand := Vector3(half * 0.98 * side, shoulder_y - torso_height * 1.05, height * 0.03)
+	_limb(st, shoulder, elbow, torso_width * 0.17, torso_width * 0.14)
+	_limb(st, elbow, hand, torso_width * 0.14, torso_width * 0.12)
+
+
+static func _rig_leg(
+	st: SurfaceTool, height: float, torso_width: float, leg_height: float, side: float
+) -> void:
+	## Pierna entera con rodilla y pie: la cadera es el eje de giro, así que el
+	## pie describe el arco del paso cuando la pierna gira.
+	var half := torso_width * 0.5
+	var hip_y := leg_height
+	var hip := Vector3(half * 0.42 * side, hip_y * 0.98, 0.0)
+	var knee := Vector3(half * 0.48 * side, hip_y * 0.52, height * 0.012)
+	var ankle := Vector3(half * 0.46 * side, height * 0.048, 0.0)
+	_limb(st, hip, knee, torso_width * 0.15, torso_width * 0.11)
+	_limb(st, knee, ankle, torso_width * 0.11, torso_width * 0.08)
+	var foot := BoxMesh.new()
+	foot.size = Vector3(torso_width * 0.30, height * 0.048, height * 0.11)
+	_append(st, foot, Transform3D(Basis(), Vector3(ankle.x, height * 0.024, height * 0.035)))
+
+
+static func _shift_mesh(mesh: Mesh, offset: Vector3) -> ArrayMesh:
+	## Mueve una malla para que su origen caiga en la articulación. Sin esto la
+	## extremidad giraría alrededor del centro del cuerpo y no del hombro o de la
+	## cadera.
+	if mesh == null or mesh.get_surface_count() == 0:
+		return null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append(st, mesh, Transform3D(Basis(), offset))
+	return st.commit()
+
+
 static func _append(st: SurfaceTool, mesh: Mesh, transform: Transform3D) -> void:
 	st.append_from(mesh, 0, transform)
 

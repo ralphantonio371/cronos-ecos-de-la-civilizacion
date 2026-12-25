@@ -19,10 +19,25 @@ uniform float wave_strength = 0.10;
 uniform float wave_speed = 1.1;
 // Ancho de la franja de espuma, en fracción de cinco celdas de costa.
 uniform float foam_reach = 0.12;
+// Subida de agua sobre la playa: la ola rompe, invade un poco la arena y se
+// retira. Se desvanece al alejarse de la orilla, así que no hay agua tierra
+// adentro ni un borde recto al final de la lámina.
+uniform float swash_strength = 0.14;
 
 varying vec2 shore_data;
 varying vec3 world_position;
 varying float crest;
+varying float swash;
+varying float ground_height;
+varying float sheet_height;
+
+// Onda larga y lenta de subida y retirada. Va desfasada de la ola corta para
+// que la orilla no suba a la vez en todo el mapa.
+float swash_height(vec2 point, float time) {
+	float first = sin(point.x * 0.31 + time * 0.42);
+	float second = sin(point.y * 0.23 - time * 0.31 + 1.7);
+	return (first * 0.62 + second * 0.38) * 0.5 + 0.5;
+}
 
 float wave_height(vec2 point, float time) {
 	float first = sin(point.x * 1.7 + time * 1.3) * 0.55;
@@ -33,6 +48,8 @@ float wave_height(vec2 point, float time) {
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// UV2.x es la altura del terreno que hay bajo este vértice.
+	ground_height = UV2.x;
 	shore_data = UV;
 	vec2 point = world_position.xz * wave_scale;
 	float time = wave_time * wave_speed;
@@ -48,6 +65,15 @@ void vertex() {
 	) / (2.0 * delta);
 	NORMAL = normalize(vec3(-dx * wave_strength * wave_scale * 3.0, 1.0, -dz * wave_strength * wave_scale * 3.0));
 	crest = clamp(height * 0.5 + 0.5, 0.0, 1.0);
+	// UV.x llega con signo: positivo dentro del agua, negativo tierra adentro.
+	// La subida es máxima justo en la orilla y se apaga a dos celdas y media.
+	float shore_signed = abs(UV.x);
+	float reach = 1.0 - smoothstep(0.0, 2.5, shore_signed);
+	float rise = swash_height(world_position.xz, wave_time * 0.55);
+	float spill = rise * swash_strength * reach;
+	VERTEX.y += spill;
+	swash = clamp(spill / max(swash_strength, 0.001) * reach, 0.0, 1.0);
+	sheet_height = VERTEX.y;
 }
 
 void fragment() {
@@ -69,7 +95,10 @@ void fragment() {
 	// algo en las crestas altas. El borde es suave porque la profundidad lo es.
 	float edge_foam = smoothstep(0.02, 0.28, coverage) * (1.0 - smoothstep(0.34, 0.92, coverage));
 	float crest_foam = smoothstep(0.72, 1.0, crest) * 0.3;
-	float foam = clamp(edge_foam * 0.55 + crest_foam, 0.0, 1.0);
+	// La lámina que sube a la playa lleva su propia orla de espuma: es lo que
+	// hace que se lea el avance y la retirada del agua sobre la arena.
+	float wash_foam = swash * smoothstep(0.25, 0.85, swash) * 0.85;
+	float foam = clamp(edge_foam * 0.55 + crest_foam + wash_foam, 0.0, 1.0);
 
 	ALBEDO = mix(water, foam_color.rgb, foam * 0.6);
 	ROUGHNESS = mix(0.06, 0.55, foam);
@@ -78,7 +107,16 @@ void fragment() {
 	// Transparencia: en la orilla se ve el fondo, en el centro del lago el agua
 	// tapa; y el borde se desvanece con la profundidad en vez de cortarse.
 	float body = mix(0.55, 0.93, depth) + foam * 0.3;
-	ALPHA = clamp(body * smoothstep(0.0, 0.5, coverage), 0.0, 1.0);
+	// Sobre tierra no hay profundidad que valga: manda la altura de la subida, y
+	// el terreno tapa la parte de lámina que queda por debajo de la arena. Así
+	// el agua asoma en la playa solo lo que de verdad sube.
+	float wet = clamp(swash * 1.15, 0.0, 1.0);
+	// Adelgazado: cuanto menos sobresale la lámina del suelo, más transparente.
+	// Es lo que hace que el agua que sube a la playa se lea como una película
+	// fina que se retira, sin un borde recortado contra la arena.
+	float above_ground = sheet_height - ground_height;
+	float thin = smoothstep(0.0, 0.075, above_ground);
+	ALPHA = clamp(max(body * smoothstep(0.0, 0.5, coverage), wet * 0.9 * thin), 0.0, 1.0);
 	if (ALPHA < 0.01) {
 		discard;
 	}

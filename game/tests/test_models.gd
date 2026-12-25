@@ -20,6 +20,9 @@ static func run(t: TestContext) -> void:
 	_test_roles(t)
 	_test_wear(t)
 	_test_contact_shadow(t)
+	_test_rig_parts(t)
+	_test_rig_pose(t)
+	_test_rig_view(t)
 
 
 static func _test_unit_meshes(t: TestContext) -> void:
@@ -591,4 +594,189 @@ static func _test_contact_shadow(t: TestContext) -> void:
 	print("  sombra de contacto: radio %.2f, desgaste %.3f" % [
 		(shadow.mesh as PlaneMesh).size.x * 0.5 if shadow != null else 0.0, primero
 	])
+	view.free()
+
+
+static func _test_rig_parts(t: TestContext) -> void:
+	t.begin("Modelos: cuerpo articulado por articulaciones")
+	t.ok(ModelLibrary.has_rig(&"infanteria"), "la infantería se monta articulada")
+	t.ok(ModelLibrary.has_rig(&"civil"), "el civil se monta articulado")
+	t.ok(ModelLibrary.has_rig(&"arquero"), "el arquero se monta articulado")
+	t.ok(not ModelLibrary.has_rig(&"caballeria"), "la caballería sigue siendo una pieza")
+	t.ok(not ModelLibrary.has_rig(&"asedio"), "el asedio sigue siendo una pieza")
+	t.ok(not ModelLibrary.has_rig(&""), "el rol genérico sigue siendo una pieza")
+	t.ok(not ModelLibrary.has_rig(&"inventado"), "un rol que no existe no se articula")
+	var parts := ModelLibrary.rig_parts(5, &"romanos", &"infanteria")
+	var keys: Array[StringName] = [
+		&"torso", &"head", &"arm_left", &"arm_right", &"leg_left", &"leg_right"
+	]
+	var all_meshes := true
+	var triangles := 0
+	for key: StringName in keys:
+		t.ok(parts.has(key), "el cuerpo trae la pieza %s" % key)
+		var piece := parts.get(key) as Mesh
+		if piece == null or piece.get_surface_count() != 1:
+			all_meshes = false
+			continue
+		triangles += (piece.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	t.ok(all_meshes, "las seis piezas son mallas de una superficie")
+	t.ok(triangles > 0, "las piezas tienen geometría (%d triángulos)" % triangles)
+	# Cada pieza está desplazada para que su origen caiga en la articulación: la
+	# pierna cuelga del origen y el torso se apoya en la cadera. Sin eso, girar la
+	# extremidad la haría girar por el centro y el cuerpo se desmontaría.
+	var leg := parts[&"leg_left"] as Mesh
+	var leg_box := leg.get_aabb()
+	t.ok(
+		leg_box.end.y < 0.06 and leg_box.position.y < -0.2,
+		"la pierna cuelga de su articulación (de %.2f a %.2f)" % [leg_box.position.y, leg_box.end.y]
+	)
+	var arm := parts[&"arm_right"] as Mesh
+	var arm_box := arm.get_aabb()
+	t.ok(
+		arm_box.end.y < 0.10 and arm_box.position.y < -0.1,
+		"el brazo cuelga del hombro (de %.2f a %.2f)" % [arm_box.position.y, arm_box.end.y]
+	)
+	var torso := parts[&"torso"] as Mesh
+	var torso_box := torso.get_aabb()
+	t.ok(
+		torso_box.position.y > -0.10 and torso_box.end.y > 0.3,
+		"el torso se apoya en la cadera y sube desde ahí (de %.2f a %.2f)"
+		% [torso_box.position.y, torso_box.end.y]
+	)
+	var head := parts[&"head"] as Mesh
+	var head_box := head.get_aabb()
+	t.ok(head_box.end.y > 0.0, "la cabeza se apoya por encima del cuello")
+	t.ok(
+		float(parts[&"leg_pivot"]) > float(parts[&"hip_height"]) * 0.9,
+		"la pierna gira a la altura de la cadera"
+	)
+	var factor := float(parts[&"scale"])
+	t.ok(factor > 0.8 and factor < 1.4, "la escala deja la figura a la altura del rol (%.3f)" % factor)
+	# Las dos mitades del cuerpo salen a los lados contrarios: si coincidieran, el
+	# paso se vería como una sola pierna doblada.
+	var left_box := (parts[&"arm_left"] as Mesh).get_aabb()
+	var right_box := (parts[&"arm_right"] as Mesh).get_aabb()
+	t.ok(
+		left_box.get_center().x < right_box.get_center().x,
+		"los brazos salen a lados contrarios"
+	)
+	t.ok(
+		(parts[&"leg_left"] as Mesh).get_aabb().get_center().x
+		< (parts[&"leg_right"] as Mesh).get_aabb().get_center().x,
+		"las piernas salen a lados contrarios"
+	)
+
+
+static func _test_rig_pose(t: TestContext) -> void:
+	t.begin("Modelos: paso y golpe del cuerpo articulado")
+	var still := UnitAnimation.rig_pose(5, 40, false)
+	for key: StringName in [&"leg_left", &"leg_right", &"arm_left", &"arm_right"]:
+		t.eq(float(still[key]), 0.0, "quieta, %s no se mueve" % key)
+	var walk := UnitAnimation.rig_pose(5, 40, true, 3)
+	t.eq(
+		float(walk[&"leg_left"]),
+		-float(walk[&"leg_right"]),
+		"las piernas van en contrafase: una adelanta mientras la otra atrasa"
+	)
+	t.eq(float(walk[&"arm_left"]), -float(walk[&"arm_right"]), "los brazos van en contrafase entre sí")
+	t.ok(
+		signf(float(walk[&"arm_left"])) == -signf(float(walk[&"leg_left"])),
+		"los brazos contradicen a las piernas, como al caminar de verdad"
+	)
+	t.ok(
+		absf(float(walk[&"leg_left"])) <= UnitAnimation.STRIDE_MAX + 0.001,
+		"el paso no pasa de su amplitud (%.3f)" % absf(float(walk[&"leg_left"]))
+	)
+	t.ok(
+		absf(float(walk[&"arm_left"])) <= UnitAnimation.ARM_SWING_MAX + 0.001,
+		"el braceo no pasa de su amplitud (%.3f)" % absf(float(walk[&"arm_left"]))
+	)
+	t.eq(walk, UnitAnimation.rig_pose(5, 40, true, 3), "la pose articulada es determinista")
+	t.ne(
+		walk,
+		UnitAnimation.rig_pose(5, 43, true, 3),
+		"la pose cambia dentro del paso"
+	)
+	t.eq(
+		walk,
+		UnitAnimation.rig_pose(5, 40 + UnitAnimation.period_ticks(), true, 3),
+		"la pose se repite cada paso completo"
+	)
+	# El avance del golpe sale del enfriamiento de ataque de la simulación.
+	t.eq(UnitAnimation.attack_progress(0, 0), -1.0, "sin enfriamiento no hay golpe")
+	t.eq(
+		UnitAnimation.attack_progress(10, 0),
+		-1.0,
+		"con el enfriamiento agotado ya no hay golpe en curso"
+	)
+	t.eq(UnitAnimation.attack_progress(10, 10), 0.0, "el enfriamiento entero es golpe por empezar")
+	t.eq(UnitAnimation.attack_progress(10, 5), 0.5, "medio enfriamiento es medio golpe")
+	t.ok(UnitAnimation.attack_progress(-3, 2) < 0.0, "un enfriamiento inválido no da golpe")
+	var raise := float(UnitAnimation.rig_pose(5, 40, true, 3, 0.35)[&"arm_right"])
+	var wind := float(UnitAnimation.rig_pose(5, 40, true, 3, 0.15)[&"arm_right"])
+	var hit := float(UnitAnimation.rig_pose(5, 40, true, 3, 0.55)[&"arm_right"])
+	var done := float(UnitAnimation.rig_pose(5, 40, true, 3, 1.0)[&"arm_right"])
+	t.ok(raise > wind, "el brazo sube en el primer tramo del golpe (%.2f -> %.2f)" % [wind, raise])
+	t.ok(hit < raise, "el brazo descarga después de subir (%.2f -> %.2f)" % [raise, hit])
+	t.ok(absf(done) < 0.001, "al terminar el golpe el brazo vuelve a su sitio (%.3f)" % done)
+	t.ok(hit < 0.0, "el golpe acaba por delante del cuerpo (%.2f)" % hit)
+	var lunge := float(UnitAnimation.rig_pose(5, 40, true, 3, 0.5)[&"lunge"])
+	t.ok(lunge > 0.0, "el cuerpo se echa adelante al golpear (%.3f)" % lunge)
+	t.ok(
+		float(UnitAnimation.rig_pose(5, 40, false, 3, 0.5)[&"lunge"]) > 0.0,
+		"el golpe se ve aunque la unidad esté parada"
+	)
+	t.eq(
+		UnitAnimation.rig_pose(5, 40, true, 3, 0.5),
+		UnitAnimation.rig_pose(5, 40, true, 3, 0.5),
+		"el golpe es determinista"
+	)
+
+
+static func _test_rig_view(t: TestContext) -> void:
+	t.begin("Modelos: la vista monta y desmonta el cuerpo articulado")
+	var view := UnitView.new()
+	view.entity_id = 11
+	view.setup(Color(0.3, 0.5, 0.9))
+	t.ok(view.rig() == null, "una unidad recién creada aún no tiene cuerpo articulado")
+	view.apply_era_style(5, &"romanos", &"infanteria")
+	var rig := view.rig()
+	t.ok(rig != null, "la infantería monta cuerpo articulado")
+	if rig != null:
+		# Tres piezas cuelgan de la raíz —torso y las dos piernas— y del torso
+		# cuelgan la cabeza y los dos brazos: así, al inclinarse el cuerpo, la
+		# cabeza y los brazos lo acompañan.
+		t.eq(rig.get_child_count(), 3, "de la raíz cuelgan torso y piernas")
+		var torso_piece := rig.get_child(0) as MeshInstance3D
+		t.eq(torso_piece.get_child_count(), 3, "del torso cuelgan cabeza y brazos")
+		var pieces_ok := true
+		for child: Node in rig.get_children():
+			if child as MeshInstance3D == null:
+				pieces_ok = false
+		t.ok(pieces_ok, "las piezas del cuerpo son mallas con material")
+		var arms_ok := true
+		for child: Node in torso_piece.get_children():
+			var sub := child as Node3D
+			if sub == null:
+				arms_ok = false
+		t.ok(arms_ok, "cada pieza cuelga de un nodo que hace de articulación")
+		var arm_left := torso_piece.get_child(1) as Node3D
+		var arm_right := torso_piece.get_child(2) as Node3D
+		t.ok(
+			arm_left.position.x < 0.0 and arm_right.position.x > 0.0,
+			"los dos brazos se montan en hombros distintos"
+		)
+		t.ok(view.contact_shadow() != null, "el cuerpo articulado conserva la sombra de contacto")
+		t.ok(view.current_mesh() != null, "la vista informa de la malla que dibuja")
+	# La pose se puede pedir sin simulación: es lo que usan las capturas.
+	view.pose_rig(40, true)
+	view.pose_rig(40, true, 0.5)
+	t.ok(true, "la vista acepta una pose de paso y una de golpe sin fallar")
+	view.apply_era_style(5, &"romanos", &"caballeria")
+	t.ok(view.rig() == null, "al pasar a caballería se desmonta el cuerpo articulado")
+	view.apply_era_style(5, &"romanos", &"arquero")
+	t.ok(view.rig() != null, "al pasar a arquero se monta otro cuerpo articulado")
+	view.apply_era_style(6, &"romanos", &"arquero")
+	var rig_6 := view.rig()
+	t.ok(rig_6 != null, "subir de era conserva el cuerpo articulado")
 	view.free()

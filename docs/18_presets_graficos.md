@@ -81,7 +81,10 @@ Reglas que acompañan al presupuesto:
   degradado de 64×64 y el desgaste solo cambia color y rugosidad del material compartido, así que el coste
   por unidad es una llamada de dibujo más y no depende del preset.
 - `WaterView` mueve la ola con la fuerza del preset: 0,04 en Bajo, 0,14 en Medio, 0,20 en Alto y 0,26 en Ultra.
-  El agua y el viento se empujan desde el tick de la partida, nunca desde el reloj del sistema.
+  La subida de agua a la playa va con el mismo criterio: 0,06 en Bajo, 0,16 en Medio, 0,20 en Alto y 0,25 en
+  Ultra, siempre por encima del hueco que deja el nivel de reposo para que en la cresta la ola moje la arena y
+  en calma la deje seca. El agua y el viento se empujan desde el tick de la partida, nunca desde el reloj del
+  sistema.
 - `TerrainView`, `WeatherView` y el resto de vistas respetan el preset para no reactivar efectos costosos
   en `LOW`.
 

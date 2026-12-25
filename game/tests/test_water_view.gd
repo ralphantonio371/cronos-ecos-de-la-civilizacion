@@ -11,6 +11,8 @@ static func run(t: TestContext) -> void:
 	_test_shore_distance(t)
 	_test_wave_strength(t)
 	_test_tick_driven(t)
+	_test_land_distance(t)
+	_test_spill(t)
 
 
 static func _test_surface_mesh(t: TestContext) -> void:
@@ -44,11 +46,22 @@ static func _test_surface_mesh(t: TestContext) -> void:
 			inside = false
 	t.ok(flat, "la lámina es plana: todos los vértices a la altura del agua")
 	t.ok(inside, "la lámina no se sale del mapa")
+	# UV.x va con signo: positivo dentro del agua, negativo tierra adentro. El
+	# signo es lo que deja que la ola sepa cuánta playa le queda por subir.
 	var uv_ok := true
 	for uv: Vector2 in uvs:
-		if uv.x < 0.0 or uv.y < 0.0 or uv.y > 1.0:
+		if absf(uv.x) > float(WaterView.MAX_SHORE_DISTANCE) or uv.y < 0.0 or uv.y > 1.0:
 			uv_ok = false
 	t.ok(uv_ok, "cada vértice lleva distancia a la orilla y proporción de agua válidas")
+	var ground_uvs := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	t.eq(ground_uvs.size(), vertices.size(), "cada vértice lleva la altura del terreno que tiene debajo")
+	var highest := -100.0
+	for ground_uv: Vector2 in ground_uvs:
+		highest = maxf(highest, ground_uv.x)
+	t.ok(
+		highest >= 0.0,
+		"la lámina llega a tierra firme donde la ola rompe (altura máxima %.2f)" % highest
+	)
 	water.free()
 
 
@@ -77,6 +90,60 @@ static func _test_shore_distance(t: TestContext) -> void:
 		WaterView.MAX_SHORE_DISTANCE,
 		"en mar abierto la distancia se recorta al máximo"
 	)
+
+
+static func _test_land_distance(t: TestContext) -> void:
+	t.begin("Agua: distancia a la orilla medida hacia dentro de la playa")
+	var map := MapDef.new(16, 16)
+	for y: int in range(16):
+		for x: int in range(16):
+			map.set_cell(x, y, MapDef.Terrain.HIERBA, true)
+	for y: int in range(8, 13):
+		for x: int in range(8, 13):
+			map.set_cell(x, y, MapDef.Terrain.AGUA, true)
+	t.eq(WaterView.land_distance(map, map.index(13, 8)), 1, "la arena junto al agua está a una celda")
+	t.eq(
+		WaterView.land_distance(map, map.index(0, 0)),
+		WaterView.MAX_SHORE_DISTANCE,
+		"el que está lejos se recorta al máximo"
+	)
+	t.eq(WaterView.land_distance(map, map.index(9, 9)), 0, "dentro del agua no hay distancia a tierra")
+
+
+static func _test_spill(t: TestContext) -> void:
+	t.begin("Agua: la ola sube a la playa y se retira")
+	var map := MapGenerator.generate(32, 32, 424242)
+	var water := WaterView.new()
+	water.build(map)
+	var mesh_instance := water.get_child(0) as MeshInstance3D
+	var mesh := mesh_instance.mesh as ArrayMesh
+	var arrays := mesh.surface_get_arrays(0)
+	var uvs := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var on_land := 0
+	var deepest := 0.0
+	for uv: Vector2 in uvs:
+		# Franja de tierra metida en la lámina: sin ella la ola no tiene playa
+		# donde romper y el agua quedaría clavada en la orilla.
+		if uv.x < 0.0:
+			on_land += 1
+			deepest = maxf(deepest, -uv.x)
+	t.ok(on_land > 0, "la lámina incluye tierra junto a la orilla (%d vértices)" % on_land)
+	t.ok(
+		deepest <= WaterView.SPILL_CELLS + 1.0,
+		"la franja de tierra no se mete más de lo previsto (%.2f celdas)" % deepest
+	)
+	var low := WaterView.swash_strength_for(GraphicsQuality.Preset.LOW)
+	var ultra := WaterView.swash_strength_for(GraphicsQuality.Preset.ULTRA)
+	t.ok(ultra > low, "la subida de la ola crece con el preset (%.2f -> %.2f)" % [low, ultra])
+	# Dos condiciones a la vez: en reposo la arena queda seca (el agua está por
+	# debajo del suelo) y en la cresta la ola sí la moja. Si no, o la playa
+	# desaparece bajo el agua o la costa no se mueve nunca.
+	t.ok(WaterView.WATER_LEVEL < 0.0, "en reposo el agua queda por debajo de la arena")
+	t.ok(
+		WaterView.WATER_LEVEL + ultra > 0.0,
+		"en la cresta la ola rebosa sobre la playa (%.2f)" % (WaterView.WATER_LEVEL + ultra)
+	)
+	water.free()
 
 
 static func _test_wave_strength(t: TestContext) -> void:
