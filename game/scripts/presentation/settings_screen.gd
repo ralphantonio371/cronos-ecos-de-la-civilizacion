@@ -20,6 +20,8 @@ var settings: GameSettings
 var _scale_option: OptionButton
 var _colorblind_option: OptionButton
 var _graphics_option: OptionButton
+var _resolution_option: OptionButton
+var _window_mode_option: OptionButton
 var _language_option: OptionButton
 var _subtitles_check: CheckBox
 var _master_slider: HSlider
@@ -127,6 +129,22 @@ func _build_ui() -> void:
 	_graphics_option.item_selected.connect(func(_index: int) -> void: _on_graphics_preset_changed())
 	graphics_row.add_child(_graphics_option)
 	layout.add_child(graphics_row)
+	var display_row := _row()
+	layout.add_child(display_row)
+	display_row.add_child(_label("Resolución"))
+	_resolution_option = OptionButton.new()
+	for res: Vector2i in GameSettings.RESOLUTIONS:
+		_resolution_option.add_item(GameSettings.format_resolution(res))
+	_resolution_option.custom_minimum_size = Vector2(140, 0)
+	_resolution_option.item_selected.connect(func(_index: int) -> void: _on_resolution_changed())
+	display_row.add_child(_resolution_option)
+	display_row.add_child(_label("Modo de ventana"))
+	_window_mode_option = OptionButton.new()
+	for mode_w: StringName in GameSettings.WINDOW_MODES:
+		_window_mode_option.add_item(_window_mode_label(mode_w))
+	_window_mode_option.custom_minimum_size = Vector2(180, 0)
+	_window_mode_option.item_selected.connect(func(_index: int) -> void: _on_window_mode_changed())
+	display_row.add_child(_window_mode_option)
 
 	layout.add_child(_section(Locale.t(&"settings.section.audio")))
 	var audio_row := _row()
@@ -250,6 +268,18 @@ func _graphics_preset_label(preset: StringName) -> String:
 			return String(preset)
 
 
+func _window_mode_label(mode: StringName) -> String:
+	match mode:
+		&"windowed":
+			return "Ventana"
+		&"borderless":
+			return "Sin bordes"
+		&"fullscreen":
+			return "Pantalla completa"
+		_:
+			return String(mode)
+
+
 func _action_name(action: StringName) -> String:
 	## El nombre de cada acción vive en el catálogo; si una acción nueva no
 	## tuviera texto, se muestra su identificador para no dejar el hueco vacío.
@@ -269,6 +299,11 @@ func _sync_from_settings() -> void:
 	_language_option.select(maxi(0, Locale.LANGUAGES.find(settings.language)))
 	if _graphics_option != null:
 		_graphics_option.select(maxi(0, GameSettings.GRAPHICS_PRESETS.find(settings.graphics_preset)))
+	if _resolution_option != null:
+		var res_index := maxi(0, GameSettings.RESOLUTIONS.find(settings.resolution))
+		_resolution_option.select(res_index)
+	if _window_mode_option != null:
+		_window_mode_option.select(maxi(0, GameSettings.WINDOW_MODES.find(settings.window_mode)))
 	_subtitles_check.button_pressed = settings.subtitles
 	_master_slider.set_value_no_signal(settings.master_volume)
 	_music_slider.set_value_no_signal(settings.music_volume)
@@ -297,13 +332,25 @@ func _on_language_changed() -> void:
 
 func _on_colorblind_changed() -> void:
 	settings.colorblind_mode = GameSettings.COLORBLIND_MODES[_colorblind_option.selected]
-	_set_status(Locale.t(&"settings.status.colorblind", [_colorblind_name(settings.colorblind_mode)]), OK_COLOR
+	_set_status(Locale.t(&"settings.status.colorblind", [_colorblind_name(settings.colorblind_mode)]), OK_COLOR)
 
 
 func _on_graphics_preset_changed() -> void:
 	settings.graphics_preset = GameSettings.GRAPHICS_PRESETS[_graphics_option.selected]
 	GraphicsQuality.apply_to_viewport(get_viewport(), GameSettings.graphics_preset_index(settings.graphics_preset))
-	_set_status("Calidad gráfica: %s" % _graphics_preset_label(settings.graphics_preset), OK_COLOR))
+	_set_status("Calidad gráfica: %s" % _graphics_preset_label(settings.graphics_preset), OK_COLOR)
+
+
+func _on_resolution_changed() -> void:
+	settings.resolution = GameSettings.RESOLUTIONS[_resolution_option.selected]
+	settings.apply()
+	_set_status("Resolución: %s" % GameSettings.format_resolution(settings.resolution), OK_COLOR)
+
+
+func _on_window_mode_changed() -> void:
+	settings.window_mode = GameSettings.WINDOW_MODES[_window_mode_option.selected]
+	settings.apply()
+	_set_status("Modo de ventana: %s" % _window_mode_label(settings.window_mode), OK_COLOR)
 
 
 func _on_volume_changed() -> void:
