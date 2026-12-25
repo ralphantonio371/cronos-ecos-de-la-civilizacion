@@ -16,7 +16,7 @@ const UNIT_HEIGHT_PER_ERA := 0.03
 const UNIT_TORSO_WIDTH := 0.26
 const UNIT_HEAD_RADIUS := 0.15
 ## Tamaño de la textura procedural por era.
-const TEXTURE_SIZE := 32
+const TEXTURE_SIZE := 512
 ## Niveles de detalle de la unidad: 0 es el modelo completo y 2 el más simple.
 ## Cada nivel tiene menos triángulos que el anterior y se usa de más lejos.
 const UNIT_LOD_LEVELS := 3
@@ -665,40 +665,27 @@ static func material(era: int, civilization: StringName, building: bool = false)
 	)
 	result.metallic = float(style[&"metal"])
 	result.roughness = float(style[&"roughness"])
-	result.albedo_texture = texture(era)
+	# Juego PBR completo generado por código: albedo con detalle, normal para que
+	# la luz revele la superficie, rugosidad por píxel y oclusión de contacto.
+	# Antes solo había albedo, así que todo se veía plano bajo cualquier luz.
+	var maps := MaterialLibrary.era_texture_set(era)
+	result.albedo_texture = maps[&"albedo"] as Texture2D
+	result.normal_enabled = true
+	result.normal_texture = maps[&"normal"] as Texture2D
+	result.normal_scale = 0.9
+	result.roughness_texture = maps[&"roughness"] as Texture2D
+	result.ao_enabled = true
+	result.ao_texture = maps[&"ao"] as Texture2D
+	result.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	result.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return result
 
 
 static func texture(era: int) -> ImageTexture:
-	## Textura procedural de 32x32 con el patrón de la era: grano fino en las
-	## eras antiguas y líneas más marcadas en las industriales. Sirve como mapa
-	## de color y se puede medir píxel a píxel.
-	var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGB8)
-	var style := ArtPalette.style(era)
-	var base := (style[&"primary"] as Color)
-	var accent := (style[&"accent"] as Color)
-	var grain := 0.10 + 0.02 * float(clampi(era, 1, 15))
-	for y: int in TEXTURE_SIZE:
-		for x: int in TEXTURE_SIZE:
-			var hash := _hash(era * 131 + x, y * 17 + era)
-			var noise := (float(hash % 1000) / 999.0 - 0.5) * grain
-			var stripe := 0.0
-			if era >= 9 and (x + y) % 8 < 2:
-				stripe = 0.10
-			## La textura es un detalle claro, no un color: se multiplica por el
-			## albedo, así que se queda cerca del blanco para no oscurecerlo.
-			var tint := Color(0.94, 0.94, 0.94).lerp(base, 0.10).lerp(accent, stripe * 0.5)
-			## El grano multiplica el color para que la variación llegue al
-			## píxel final y se pueda medir en la textura.
-			var variation := 1.0 + clampf(noise, -0.35, 0.35)
-			var color := Color(
-				clampf(tint.r * variation, 0.0, 1.0),
-				clampf(tint.g * variation, 0.0, 1.0),
-				clampf(tint.b * variation, 0.0, 1.0),
-				1.0
-			)
-			image.set_pixel(x, y, color)
-	return ImageTexture.create_from_image(image)
+	## Albedo de la era: el detalle del material generado por `MaterialLibrary`,
+	## con resolución de 512 px, mipmaps y los mismos píxeles deterministas que el
+	## resto del juego. El color lo pone la civilización al multiplicar el albedo.
+	return MaterialLibrary.era_texture_set(era, TEXTURE_SIZE)[&"albedo"] as ImageTexture
 
 
 static func metrics(mesh: Mesh) -> Dictionary:

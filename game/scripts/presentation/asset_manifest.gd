@@ -9,26 +9,69 @@ extends RefCounted
 ## receta y su semilla en lugar de una URL. Si algún día entra un asset externo,
 ## aquí se declara con su licencia y su origen, y el validador lo exige.
 
-## Entradas del arte generado por `ModelLibrary` para modelos y edificios.
-## La resolución real es la de `ModelLibrary.TEXTURE_SIZE`: se declara la
-## verdad, no la que la norma pediría, para que el validador enseñe el hueco.
-static func build() -> Array:
+## Tipo de elemento de cada material real, que fija su resolución mínima.
+const MATERIAL_KINDS := {
+	&"piedra": &"building",
+	&"madera": &"building",
+	&"teja": &"building",
+	&"metal": &"building",
+	&"tela": &"unit",
+	&"cuero": &"unit",
+	&"piel": &"unit",
+	&"hierba": &"terrain",
+	&"tierra": &"terrain",
+	&"arena": &"terrain",
+	&"roca": &"terrain",
+	&"nieve": &"terrain",
+	&"agua": &"water",
+}
+
+## Juego completo de mapas PBR de cada material real.
+static func materials() -> Array:
 	var entries: Array = []
-	for era: int in range(EraDef.MIN_INDEX, EraDef.MAX_INDEX + 1):
+	for kind: StringName in MaterialLibrary.kinds():
 		entries.append({
-			&"id": "modelo_era_%d" % era,
-			&"kind": &"unit",
-			&"channels": [&"albedo"],
-			&"max_resolution": ModelLibrary.TEXTURE_SIZE,
-			&"mipmaps": false,
+			&"id": "material_%s" % kind,
+			&"kind": StringName(MATERIAL_KINDS.get(kind, &"building")),
+			&"channels": [&"albedo", &"normal", &"roughness", &"ao"],
+			&"max_resolution": MaterialLibrary.BASE_RESOLUTION,
+			&"mipmaps": true,
 			&"compressed": false,
 			&"baked_light": false,
 			&"license": "generado-por-codigo",
-			&"origin": "game/scripts/presentation/model_library.gd",
-			&"recipe": "ModelLibrary.texture: grano por hash y tinte de ArtPalette.style(era)",
-			&"seed": era,
+			&"origin": "game/scripts/presentation/material_library.gd",
+			&"recipe": "FastNoiseLite FBM de 4 octavas sobre campo de altura; normal por gradiente, rugosidad y oclusión derivadas",
+			&"seed": int(MaterialLibrary.spec(kind)[&"seed"]),
 			&"referenced": true,
 		})
+	return entries
+
+
+## Juego PBR por era que visten unidades y edificios.
+static func eras() -> Array:
+	var entries: Array = []
+	for era: int in range(EraDef.MIN_INDEX, EraDef.MAX_INDEX + 1):
+		entries.append({
+			&"id": "era_%d" % era,
+			&"kind": &"unit",
+			&"channels": [&"albedo", &"normal", &"roughness", &"ao"],
+			&"max_resolution": ModelLibrary.TEXTURE_SIZE,
+			&"mipmaps": true,
+			&"compressed": false,
+			&"baked_light": false,
+			&"license": "generado-por-codigo",
+			&"origin": "game/scripts/presentation/material_library.gd",
+			&"recipe": "MaterialLibrary.era_texture_set: detalle neutro teñido con ArtPalette.style(era)",
+			&"seed": 30000 + era * 37,
+			&"referenced": true,
+		})
+	return entries
+
+
+## Entradas del arte generado por código que usa el juego.
+static func build() -> Array:
+	var entries := materials()
+	entries.append_array(eras())
 	return entries
 
 

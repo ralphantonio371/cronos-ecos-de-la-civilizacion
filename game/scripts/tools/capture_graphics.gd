@@ -1,0 +1,227 @@
+extends SceneTree
+
+## Capturas comparativas del arte, con render real y medidas sobre la imagen
+## capturada. Es la herramienta con la que la fase 14 demuestra cada cambio
+## visual: no vale decir que algo se ve mejor, hay que enseñarlo y medirlo.
+##
+## Uso:
+##   xvfb-run -a godot --path game --rendering-driver opengl3 \
+##     --script res://scripts/tools/capture_graphics.gd -- \
+##     --caso=materiales --salida=../docs/capturas/fase_14 --nombre=materiales
+##
+## Casos: `materiales`, `terreno`, `agua`, `vegetacion`.
+## Escribe un PNG y una línea con las medidas de la imagen capturada.
+
+const WARMUP_FRAMES := 4
+const CAPTURE_FRAME := 8
+
+var _case := "materiales"
+var _output_dir := "../docs/capturas/fase_14"
+var _name := ""
+var _root: Node3D
+var _frame := 0
+var _saved := false
+
+
+func _initialize() -> void:
+	_parse_args()
+	if _name.is_empty():
+		_name = _case
+	_root = Node3D.new()
+	root.add_child(_root)
+	_build_world()
+	_build_case()
+	print("CASO %s: capturando en el cuadro %d" % [_case, CAPTURE_FRAME])
+
+
+func _parse_args() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		var parts := argument.split("=", true, 1)
+		if parts.size() != 2:
+			continue
+		match parts[0]:
+			"--caso":
+				_case = parts[1]
+			"--salida":
+				_output_dir = parts[1]
+			"--nombre":
+				_name = parts[1]
+
+
+func _build_world() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	_root.add_child(sun)
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.22, 0.38, 0.60)
+	sky_material.sky_horizon_color = Color(0.68, 0.76, 0.85)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.62, 0.68, 0.76)
+	environment.ambient_light_energy = 1.0
+	GraphicsQuality.apply_to_environment(environment, GraphicsQuality.Preset.MEDIUM)
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	_root.add_child(world_environment)
+
+
+func _build_case() -> void:
+	match _case:
+		"materiales":
+			_build_materials()
+		"terreno":
+			_build_terrain()
+		"agua":
+			_build_water()
+		"vegetacion":
+			_build_vegetation()
+		_:
+			push_error("caso desconocido: " + _case)
+
+
+func _add_camera(position: Vector3, target: Vector3) -> void:
+	var camera := Camera3D.new()
+	camera.look_at_from_position(position, target)
+	camera.fov = 55.0
+	camera.current = true
+	_root.add_child(camera)
+
+
+func _build_materials() -> void:
+	## La misma geometría y la misma luz con dos materiales: a la izquierda el
+	## plano de una sola capa que había antes, a la derecha el juego PBR completo.
+	_add_camera(Vector3(3.4, 2.4, 6.2), Vector3(0.0, 1.0, 0.0))
+	var flat := StandardMaterial3D.new()
+	flat.albedo_color = Color(0.52, 0.51, 0.49)
+	flat.roughness = 0.88
+	flat.metallic = 0.0
+	var layered := MaterialLibrary.standard_material(&"piedra", MaterialLibrary.BASE_RESOLUTION)
+	layered.albedo_color = Color(1.0, 1.0, 1.0)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(2.0, 2.0, 1.2)
+	for index: int in 2:
+		var instance := MeshInstance3D.new()
+		instance.mesh = mesh
+		instance.material_override = flat if index == 0 else layered
+		instance.position = Vector3(-1.6 if index == 0 else 1.6, 1.1, 0.0)
+		instance.rotation_degrees = Vector3(0.0, -18.0 if index == 0 else 18.0, 0.0)
+		_root.add_child(instance)
+
+
+func _build_terrain() -> void:
+	var map := MapGenerator.generate(48, 48, 424242)
+	var terrain := TerrainView.new()
+	_root.add_child(terrain)
+	terrain.build(map)
+	_add_camera(Vector3(24.0, 42.0, 62.0), Vector3(24.0, 0.0, 28.0))
+
+
+func _build_water() -> void:
+	var map := MapGenerator.generate(48, 48, 424242)
+	var terrain := TerrainView.new()
+	_root.add_child(terrain)
+	terrain.build(map)
+	_add_camera(Vector3(24.0, 34.0, 58.0), Vector3(24.0, 0.0, 28.0))
+
+
+func _build_vegetation() -> void:
+	var map := MapGenerator.generate(48, 48, 424242)
+	var terrain := TerrainView.new()
+	_root.add_child(terrain)
+	terrain.build(map)
+	var scenery := SceneryField.new()
+	_root.add_child(scenery)
+	scenery.setup(map, 3, 99, 1.0)
+	_add_camera(Vector3(24.0, 26.0, 54.0), Vector3(24.0, 0.0, 28.0))
+
+
+func _process(_delta: float) -> bool:
+	_frame += 1
+	if _frame >= WARMUP_FRAMES and _frame < CAPTURE_FRAME:
+		return false
+	if _frame < CAPTURE_FRAME:
+		return false
+	if _saved:
+		return true
+	_saved = true
+	_capture()
+	return true
+
+
+func _capture() -> void:
+	var viewport_texture := root.get_texture()
+	var image := viewport_texture.get_image()
+	if image == null:
+		push_error("no se pudo leer la imagen del viewport")
+		quit(1)
+		return
+	DirAccess.make_dir_recursive_absolute(_output_dir)
+	var path := "%s/%s.png" % [_output_dir, _name]
+	var error := image.save_png(path)
+	if error != OK:
+		push_error("no se pudo guardar la captura en %s (error %d)" % [path, error])
+		quit(1)
+		return
+	print("CAPTURA %s -> %s (%dx%d)" % [_name, path, image.get_width(), image.get_height()])
+	_measure(image)
+	quit(0)
+
+
+func _measure(image: Image) -> void:
+	## Medida sobre la imagen capturada: brillo medio, desviación del brillo y
+	## diferencia entre mitades. El detalle de un material sube la desviación; una
+	## luz horneada o mal puesta, el degradado entre mitades.
+	var width := image.get_width()
+	var height := image.get_height()
+	var total := 0.0
+	var total_squared := 0.0
+	var left := 0.0
+	var right := 0.0
+	var count := 0
+	var left_count := 0
+	var right_count := 0
+	var left_detail := 0.0
+	var right_detail := 0.0
+	var step := maxi(1, width / 160)
+	for y: int in range(0, height, step):
+		for x: int in range(0, width, step):
+			var luminance := image.get_pixel(x, y).get_luminance()
+			total += luminance
+			total_squared += luminance * luminance
+			count += 1
+			# Energía de alta frecuencia: cuánto cambia el píxel respecto al de al
+			# lado. Es la firma medible de un material con relieve frente a uno plano.
+			var detail := absf(image.get_pixel(mini(x + 1, width - 1), y).get_luminance() - luminance)
+			if x < width / 2:
+				left += luminance
+				left_count += 1
+				left_detail += detail
+			else:
+				right += luminance
+				right_count += 1
+				right_detail += detail
+	var mean := total / float(maxi(count, 1))
+	var variance := maxf(total_squared / float(maxi(count, 1)) - mean * mean, 0.0)
+	print(
+		"MEDIDA %s: brillo medio %.4f, desviación %.4f, muestras %d"
+		% [_name, mean, sqrt(variance), count]
+	)
+	if left_count > 0 and right_count > 0:
+		var left_mean := left / float(left_count)
+		var right_mean := right / float(right_count)
+		var left_high := left_detail / float(left_count)
+		var right_high := right_detail / float(right_count)
+		print(
+			"MEDIDA %s: brillo mitad izquierda %.4f, mitad derecha %.4f, diferencia %.4f"
+			% [_name, left_mean, right_mean, absf(left_mean - right_mean)]
+		)
+		print(
+			"MEDIDA %s: alta frecuencia izquierda %.5f, derecha %.5f, relación %.2f"
+			% [_name, left_high, right_high, right_high / maxf(left_high, 0.000001)]
+		)

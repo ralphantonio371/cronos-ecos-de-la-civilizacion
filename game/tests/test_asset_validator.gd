@@ -38,6 +38,7 @@ static func run(t: TestContext) -> void:
 	_test_compression_and_mipmaps(t)
 	_test_manifest(t)
 	_test_budget(t)
+	_test_real_manifest(t)
 
 
 static func _test_valid_entry(t: TestContext) -> void:
@@ -194,6 +195,26 @@ static func _test_budget(t: TestContext) -> void:
 		0,
 		"una textura ligera cabe en el presupuesto de Bajo"
 	)
+
+
+static func _test_real_manifest(t: TestContext) -> void:
+	## El manifiesto real del juego es la razón de ser del validador: si el arte
+	## del proyecto deja de cumplir la norma, la suite tiene que fallar aquí.
+	t.begin("Validador: el arte real del proyecto cumple la norma")
+	var entries := AssetManifest.build()
+	t.eq(entries.size(), 28, "el manifiesto declara 28 piezas de arte")
+	t.eq(AssetValidator.validate_manifest(entries).size(), 0, "ninguna pieza real incumple la norma")
+	t.eq(
+		AssetValidator.check_vram_budget(entries, GraphicsQuality.Preset.HIGH).size(),
+		0,
+		"el arte real cabe en el presupuesto de VRAM de Alto"
+	)
+	for entry: Dictionary in entries:
+		t.eq(entry[&"channels"].size(), 4, "cada pieza real lleva los cuatro canales PBR")
+		t.ok(
+			int(entry[&"max_resolution"]) >= MaterialLibrary.BASE_RESOLUTION,
+			"ninguna pieza real baja de la resolución base"
+		)
 
 
 static func _has(problems: Array[String], fragment: String) -> bool:

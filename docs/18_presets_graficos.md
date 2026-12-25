@@ -47,6 +47,15 @@ objetivo, que la fase 14 mide y ajusta con números reales, es esta:
 | Agua | 512 px | 1K | 1K | 2K |
 | Singulares (4K permitido) | no | no | sí, contado aparte | sí, contado aparte |
 
+Decisión medida en la fase 14 (paso S3): el arte generado por código se queda en **512 px por material**
+(**1024 px en el terreno**, el único elemento que se ve de cerca y a ras de suelo), con cuatro mapas PBR y
+mipmaps. Un juego de cuatro mapas a 512 px ocupa **5,33 MB de VRAM** y a 1024 px **21,33 MB**, y el arte real
+completo —13 materiales y 15 variantes de era— suma **149,3 MB** estimados, por debajo del techo de 3584 MB
+del preset `HIGH`. Subir de 512 a 1024 multiplica por cuatro la memoria de cada material y cuesta 1450 ms de
+generación en el terreno frente a 344 ms de un material a 512: no hay ganancia visible que lo justifique en
+pantalla a las distancias de cámara del juego. La tabla de arriba sigue siendo el objetivo para arte
+importado y para texturas de bioma del terreno por capas, que aún no existen.
+
 Reglas que acompañan al presupuesto:
 
 - Compresión de textura para GPU en todo lo que pase de 1K, con mipmaps generados.
@@ -67,5 +76,5 @@ Reglas que acompañan al presupuesto:
 
 1. Medir tiempos de cuadro en GPU real para validar los objetivos de 30/60 FPS. No se puede hacer en una
    máquina sin GPU: pertenece al bloque B de la fase 13 y aquí solo se documenta el procedimiento.
-2. Ajustar los presupuestos de texturas de la sección 3 con las medidas reales de memoria que produzca la
-   fase 14.
+2. Ajustar los presupuestos de texturas por capas de bioma cuando exista splatmapping de terreno (paso S4):
+   las medidas de memoria del arte actual ya están recogidas en la sección 3.

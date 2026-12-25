@@ -79,3 +79,67 @@ mínimos, y faltan los canales normal, rugosidad y oclusión, más los mipmaps. 
 cerrar y el que ataca S3. Hasta que los materiales nuevos entren, la suite comprueba el validador con casos
 sintéticos y no bloquea por el arte heredado; al entrar los materiales PBR, la comprobación del manifiesto
 real pasa a ser obligatoria.
+
+## S3 — Materiales PBR generados por código
+
+Hecho. El arte del proyecto deja de ser un color plano: `game/scripts/presentation/material_library.gd`
+(`MaterialLibrary`) genera por código, con receta y semilla declaradas, los cuatro canales PBR que exige
+`docs/17` —albedo, normal, rugosidad y oclusión ambiental— a 512 px de base (1024 px en el terreno, el único
+elemento que se ve de cerca y a ras de suelo), con mipmaps y en formato RGB8.
+
+Trece materiales base (`piedra`, `madera`, `metal`, `tela`, `adobe`, `teja`, `hielo`, `arena`, `tierra`,
+`hierba`, `roca`, `agua`, `mármol`) y quince variantes de era. `ModelLibrary.material()` deja de construir un
+`StandardMaterial3D` de color plano y pasa a montar el juego completo de texturas; `ModelLibrary.texture(era)`
+delega en la biblioteca, de modo que la textura que ve el jugador y la que valida el manifiesto son la misma.
+
+### Medidas de la generación
+
+| Medida | Valor |
+| --- | --- |
+| Un material a 512 px, desde cero | **343,7 ms** |
+| 13 materiales base a 512 px | **4569,8 ms** |
+| 15 variantes de era a 512 px | **5294,9 ms** |
+| Terreno a 1024 px | **1450,3 ms** |
+| VRAM de un juego de 4 mapas a 512 px | **5,33 MB** |
+| VRAM de un juego de 4 mapas a 1024 px | **21,33 MB** |
+
+La primera versión generaba el ruido con bucles en GDScript y costaba **1576 ms por material**: inaceptable
+para cargar una partida. Se sustituyó por `FastNoiseLite` (simplex suave, FBM de 4 octavas) más un desenfoque
+de caja con suma acumulada, que es lo que produce los 343,7 ms de la tabla: **4,6 veces más rápido** con el
+mismo resultado visual. El coste se paga una vez por sesión y queda en caché.
+
+### Evidencia visual
+
+`game/scripts/tools/capture_graphics.gd` renderiza la misma geometría con la misma luz dos veces, material
+plano a la izquierda y material PBR a la derecha, y mide la imagen capturada:
+
+```
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- \
+  --caso=materiales --salida=../docs/capturas/fase_14 --nombre=s3_materiales
+CAPTURA s3_materiales -> ../docs/capturas/fase_14/s3_materiales.png (1920x1080)
+MEDIDA s3_materiales: brillo medio 0.4036, desviación 0.1838, muestras 14400
+MEDIDA s3_materiales: alta frecuencia izquierda 0.00225, derecha 0.00439, relación 1.95
+```
+
+La captura está en `docs/capturas/fase_14/s3_materiales.png`. La energía de alta frecuencia —cuánto cambia
+cada píxel respecto al de al lado— es **1,95 veces mayor** en el lado con material PBR: es la firma medible
+del relieve de la normal map y de la rugosidad variable frente a una cara lisa.
+
+### Estado del arte tras el paso
+
+```
+godot --headless --path game --script res://scripts/tools/validate_assets.gd
+== Validación de assets — 28 entradas ==
+Preset high: 149.3 MB estimados de texturas
+RESULTADO: OK — todo el arte cumple la norma
+```
+
+De 75 incumplimientos a **cero**: 28 entradas (13 materiales, 15 eras) con potencia de dos, cuatro canales
+PBR, mipmaps, sin luz horneada, con receta, semilla y licencia, y referenciadas desde los datos del juego.
+
+Pruebas: `game/tests/test_material_library.gd` comprueba canales, resolución, determinismo por semilla,
+variación entre materiales y presupuesto de VRAM, y `game/tests/test_asset_validator.gd` valida desde ahora
+el **manifiesto real** del proyecto, no solo casos sintéticos: si una pieza de arte deja de cumplir la norma,
+la suite falla. Suite completa: **2145 comprobaciones, 0 fallos, 99426 ms**. Arquitectura: `OK — sin
+violaciones arquitectónicas`.
