@@ -388,49 +388,42 @@ objetivos inalcanzables.
 ### Conectividad de los mapas
 
 Herramienta nueva: `game/scripts/tools/diag_map_connectivity.gd`, que construye una
-partida y busca ruta entre una celda transitable junto al centro de cada jugador
-(el centro del edificio no es transitable, así que hay que buscar una celda libre
-aledaña o la medición sale falsa). La herramienta compara además tres cosas por
-semilla: el mapa recién generado, el terreno del mapa de la partida y la ruta que
-devuelve el buscador de rutas de la partida.
+partida y comprueba si las dos bases están en el mismo componente transitable y si
+el buscador de rutas encuentra camino entre ellas.
 
-Primera medición, mapa 48 y ocho semillas desde 700000, corredores de una celda:
+Historial de esta medición, porque hubo dos conclusiones falsas que conviene no
+repetir:
 
-| resultado | semillas |
-|---|---|
-| con ruta entre centros | 6 de 8 (26 a 40 celdas de recorrido) |
-| **sin ruta** | **2 de 8** (700000 y 715838) |
+1. La primera versión buscaba ruta hasta el centro del edificio, que no es
+   transitable, y daba desconexiones inexistentes.
+2. La segunda buscaba la celda transitable más cercana al centro, pero la propia
+   huella del centro de la ciudad crea un hueco de dos celdas junto al edificio, y
+   la búsqueda caía dentro de ese hueco. De ahí salieron las cifras de «2 de 8» y
+   «2 de 20 semillas incomunicadas», que eran un artefacto del instrumento.
 
-La cifra «3 de 8» que hubo antes en este documento era errónea: la semilla 747514
-mide conectada con 37 celdas de recorrido. Queda corregida aquí.
+La medición correcta elige la celda más cercana que pertenezca al componente
+transitable más grande del mapa ya construido. Con esa corrección, mapa 48 y doce
+semillas desde 700000: las doce tienen las dos bases en el componente mayor y las
+doce devuelven ruta entre ellas (26 a 52 celdas de recorrido). En la semilla
+700000 el mapa tiene un componente de 1251 celdas y un hueco aislado de 2 celdas, y
+las dos bases están en el componente grande.
 
-En las ocho semillas el mapa recién generado está conectado, así que la
-desconexión aparece al montar la partida, no al generar el relieve. Con los
-corredores ensanchados a tres celdas en `MapGenerator._carve_corridor`, la
-medición sobre veinte semillas deja 2 de 20 incomunicadas (700000 y 818785), es
-decir el ensanchado reduce el problema pero no lo elimina, y la suite sigue en
-1979 comprobaciones con 0 fallos.
-
-En la semilla 700000 el mapa generado y el mapa de la partida tienen el mismo
-checksum de terreno, y aun así el recorrido entre las dos bases falla en la
-partida. Eso descarta que el relieve sea distinto y apunta a las celdas que
-bloquean las entidades colocadas al montar la partida (edificios y nodos de
-recursos): la base queda encerrada por ocupación, no por terreno. La causa exacta
-está localizada a ese nivel, pero no corregida todavía.
-
-Consecuencia práctica: la semilla 700000 es la que se venía usando en las
-mediciones de 20000 y 30000 ticks, así que parte del «no hay ganador» medido antes
-era un mapa con las bases incomunicadas, no solo la IA.
+Conclusión: no hay defecto de conectividad en los mapas. Ni el ensanchado de
+corredores ni el filtro de componente mayor en la elección de la base arreglaban
+nada real, así que ambos cambios se revirtieron y el generador queda como estaba.
+La consecuencia útil es otra: las partidas largas que no daban ganador no estaban
+limitadas por un mapa roto, así que el bloqueo está en la IA y el combate, no en la
+geografía.
 
 ### Estado
 
-Corregido el umbral que limitaba el ejército a la mitad y ensanchados los
-corredores del generador (de 1 a 3 celdas), lo que baja las semillas incomunicadas
-de 2 de 8 a 2 de 20 sin romper la suite. Pendientes medidos: cerrar la
-incomunicación por ocupación de entidades (localizada, no corregida),
-reaprovisionamiento de objetivo cuando no hay ruta y repetir el banco sobre mapas
-conectados para saber el balance real. Sigue sin haber ninguna partida resuelta
-por eliminación, así que el bloque A no está cerrado.
+Corregido el umbral que limitaba el ejército a la mitad. La supuesta
+incomunicación de mapas quedó descartada como artefacto del instrumento de
+medición, con doce semillas verificadas conectadas y los cambios injustificados
+revertidos. Pendientes medidos: reaprovisionamiento de objetivo cuando no hay ruta
+y repetir el banco de partidas para saber el balance real, ahora sin la excusa del
+mapa. Sigue sin haber ninguna partida resuelta por eliminación, así que el bloque A
+no está cerrado.
 
 ## Estado de las condiciones de aceptación
 

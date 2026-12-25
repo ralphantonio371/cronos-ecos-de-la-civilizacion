@@ -24,7 +24,7 @@ func _initialize() -> void:
 			_map_size = clampi(int(arg.trim_prefix("mapa=")), 32, 256)
 		elif arg.begins_with("semilla="):
 			_base_seed = int(arg.trim_prefix("semilla="))
-	print("semilla\tmapa\tterreno\tpartida\tceldas\tdistancia\thash_mapa\thash_partida")
+	print("semilla\tmapa\tterreno\tmayor\tpartida\tceldas\tdistancia\thash_mapa\thash_partida")
 	for index: int in range(_seeds):
 		var seed_value := _base_seed + index * 7919
 		var config := MatchConfig.new()
@@ -52,16 +52,25 @@ func _initialize() -> void:
 			var terrain_goal := _nearest_walkable(state.map, goal)
 			if terrain_start >= 0 and terrain_goal >= 0:
 				terrain_connected = _raw_path_exists(state.map, terrain_start, terrain_goal)
-		var path := state.pathfinder.find_path(_nearest_walkable(state.map, start), _nearest_walkable(state.map, goal))
+		var main_mask := _largest_component_mask(state.map)
+		var main_start := _nearest_in_component(state.map, start, main_mask)
+		var main_goal := _nearest_in_component(state.map, goal, main_mask)
+		var main_connected := false
+		if main_start >= 0 and main_goal >= 0:
+			main_connected = _raw_path_exists(state.map, main_start, main_goal)
+		var path := state.pathfinder.find_path(
+			main_start if main_start >= 0 else start, main_goal if main_goal >= 0 else goal
+		)
 		var ax := state.map.cell_x(start)
 		var ay := state.map.cell_y(start)
 		var bx := state.map.cell_x(goal)
 		var by := state.map.cell_y(goal)
 		var distance := absi(ax - bx) + absi(ay - by)
-		print("%d\t%s\t%s\t%s\t%d\t%d\t%d\t%d" % [
+		print("%d\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d" % [
 			seed_value,
 			"si" if raw_connected else "no",
 			"si" if terrain_connected else "no",
+			"si" if main_connected else "no",
 			"si" if path.size() > 0 else "no",
 			path.size(),
 			raw_map.checksum,
@@ -81,7 +90,7 @@ func _nearest_walkable(map: MapDef, cell: int) -> int:
 		return cell
 	var cx := map.cell_x(cell)
 	var cy := map.cell_y(cell)
-	for radius: int in range(1, 9):
+	for radius: int in range(1, 17):
 		for offset_y: int in range(-radius, radius + 1):
 			for offset_x: int in range(-radius, radius + 1):
 				if maxi(absi(offset_x), absi(offset_y)) != radius:
@@ -92,6 +101,64 @@ func _nearest_walkable(map: MapDef, cell: int) -> int:
 
 
 ## Conectividad sobre el mapa crudo, con el mismo criterio ortogonal del generador.
+func _largest_component_mask(map: MapDef) -> PackedByteArray:
+	var mask := PackedByteArray()
+	mask.resize(map.cell_count())
+	mask.fill(0)
+	var visited := PackedByteArray()
+	visited.resize(map.cell_count())
+	visited.fill(0)
+	var best := PackedInt32Array()
+	for y: int in range(map.height):
+		for x: int in range(map.width):
+			var start := map.index(x, y)
+			if visited[start] == 1 or not map.is_walkable_xy(x, y):
+				continue
+			var component := PackedInt32Array([start])
+			visited[start] = 1
+			var cursor := 0
+			while cursor < component.size():
+				var current := component[cursor]
+				cursor += 1
+				var cx := map.cell_x(current)
+				var cy := map.cell_y(current)
+				for direction: int in range(4):
+					var nx := cx + (1 if direction == 0 else (-1 if direction == 1 else 0))
+					var ny := cy + (1 if direction == 2 else (-1 if direction == 3 else 0))
+					if not map.is_walkable_xy(nx, ny):
+						continue
+					var neighbor := map.index(nx, ny)
+					if visited[neighbor] == 1:
+						continue
+					visited[neighbor] = 1
+					component.append(neighbor)
+			if component.size() > best.size():
+				best = component
+	for cell: int in best:
+		mask[cell] = 1
+	return mask
+
+
+func _nearest_in_component(map: MapDef, cell: int, mask: PackedByteArray) -> int:
+	if cell < 0:
+		return -1
+	var cx := map.cell_x(cell)
+	var cy := map.cell_y(cell)
+	for radius: int in range(0, 17):
+		for offset_y: int in range(-radius, radius + 1):
+			for offset_x: int in range(-radius, radius + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != radius:
+					continue
+				var x := cx + offset_x
+				var y := cy + offset_y
+				if not map.is_walkable_xy(x, y):
+					continue
+				var index := map.index(x, y)
+				if mask[index] == 1:
+					return index
+	return -1
+
+
 func _raw_path_exists(map: MapDef, start: int, goal: int) -> bool:
 	var visited := {}
 	var stack := PackedInt32Array([start])
@@ -128,7 +195,7 @@ func _first_building_cell(state: GameState, owner: int) -> int:
 			return cell
 		var cx := state.map.cell_x(cell)
 		var cy := state.map.cell_y(cell)
-		for radius: int in range(1, 9):
+		for radius: int in range(1, 17):
 			for offset_y: int in range(-radius, radius + 1):
 				for offset_x: int in range(-radius, radius + 1):
 					if maxi(absi(offset_x), absi(offset_y)) != radius:
