@@ -33,10 +33,23 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma **2027 comprobaciones sin fallos** y tardó 93739 ms en la medición del 25 de diciembre
+La suite rápida suma **2443 comprobaciones sin fallos** y tardó 108113 ms en la medición del 25 de diciembre
 de 2026 con Godot 4.8 stable (`4.8.stable.official.6b1d9928d`). La comprobación de arquitectura revisa
 **16 archivos** de `scripts/sim`: prohíbe nodos, presentación, aleatoriedad global y relojes del sistema, y
 respondió `OK — sin violaciones arquitectónicas`. La CI de GitHub ejecuta lo mismo en cada push a `main`.
+
+Las auditorías del arte y de la interfaz se ejecutan aparte de la suite. Las que necesitan render de verdad
+—las capturas y la auditoría de siluetas por rol— se lanzan sobre `xvfb-run` con el driver `opengl3`, porque en
+`--headless` no hay renderizador y la auditoría de siluetas falla a propósito en vez de medir ceros:
+
+```
+cd game
+godot --headless --path . --script res://scripts/tools/audit_silhouette.gd
+godot --headless --path . --script res://scripts/tools/validate_assets.gd
+godot --headless --path . --script res://scripts/tools/audit_accessibility.gd
+godot --headless --path . --script res://scripts/tools/audit_hud_over_art.gd
+xvfb-run -a godot --path . --rendering-driver opengl3 --script res://scripts/tools/audit_zoom_roles.gd
+```
 
 La prueba de larga duración del multijugador se ejecuta aparte y tarda unos diez minutos:
 
@@ -124,6 +137,13 @@ godot --path game res://scenes/main_menu.tscn   # menú principal
 - **Fase 12 cerrada:** arte generado por código y medido, con paleta por era y civilización, clima e
   iluminación atados al tick, modelos y LOD de las quince eras, animaciones, música adaptativa y
   efectos.
+- **Fase 14 cerrada:** cierre gráfico realista, con los diez pasos del prompt entregados y medidos: norma visual y
+  validador de assets, materiales PBR por código, terreno con splatmapping, agua con oleaje y vegetación con
+  viento, unidades y edificios con figura humana y animación articulada, iluminación con ciclo de día atado al
+  tick, efectos de batalla con huellas, cráteres y persistencia, y HUD medido contra el arte real. El recorrido
+  completo con sus medidas está en `docs/progreso/fase_14.md` y la revisión de cierre en
+  `docs/progreso/fase_14_entregado.md`. Quedan dos límites declarados: la niebla volumétrica y el SDFGI de Alto y
+  Ultra no se pueden ver ni medir sin GPU, y la parrilla de capturas por bioma, preset y era no existe.
 - **Fase 13 abierta.** Ver el detalle en `docs/progreso/fase_13.md`. El 24 de diciembre se corrigió el
   defecto crítico que congelaba la IA: los aldeanos que agotaban un nodo con carga encima quedaban
   parados para siempre y la economía se moría. Está localizado, corregido, con prueba de regresión y
@@ -142,11 +162,10 @@ godot --path game res://scenes/main_menu.tscn   # menú principal
 2. **Rendimiento en hardware real.** La simulación cumple de sobra, pero el tiempo de cuadro solo se
    midió con renderizado por software (3 a 4 cuadros por segundo en partida real). Sin GPU en la
    máquina de medida, el objetivo de cuadros por segundo no se puede dar por cumplido.
-3. **Salto visual realista.** El arte sigue generado por código, sin un solo asset externo, y
-   `GraphicsQuality` solo aplica oclusión ambiental, luz indirecta, brillo, niebla y ajuste de color
-   moderados. La dirección realista de `docs/16` no está adoptada. El bloque 5 y siguientes de
-   `docs/27_prompt_cierre_total.md` definen el trabajo pendiente: pipeline PBR, assets con licencia y
-   LFS, terreno por capas, unidades y edificios creíbles, iluminación física y efectos persistentes.
+3. **Salto visual realista: cerrado en la fase 14.** El pipeline PBR, el terreno por capas, las unidades y
+   edificios con figura humana, la iluminación atada al tick y los efectos persistentes están entregados y
+   medidos; el arte sigue siendo generado por código, que es la norma del proyecto. Lo que no se puede cerrar
+   aquí es la niebla volumétrica y el SDFGI de Alto y Ultra, que piden una GPU con el renderizador Forward+.
 4. **Resolución y presets gráficos.** Ya existen los presets `LOW`/`MEDIUM`/`HIGH`/`ULTRA` con presupuestos de 8–16 GB RAM y 2–4 GB VRAM (`GraphicsQuality.PRESET_SPECS`), persistencia en `GameSettings`, selector en `SettingsScreen`, aplicación en `main_screen.gd`, `SceneryField` (densidad MultiMesh), `TerrainView` (normales y sombreado PBR por píxel) y `WeatherView` (respeta el preset para no reactivar niebla en `LOW`).
   Ya se añadió el selector de resolución (`1280×720`, `1600×900`, `1920×1080`, `2560×1440`) y modo de ventana (`windowed`, `borderless`, `fullscreen`) con persistencia en `GameSettings` y aplicación segura en `DisplayServer` (con guardia `headless`), se corrigieron dos errores de paréntesis en `SettingsScreen` y se añadieron pruebas unitarias en `test_weather.gd` y `test_graphics.gd`, quedando pendiente únicamente la medición de FPS en GPU real.
    
@@ -157,6 +176,9 @@ godot --path game res://scenes/main_menu.tscn   # menú principal
 
 ## Siguiente paso exacto
 
+La fase gráfica (14) está cerrada: sus bloques D a I del registro de cierre están en cerrado. Lo que queda del
+proyecto no es gráfico: los bloques B (rendimiento medido y presupuestos), C (resolución y presets), J
+(jugabilidad pendiente), K (empaquetado y entrega) y L (auditoría final), más el bloque A, que sigue en curso.
 Seguir `docs/27_prompt_cierre_total.md` desde el bloque 2: el bloque 1, el defecto de los aldeanos
 ociosos, y el bloqueo del ejército de la IA ya están cerrados y documentados en
 `docs/progreso/fase_13.md`. El bloque 2 pide conseguir

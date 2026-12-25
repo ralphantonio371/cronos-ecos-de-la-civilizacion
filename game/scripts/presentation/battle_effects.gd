@@ -20,6 +20,10 @@ const DECAL_DISCS: int = 3
 const DECAL_RADII: Array = [0.85, 0.62, 0.45]
 const DECAL_Y: float = 0.12
 const PROJECTILE_SPEED_SCALE: float = 1.0
+## Cráteres: el hueco que deja un edificio al derrumbarse. Se dibujan en anillo
+## circular y con tope, igual que las huellas: el más viejo se reescribe.
+const MAX_CRATERS: int = 8
+const CRATER_Y: float = 0.10
 
 var _ledger: EffectsLedger
 var _ledger_state: GameState = null
@@ -33,6 +37,9 @@ var _fires: Dictionary = {}
 var _materials: Dictionary = {}
 var _particle_mesh: QuadMesh
 var _decals_drawn: int = 0
+var _craters: Array = []
+var _crater_cursor: int = 0
+var _craters_placed: int = 0
 var _soft_texture_cache: GradientTexture2D = null
 
 
@@ -43,6 +50,8 @@ func setup(state: GameState, preset: int) -> void:
 	_particle_mesh = QuadMesh.new()
 	_particle_mesh.size = Vector2(0.18, 0.18)
 	_build_decals(preset)
+	for index: int in MAX_CRATERS:
+		_craters.append(_build_crater())
 	for index: int in MAX_PROJECTILES:
 		_free_projectiles.append(_build_projectile())
 
@@ -157,9 +166,76 @@ func _collapse(event: Dictionary) -> void:
 	var amount := int(COLLAPSE_AMOUNT if _preset != GraphicsQuality.Preset.LOW else COLLAPSE_AMOUNT / 2)
 	_burst(position, amount, Color(0.55, 0.52, 0.48), 0.24 + 0.06 * scale, 3.2 + scale, 1.6)
 	_burst(position + Vector3(0.0, 1.2, 0.0), amount / 2, Color(0.32, 0.30, 0.29), 0.30, 1.4, 2.4)
+	# El cráter es adorno, no información: se dibuja en todos los presets menos en
+	# Bajo, donde lo que tiene que quedar es la huella del suelo y el humo.
+	if _preset != GraphicsQuality.Preset.LOW:
+		_place_crater(position, scale)
 
 
 const COLLAPSE_AMOUNT: int = 32
+
+
+## Cuántos cráteres hay dibujados ahora mismo (con tope).
+func crater_count() -> int:
+	return mini(_craters_placed, MAX_CRATERS)
+
+
+func _build_crater() -> Node3D:
+	## Un cráter es un hueco oscuro con la tierra levantada alrededor: un disco
+	## hundido y un anillo más claro. Todo generado por código, como el resto del
+	## arte del proyecto, y sin sombra propia para no ensuciar la luz de la escena.
+	var root := Node3D.new()
+	var hollow := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.0
+	disc.bottom_radius = 1.0
+	disc.height = 0.02
+	disc.radial_segments = 18
+	disc.rings = 1
+	hollow.mesh = disc
+	hollow.material_override = _decal_like_material(Color(0.08, 0.07, 0.06, 0.88))
+	hollow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hollow.position = Vector3(0.0, CRATER_Y, 0.0)
+	root.add_child(hollow)
+	var rim := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.92
+	torus.outer_radius = 1.30
+	torus.rings = 18
+	torus.ring_segments = 8
+	rim.mesh = torus
+	rim.material_override = _decal_like_material(Color(0.26, 0.20, 0.15, 0.80))
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rim.position = Vector3(0.0, CRATER_Y, 0.0)
+	root.add_child(rim)
+	root.visible = false
+	add_child(root)
+	return root
+
+
+func _decal_like_material(color: Color) -> StandardMaterial3D:
+	## Material plano como el de las huellas: sin sombreado, para que el cráter se
+	## lea como marca en el suelo y no como una pieza más de la escena.
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 1.0
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return material
+
+
+func _place_crater(position: Vector3, scale: float) -> void:
+	## Coloca el cráter en anillo: al pasar del tope se reescribe el más viejo, que
+	## es determinista y no depende del azar ni de la duración de la partida.
+	if _craters.is_empty():
+		return
+	var crater: Node3D = _craters[_crater_cursor]
+	_crater_cursor = (_crater_cursor + 1) % MAX_CRATERS
+	var radius := clampf(0.8 + 0.45 * scale, 0.9, 2.6)
+	crater.position = Vector3(position.x, 0.0, position.z)
+	crater.scale = Vector3(radius, 1.0, radius)
+	crater.visible = true
+	_craters_placed += 1
 
 
 func _ash(event: Dictionary) -> void:

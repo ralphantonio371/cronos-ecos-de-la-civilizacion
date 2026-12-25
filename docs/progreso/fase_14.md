@@ -1,7 +1,7 @@
 # Fase 14 — Cierre gráfico realista
 
-Estado: en curso — entregados y verificados los pasos S1 a S9 del prompt; falta el cierre documental (S10). Instrucción de
-trabajo: `docs/29_prompt_fase_grafica.md`. Norma visual: `docs/17`. Presets y presupuestos: `docs/18`. Revisión de
+Estado: cerrada — los diez pasos del prompt entregados, medidos y verificados; el cierre documental es el S12 de
+este diario. Instrucción de trabajo: `docs/29_prompt_fase_grafica.md`. Norma visual: `docs/17`. Presets y presupuestos: `docs/18`. Revisión de
 todo lo entregado, con evidencia y medidas: `docs/progreso/fase_14_entregado.md`.
 
 Todo lo que sigue se midió en esta máquina con Godot 4.8 stable
@@ -776,8 +776,10 @@ las huellas no crece con la duración de la partida.
 - El humo y el fuego son partículas con textura suave, no volumétrico de verdad: no hay ni un solo cálculo de
   volumétrico en esta entrega, y el prompt pedía volumétrico. En el renderizador de compatibilidad no hay
   volumétrico que valga, así que lo que hay es una columna de partículas que se lee como humo, y así se dice.
-- No hay cráteres en el terreno: hay huellas planas sobre él. Excavar el terreno pediría tocar la malla del
-  terreno por unidad muerta y eso choca con el presupuesto de la fase.
+- Los cráteres llegaron después de esta entrega, en el cierre documental del paso S10: cuando se escribió este
+  apartado no existían y así se dijo. Ahora el derrumbe de un edificio deja un cráter de geometría propia
+  —hueco oscuro y anillo de tierra levantada—, sin excavar la malla del terreno, que es lo que sigue estando
+  fuera de presupuesto. Ver `S12 — Cierre documental`.
 - Los proyectiles no se ven volar en la captura porque vuelan entre ticks y en el cuadro capturado ya habían
   llegado; lo que sí está medido es que existen y que se apagan al impactar.
 - La ceniza solo aparece en Alto y Ultra; en Bajo y Medio no hay ceniza.
@@ -921,3 +923,81 @@ Medido el 25 de diciembre de 2026, todo en esta máquina:
   alto no hay silueta, y ahí lo que identifica la unidad es el color del equipo.
 - La evidencia `s9_siluetas_zoom.png` es honesta y por eso sale casi vacía: los cinco roles a la distancia 44
   miden entre 18 y 40 píxeles, que es exactamente el tamaño que se está juzgando.
+
+## S12 — Cierre documental y verificación final
+
+Este es el paso S10 del prompt: cerrar la documentación de la fase, dejar los bloques D a I del registro de
+cierre en su estado real, actualizar el estado del proyecto y el README, y correr la verificación completa una
+última vez. En el camino se cerró un hueco que la revisión de la definición de terminado dejó a la vista.
+
+### Los cráteres que faltaban
+
+La definición de terminado pide, en su punto 7, que existan «fuego, humo, polvo, impactos, proyectiles visuales,
+cráteres y decals persistentes». Al repasar la lista punto por punto, el único que no estaba era el cráter: la
+entrega de efectos lo había declarado como límite —«no hay cráteres en el terreno, hay huellas planas»— y ese
+límite no era de máquina, era trabajo sin hacer. Así que se hizo.
+
+El cráter vive en `game/scripts/presentation/battle_effects.gd`. Cuando el registro avisa del derrumbe de un
+edificio, se coloca un cráter de geometría propia: un disco hundido y oscuro y, alrededor, un anillo de tierra
+levantada hecho con un toro. Nada importado, como todo el arte del proyecto, y sin sombra propia para no
+ensuciar la luz de la escena. Se guardan ocho en anillo circular: al pasar del tope se reescribe el más viejo,
+igual que las huellas, así que el coste no crece con la duración de la partida ni depende del azar. En preset
+Bajo no se dibuja, porque un cráter es adorno y no información de juego; lo que sigue contando la batalla en
+Bajo son las huellas y el humo.
+
+La prueba está en `game/tests/test_effects.gd` y comprueba cuatro cosas: que sin derrumbes no hay cráteres, que
+un derrumbe deja uno, que el tope de ocho se respeta, y que en Bajo no se dibuja. La prueba de efectos pasa de
+29 a 33 comprobaciones y la suite completa de 2439 a **2443**.
+
+Dicho claro: el cráter está probado por prueba automática, no por captura, porque ninguna de las capturas de
+batalla de la fase incluye el derrumbe de un edificio —en la captura de después hay un edificio ardiendo, no
+derruido—. Se dice para que nadie busque en las capturas algo que no está.
+
+### La definición de terminado, punto por punto
+
+Los once puntos de `docs/29_prompt_fase_grafica.md`, comprobados uno a uno desde el repositorio:
+
+| # | Qué pide | Cómo se comprueba | Estado |
+| --- | --- | --- | --- |
+| 1 | `docs/17` es la norma visual y los presets viven en `docs/18` | Ambos documentos existen con ese reparto y los enlaces del repositorio apuntan a ellos desde el commit `f9b0671` | Cumplido |
+| 2 | Validador de assets con prueba positiva y negativa que hace fallar la suite | `game/scripts/tools/validate_assets.gd`, `game/scripts/presentation/asset_validator.gd` y `game/tests/test_asset_validator.gd`; el validador da `OK — todo el arte cumple la norma` sobre 28 entradas | Cumplido |
+| 3 | `docs/creditos_assets.md` coherente con el validador, con semilla y algoritmo si se genera por código | `docs/creditos_assets.md` existe y declara cada pieza con su receta y su semilla | Cumplido |
+| 4 | Terreno de cuatro capas con mezcla por altura, agua con shader propio y oleaje por tick, vegetación con viento determinista y LOD | `game/shaders/terrain_splat.gdshader`, `water.gdshader` y `foliage.gdshader`; capturas `s4_terreno*`, `s5_agua`, `s5_vegetacion`, `s6_agua`, `s7_agua` | Cumplido |
+| 5 | Unidades y edificios que se leen realistas, PBR por material, desgaste por instancia, silueta distinta por rol y animación sin deslizamiento | Modelos de `model_library.gd`, pruebas de desgaste y sombra de contacto en la suite, auditoría de siluetas con peor solape de roles en 0,537, capturas `s6_unidades`, `s7_animacion`, `s8_animacion_roles` | Cumplido |
+| 6 | Iluminación con unidades físicas, cielo por clima atado al tick, GI por preset, niebla volumétrica, cascadas de sombra y postproceso suave | Capturas `s9_amanecer` a `s9_lluvia` con sus brillos medidos; presets en `docs/18`. La niebla volumétrica está configurada pero **no se puede ver ni medir aquí**: el renderizador de compatibilidad no la tiene | Cumplido con un límite declarado |
+| 7 | Efectos con fuego, humo, polvo, impactos, proyectiles, cráteres y decals persistentes, reducibles en Bajo y sin tocar el hash | `effects_ledger.gd`, `battle_effects.gd`, `test_effects.gd` con 33 comprobaciones, capturas de batalla antes y después | Cumplido |
+| 8 | HUD legible sobre el arte nuevo con contraste medido y sin regresiones de accesibilidad | `audit_hud_over_art.gd` con 60 mediciones y peor caso 8,26:1; `audit_accessibility.gd` con 16 pantallas y 187 textos; captura `s9_hud.png` | Cumplido |
+| 9 | Capturas comparativas por bioma, preset, era, hora, clima y antes/después de batalla, cada una con su comando | Hay capturas por hora del día (cinco), por clima (cielo cubierto y lluvia), de terreno, agua y vegetación, de cada rol, de edificios, del HUD, antes y después de una batalla, y de siluetas por rol. **No hay** una captura por cada bioma, ni una comparación de presets en imagen, ni una por cada era | Parcial, y se dice |
+| 10 | `docs/progreso/fase_14.md` con cada paso medido antes y después, bloques D a I del registro en su estado real, estado del proyecto y README actualizados | Este documento, `docs/progreso/cierre_total.md`, `docs/estado_y_continuacion.md` y `README.md`, actualizados en el mismo commit que este cierre | Cumplido |
+| 11 | Suite sin fallos, arquitectura sin violaciones, CI en verde y todo subido a `main` | La verificación de abajo, y la CI del último push | Cumplido |
+
+El punto 9 es el único que queda en parcial y no se disimula: la fase tiene 26 capturas comparativas, pero no
+cubren todas las combinaciones que el punto enumera. Hacer una parrilla de biomas, presets y eras pediría
+escenas de captura nuevas y no se hizo. Lo que sí hay está medido y con su comando.
+
+### Verificación final
+
+Corrida entera el 25 de diciembre de 2026 en esta máquina, con Godot 4.8 stable y sin GPU:
+
+- Importación headless: código 0, sin errores.
+- Suite completa: **2443 comprobaciones, 0 fallos, 108113 ms**.
+- Arquitectura: `OK — sin violaciones arquitectónicas` sobre 16 archivos de `res://scripts/sim`.
+- Auditoría de siluetas: `OK`, era 12 con peor solape de roles 0,537 y era 5 con 0,573, límite 0,80; 15 de 15
+  unidades con geometría real.
+- Validador de assets: 28 entradas, `RESULTADO: OK — todo el arte cumple la norma`.
+- Auditoría de accesibilidad: 16 pantallas, 187 textos, 105 controles enfocables, `OK`.
+- Auditoría de HUD sobre arte: 15 textos y 60 mediciones, peor 8,26:1, `OK`.
+- Auditoría de siluetas por rol sobre capturas: 0,776 a distancia 44 y 0,775 a distancia 12, con la distancia
+  70 informativa en 0,814, `OK`.
+
+Todo el trabajo de la fase está en `main`, en los commits `f9b0671`, `647f8a6`, `39857e3`, `b14a099`, `5874a7a`,
+`4f00b0b`, `b9a08c0`, `e102c4c`, `844ee96`, `6443e8b`, `a199c9e` y el de este cierre.
+
+### Lo que la fase 14 deja dicho y sin adornos
+
+- La niebla volumétrica y el SDFGI de Alto y Ultra no se pueden ver ni medir sin una GPU con el renderizador
+  Forward+. Están configurados y no hay captura que los enseñe.
+- No hay ni un FPS real: todo el render de esta fase se midió con llvmpipe sobre `xvfb-run`, por software.
+- La parrilla de capturas por bioma, preset y era del punto 9 no existe. Existe lo que se enumera arriba.
+- El arte sigue siendo generado por código, sin una sola malla ni textura de artista. Es la norma del proyecto y
+  también su techo: la figura se lee como figura articulada, no como un modelo escaneado.

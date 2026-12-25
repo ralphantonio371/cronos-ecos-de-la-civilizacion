@@ -37,7 +37,7 @@ Contiene la especificación completa y el proyecto jugable en [`game/`](game/), 
 
 ## Estado
 
-Especificación v1.0 completa y **fases 0 a 12 cerradas**: el proyecto de Godot 4.8 vive en `game/` con el
+Especificación v1.0 completa, **fases 0 a 12 cerradas** y **fase 14 cerrada** (cierre gráfico realista): el proyecto de Godot 4.8 vive en `game/` con el
 núcleo determinista, el mapa jugable, la economía, el combate con niebla de guerra, las quince eras y
 tecnologías, las veinticuatro civilizaciones con extinción y legado, el multijugador ENet con reconexión,
 la IA determinista con cinco dificultades, la capa online con servidor dedicado y relay, la interfaz
@@ -51,7 +51,13 @@ un nodo con carga encima quedaban parados para siempre, y el ejército se quedab
 la IA insistía en una unidad de legado que no podía pagar. Ambos están corregidos, con prueba de
 regresión y medidos; la IA ya combate y el banco ya resuelve la mitad de las partidas por eliminación.
 
-La suite suma 2027 comprobaciones sin fallos (93,7 s medidos el 25 de diciembre de 2026 con Godot 4.8
+El cierre gráfico de la fase 14 está documentado en [`docs/progreso/fase_14.md`](docs/progreso/fase_14.md)
+—recorrido paso a paso con sus medidas— y en
+[`docs/progreso/fase_14_entregado.md`](docs/progreso/fase_14_entregado.md). Deja dos límites declarados: la
+niebla volumétrica y el SDFGI de Alto y Ultra no se pueden ver sin GPU, y no hay parrilla de capturas por bioma,
+preset y era.
+
+La suite suma 2443 comprobaciones sin fallos (108,1 s medidos el 25 de diciembre de 2026 con Godot 4.8
 stable) y la comprobación de arquitectura cubre 16 archivos de la simulación. El estado completo, los comandos de verificación y lo que queda están en
 [`docs/estado_y_continuacion.md`](docs/estado_y_continuacion.md). La instrucción vigente para cerrar el
 proyecto es el [prompt de continuación hasta terminar](docs/28_prompt_continuacion_hasta_terminar.md); el

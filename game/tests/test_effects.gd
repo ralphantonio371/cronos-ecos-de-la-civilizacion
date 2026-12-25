@@ -9,8 +9,10 @@ extends RefCounted
 ##   3. Los arqueros producen proyectil y los cuerpos a cuerpo impacto.
 ##   4. El límite de decals se respeta y el reciclado es circular y determinista.
 ##   5. En preset bajo los efectos se reducen sin perder información de juego.
+##   6. El derrumbe de un edificio deja cráter, salvo en preset bajo, donde es adorno.
 
 const LEDGER := preload("res://scripts/presentation/effects_ledger.gd")
+const BATTLE := preload("res://scripts/presentation/battle_effects.gd")
 
 
 static func _build_world(map_size: int = 48) -> Dictionary:
@@ -80,6 +82,7 @@ static func run(t: TestContext) -> void:
 	_test_fuego_y_derrumbe(t)
 	_test_limite_y_reciclado_de_decals(t)
 	_test_preset_bajo_no_pierde_informacion(t)
+	_test_crater_de_derrumbe(t)
 
 
 static func _test_hash_inmutable(t: TestContext) -> void:
@@ -234,3 +237,26 @@ static func _test_preset_bajo_no_pierde_informacion(t: TestContext) -> void:
 	t.eq(int(ledger_bajo.stats[&"golpes"]), int(ledger_alto.stats[&"golpes"]), "los golpes contados son los mismos")
 	t.eq(int(ledger_bajo.stats[&"bajas"]), int(ledger_alto.stats[&"bajas"]), "las bajas contadas son las mismas")
 	t.ok(ledger_bajo.decal_count() > 0, "en bajo las huellas del suelo siguen existiendo")
+
+
+static func _test_crater_de_derrumbe(t: TestContext) -> void:
+	## El cráter es geometría de presentación, no estado: aquí se comprueba que el
+	## derrumbe lo coloca, que el tope se respeta y que en Bajo no se dibuja.
+	t.begin("Efectos: el derrumbe deja cráter y en bajo no se dibuja")
+	var world := _build_world()
+	var state: GameState = world["state"]
+	var alto := BATTLE.new()
+	alto.setup(state, GraphicsQuality.Preset.HIGH)
+	t.eq(alto.crater_count(), 0, "sin derrumbes no hay cráteres")
+	var collapse := {&"position": Vector2(20.0, 20.0), &"scale": 2.0}
+	alto._collapse(collapse)
+	t.eq(alto.crater_count(), 1, "un derrumbe deja un cráter")
+	for index: int in 12:
+		alto._collapse({&"position": Vector2(20.0 + float(index), 20.0), &"scale": 1.0})
+	t.eq(alto.crater_count(), BATTLE.MAX_CRATERS, "el tope de cráteres se respeta")
+	var bajo := BATTLE.new()
+	bajo.setup(state, GraphicsQuality.Preset.LOW)
+	bajo._collapse(collapse)
+	t.eq(bajo.crater_count(), 0, "en bajo el cráter no se dibuja: es adorno, no información")
+	alto.free()
+	bajo.free()
