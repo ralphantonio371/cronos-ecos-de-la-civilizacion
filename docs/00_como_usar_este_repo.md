@@ -38,12 +38,14 @@ Un conjunto de documentos que describen, con el máximo detalle posible, un jueg
 
 ## Qué hay más allá de la especificación
 
-El repositorio ya contiene el proyecto jugable en `game/`, además de la especificación. Las fases 0 a 9
-están cerradas, la Fase 11 tiene un avance parcial pendiente de auditoría y la Fase 10 conserva trabajo
-pendiente según `docs/estado_y_continuacion.md`.
+El repositorio ya contiene el proyecto jugable en `game/`, además de la especificación. Las fases 0 a 12
+están cerradas y la fase 13 está abierta: falta resolver el balance con partidas ganadas, medir el
+rendimiento en GPU real y completar el salto gráfico y el empaquetado final. El estado al día está en
+`docs/estado_y_continuacion.md`.
 
 Para retomar el desarrollo sin depender del historial de conversación, usa
-`docs/26_prompt_autonomo_fases_siguientes.md`. La propuesta gráfica fotorrealista de
+`docs/27_prompt_cierre_total.md`, que es la instrucción vigente; `docs/26_prompt_autonomo_fases_siguientes.md`
+queda como histórico. La propuesta gráfica fotorrealista de
 `docs/16_direccion_grafica_fotorrealista.md` es exploratoria y no sustituye la dirección vigente de
 `docs/08_graficos_arte_audio.md`.
 

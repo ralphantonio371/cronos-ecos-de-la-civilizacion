@@ -1,4 +1,4 @@
-# Fase 7 — Multijugador LAN (en curso)
+# Fase 7 — Multijugador LAN
 
 Estado: completada. Los criterios de aceptación están cubiertos: ocho clientes simulados durante treinta minutos sin desincronización, descubrimiento automático de salas y reconexión con hash coincidente.
 
