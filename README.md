@@ -21,7 +21,9 @@ Contiene la especificación completa y el proyecto jugable en [`game/`](game/), 
 | [`docs/09_ia_y_balance.md`](docs/09_ia_y_balance.md) | Anexo H: IA de jugador, dificultades, balance, simulación de partidas. |
 | [`docs/10_pruebas_y_calidad.md`](docs/10_pruebas_y_calidad.md) | Anexo I: pruebas, rendimiento, CI, criterios de terminado. |
 | [`docs/11_apendices_tablas.md`](docs/11_apendices_tablas.md) | Anexo J: tablas de referencia rápida, glosario, decisiones abiertas. |
+| [`docs/12_red_y_conectividad.md`](docs/12_red_y_conectividad.md) | Red y conectividad. |
 | [`docs/13_manual_jugador_red_modding.md`](docs/13_manual_jugador_red_modding.md) | Manual de jugador, red y modding: cómo jugar, montar una partida en red y cambiar los datos del juego. |
+| [`docs/17_direccion_visual_realista.md`](docs/17_direccion_visual_realista.md) | Dirección visual realista.|
 | [`docs/decisiones/`](docs/decisiones/) | Registros de decisiones de arquitectura (ADR): motor, pruebas, y las que vengan. |
 | [`game/`](game/) | Proyecto de Godot 4.8 con el código del juego. Ver [`game/README.md`](game/README.md) para comandos. |
 
