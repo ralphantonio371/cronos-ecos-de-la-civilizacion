@@ -25,6 +25,7 @@ Contiene la especificación completa y el proyecto jugable en [`game/`](game/), 
 | [`docs/13_manual_jugador_red_modding.md`](docs/13_manual_jugador_red_modding.md) | Manual de jugador, red y modding: cómo jugar, montar una partida en red y cambiar los datos del juego. |
 | [`docs/17_direccion_visual_realista.md`](docs/17_direccion_visual_realista.md) | Dirección visual realista.|
 | [`docs/decisiones/`](docs/decisiones/) | Registros de decisiones de arquitectura (ADR): motor, pruebas, y las que vengan. |
+| [`docs/29_prompt_fase_grafica.md`](docs/29_prompt_fase_grafica.md) | Prompt de fase única para ejecutar el cierre gráfico completo (fase 14) de forma autónoma. |
 | [`game/`](game/) | Proyecto de Godot 4.8 con el código del juego. Ver [`game/README.md`](game/README.md) para comandos. |
 
 ## Cómo empezar
@@ -51,8 +52,10 @@ regresión y medidos; la IA ya combate y el banco ya resuelve la mitad de las pa
 
 La suite suma 1978 comprobaciones sin fallos y la comprobación de arquitectura cubre 16 archivos de la
 simulación. El estado completo, los comandos de verificación y lo que queda están en
-[`docs/estado_y_continuacion.md`](docs/estado_y_continuacion.md); la instrucción de trabajo vigente es el
-[prompt de cierre total](docs/27_prompt_cierre_total.md).
+[`docs/estado_y_continuacion.md`](docs/estado_y_continuacion.md). La instrucción vigente para cerrar el
+proyecto es el [prompt de continuación hasta terminar](docs/28_prompt_continuacion_hasta_terminar.md); el
+[prompt de fase única del cierre gráfico](docs/29_prompt_fase_grafica.md) aísla la fase 14 para ejecutarla
+de principio a fin sin depender de las demás.
 
 ## Licencia
 

@@ -13,8 +13,11 @@ desde otra sesión sin depender del historial de conversación. Está actualizad
 - Progreso por fase: `docs/progreso/` contiene las fases 2 a 13, el manifiesto de empaquetado
   `fase_13_empaquetado.md`, el banco de balance `fase_13_balance.csv` y la remedición posterior a la
   corrección de la IA en `fase_13_balance_post_fix.csv`.
-- Continuación autónoma: `docs/27_prompt_cierre_total.md` es la instrucción vigente. El anterior
-  `docs/26_prompt_autonomo_fases_siguientes.md` queda como histórico.
+- Continuación autónoma: la instrucción vigente para cerrar el proyecto es
+  `docs/28_prompt_continuacion_hasta_terminar.md`; `docs/27_prompt_cierre_total.md` queda como detalle por
+  bloques y `docs/26_prompt_autonomo_fases_siguientes.md` como histórico.
+- Fase gráfica aislada: `docs/29_prompt_fase_grafica.md` define la fase 14 (cierre gráfico realista) como
+  fase única con su propia definición de terminado, para ejecutarla sin abrir las demás.
 - Propuesta gráfica exploratoria: `docs/16_direccion_grafica_fotorrealista.md` y `docs/17_direccion_visual_realista.md`; la dirección vigente
   del arte sigue siendo `docs/08_graficos_arte_audio.md` y la fase gráfica realista no está adoptada.
 - Pruebas: `game/tests`, ejecutadas por `game/tests/run_tests.gd` en CI.
