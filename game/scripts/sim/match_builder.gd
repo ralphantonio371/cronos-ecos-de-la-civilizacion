@@ -14,6 +14,7 @@ const STARTING_GOLD: int = 50
 ## Reparto de recursos alrededor de cada base. La comida va primero para que
 ## quede junto al centro urbano: sin una fuente de comida la economía se agota y
 ## la partida se queda sin salida, ni para la IA ni para un jugador humano.
+const MIN_OPEN_COMPONENT: int = 40
 const RESOURCE_PLAN := [
 	{&"kind": &"food", &"amount": 2000},
 	{&"kind": &"food", &"amount": 2000},
@@ -83,7 +84,12 @@ static func _spawn_company(state: GameState, map: MapDef, player_id: int, origin
 	Spawner.spawn_building(
 		state, player_id, &"centro_urbano", FixedVec2.from_raw(center.x, center.y)
 	)
-	var cells := _nearby_walkable_cells(map, origin_cell, VILLAGERS_PER_PLAYER + 1)
+	## La huella del centro de la ciudad deja huecos pequeños a su alrededor.
+	## Medido: un aldeano colocado en uno de esos huecos quedaba encerrado y su
+	## buscador de rutas devolvía siempre camino vacío. Solo se colocan aldeanos
+	## en zonas transitables amplias.
+	var open_cells := _open_cells(map)
+	var cells := _nearby_walkable_cells(map, origin_cell, VILLAGERS_PER_PLAYER + 1, open_cells)
 	for index: int in range(1, cells.size()):
 		var spawn_center := map.world_center_raw(cells[index])
 		Spawner.spawn_unit(
@@ -116,9 +122,51 @@ static func _spawn_resource_cluster(state: GameState, map: MapDef, origin_cell: 
 		)
 
 
-static func _nearby_walkable_cells(map: MapDef, center_cell: int, count: int) -> Array:
+static func _open_cells(map: MapDef) -> PackedByteArray:
+	## Marca las celdas que pertenecen a un componente transitable de al menos
+	## MIN_OPEN_COMPONENT celdas. Los huecos que deja un edificio al bloquear su
+	## huella quedan fuera.
+	var mask := PackedByteArray()
+	mask.resize(map.cell_count())
+	mask.fill(0)
+	var visited := PackedByteArray()
+	visited.resize(map.cell_count())
+	visited.fill(0)
+	for y: int in range(map.height):
+		for x: int in range(map.width):
+			var start := map.index(x, y)
+			if visited[start] == 1 or not map.is_walkable_xy(x, y):
+				continue
+			var component := PackedInt32Array([start])
+			visited[start] = 1
+			var cursor := 0
+			while cursor < component.size():
+				var current := component[cursor]
+				cursor += 1
+				var cx := map.cell_x(current)
+				var cy := map.cell_y(current)
+				for direction: int in range(4):
+					var nx := cx + (1 if direction == 0 else (-1 if direction == 1 else 0))
+					var ny := cy + (1 if direction == 2 else (-1 if direction == 3 else 0))
+					if not map.is_walkable_xy(nx, ny):
+						continue
+					var neighbor := map.index(nx, ny)
+					if visited[neighbor] == 1:
+						continue
+					visited[neighbor] = 1
+					component.append(neighbor)
+			if component.size() >= MIN_OPEN_COMPONENT:
+				for cell: int in component:
+					mask[cell] = 1
+	return mask
+
+
+static func _nearby_walkable_cells(
+	map: MapDef, center_cell: int, count: int, open_cells: PackedByteArray
+) -> Array:
 	var cells: Array = []
-	if map.is_walkable_index(center_cell):
+	if map.is_walkable_index(center_cell) \
+			and (open_cells.size() == 0 or open_cells[center_cell] == 1):
 		cells.append(center_cell)
 	var center_x := map.cell_x(center_cell)
 	var center_y := map.cell_y(center_cell)
@@ -131,6 +179,8 @@ static func _nearby_walkable_cells(map: MapDef, center_cell: int, count: int) ->
 				var x := center_x + offset_x
 				var y := center_y + offset_y
 				if not map.is_walkable_xy(x, y):
+					continue
+				if open_cells.size() > 0 and open_cells[map.index(x, y)] != 1:
 					continue
 				cells.append(map.index(x, y))
 				if cells.size() >= count:

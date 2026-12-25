@@ -142,7 +142,14 @@ func _per_player_summary(state: GameState, brains: Dictionary) -> String:
 				var a := state.map.cell_at_raw(unit.position.x.raw, unit.position.y.raw)
 				var b := _nearest_walkable(state.map, state.map.cell_at_raw(target.position.x.raw, target.position.y.raw))
 				if a >= 0 and b >= 0:
+					var wa: int = state.pathfinder.map.walkable[a] if state.pathfinder.map != null else -9
+					var wb: int = state.pathfinder.map.walkable[b] if state.pathfinder.map != null else -9
 					probe_path = state.pathfinder.find_path(a, b).size()
+					if probe_path == 0:
+						print("sonda a=%d(w=%d) b=%d(w=%d) mapa_igual=%s" % [
+							a, wa, b, wb,
+							"si" if state.pathfinder.map == state.map else "no",
+						])
 				break
 		var visible_enemies := 0
 		for entity_id: int in state.sorted_entity_ids():

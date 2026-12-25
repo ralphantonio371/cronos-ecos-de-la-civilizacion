@@ -435,6 +435,22 @@ distancias mínimas de 18073 y 3048 unidades crudas. Es decir: el artefacto esta
 pero no explica el resultado. Queda abierto por qué el buscador de rutas no
 devuelve camino entre una unidad y una celda transitable junto a su objetivo.
 
+### Unidades atrapadas en huecos de la huella de un edificio
+
+La sonda de ruta devolvía cero celdas incluso con celdas transitables en los dos
+extremos y con el buscador usando el mismo mapa de la partida (medido: celdas 590
+y 800, ambas con `walkable = 1`). El motivo es que la celda 590 pertenece al hueco
+de dos celdas que deja la huella del centro de la ciudad: una unidad colocada ahí
+está transitable pero encerrada, así que ninguna ruta puede salir de ella.
+
+Corregido en parte: `MatchBuilder` calcula los componentes transitables después de
+colocar el centro de la ciudad y solo reparte aldeanos en componentes de al menos
+40 celdas, así que ya no se colocan unidades en un hueco de dos celdas. La suite
+sigue en 1979 comprobaciones con 0 fallos. La sonda, sin embargo, todavía encuentra
+un caso con camino vacío al tick 8000 en la semilla 700000, así que el filtro
+reduce el problema pero no lo cierra: falta averiguar si ese caso restante es una
+unidad que quedó encerrada después, al colocarse otro edificio encima.
+
 ## Banco de partidas del bloque A (24 de diciembre de 2026)
 
 Ocho partidas medidas con `balance_sim`, mapa 48, dificultad normal, dos
