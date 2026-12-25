@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Pruebas de la base de presentación con Godot oficial. No validan fotorrealismo
-## ni el fork Mariner: fijan que los efectos disponibles se apliquen sin tocar la
-## simulación y que un entorno ausente no provoque errores.
+## Pruebas de la base de presentación con Godot oficial y presets realistas
+## escalables a equipos de 8–16 GB de RAM y 2–4 GB de VRAM
+## (docs/17_direccion_visual_realista.md).
 
 
 static func run(t: TestContext) -> void:
@@ -21,6 +21,69 @@ static func run(t: TestContext) -> void:
 	t.ok(environment.fog_sky_affect < 0.5, "la niebla no borra el horizonte")
 	t.eq(environment.tonemap_mode, Environment.TONE_MAPPER_FILMIC, "el tono filmic se conserva")
 
-	t.begin("Gráficos: un entorno ausente no rompe la presentación")
+	t.begin("Gráficos: presets Bajo, Medio, Alto y Ultra escalan correctamente")
+	var env_low := Environment.new()
+	GraphicsQuality.apply_to_environment(env_low, GraphicsQuality.Preset.LOW)
+	t.ok(env_low.ssao_enabled, "Bajo mantiene SSAO ligero")
+	t.ok(not env_low.ssil_enabled, "Bajo desactiva SSIL")
+	t.ok(not env_low.sdfgi_enabled, "Bajo desactiva SDFGI")
+	t.ok(not env_low.glow_enabled, "Bajo desactiva glow")
+	t.ok(not env_low.fog_enabled, "Bajo desactiva niebla")
+
+	var env_med := Environment.new()
+	GraphicsQuality.apply_to_environment(env_med, GraphicsQuality.Preset.MEDIUM)
+	t.ok(env_med.ssao_enabled, "Medio activa SSAO")
+	t.ok(env_med.ssil_enabled, "Medio activa SSIL")
+	t.ok(not env_med.sdfgi_enabled, "Medio desactiva SDFGI para respetar 2 GB VRAM")
+	t.ok(env_med.glow_enabled, "Medio activa glow moderado")
+	t.ok(env_med.fog_enabled, "Medio activa niebla moderada")
+
+	var env_high := Environment.new()
+	GraphicsQuality.apply_to_environment(env_high, GraphicsQuality.Preset.HIGH)
+	t.ok(env_high.sdfgi_enabled, "Alto activa SDFGI")
+
+	var env_ultra := Environment.new()
+	GraphicsQuality.apply_to_environment(env_ultra, GraphicsQuality.Preset.ULTRA)
+	t.ok(env_ultra.sdfgi_enabled, "Ultra activa SDFGI")
+	t.ok(env_ultra.ssao_intensity >= env_high.ssao_intensity, "Ultra no reduce oclusión frente a Alto")
+
+	t.begin("Gráficos: presupuestos de RAM y VRAM por preset")
+	var spec_low := GraphicsQuality.preset_spec(GraphicsQuality.Preset.LOW)
+	var spec_med := GraphicsQuality.preset_spec(GraphicsQuality.Preset.MEDIUM)
+	var spec_high := GraphicsQuality.preset_spec(GraphicsQuality.Preset.HIGH)
+	var spec_ultra := GraphicsQuality.preset_spec(GraphicsQuality.Preset.ULTRA)
+	t.eq(GraphicsQuality.preset_name(GraphicsQuality.Preset.LOW), &"low", "nombre Bajo")
+	t.eq(GraphicsQuality.preset_name(GraphicsQuality.Preset.MEDIUM), &"medium", "nombre Medio")
+	t.eq(GraphicsQuality.preset_name(GraphicsQuality.Preset.HIGH), &"high", "nombre Alto")
+	t.eq(GraphicsQuality.preset_name(GraphicsQuality.Preset.ULTRA), &"ultra", "nombre Ultra")
+	t.ok(int(spec_low[&"ram_budget_gb"]) <= 8, "Bajo apunta a 8 GB RAM")
+	t.ok(int(spec_med[&"vram_budget_mb"]) <= 2048, "Medio cabe en 2 GB VRAM")
+	t.ok(int(spec_high[&"vram_budget_mb"]) <= 4096, "Alto cabe en 4 GB VRAM")
+	t.ok(int(spec_ultra[&"vram_budget_mb"]) <= 4096, "Ultra cabe en 4 GB VRAM")
+	t.ok(float(spec_low[&"render_scale"]) < 1.0, "Bajo usa escalado reducido")
+	t.eq(int(spec_low[&"shadow_cascades"]), 1, "Bajo usa 1 cascada")
+	t.eq(int(spec_med[&"shadow_cascades"]), 2, "Medio usa 2 cascadas")
+	t.eq(int(spec_high[&"shadow_cascades"]), 4, "Alto usa 4 cascadas")
+	t.eq(int(spec_ultra[&"shadow_cascades"]), 4, "Ultra usa 4 cascadas")
+
+	t.begin("Gráficos: luz direccional y atmósfera por era")
+	var sun := DirectionalLight3D.new()
+	GraphicsQuality.apply_to_light(sun, GraphicsQuality.Preset.LOW)
+	t.ok(sun.shadow_enabled, "sombras activas en Bajo")
+	t.eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_ORTHOGONAL, "Bajo usa sombra ortogonal")
+	GraphicsQuality.apply_to_light(sun, GraphicsQuality.Preset.MEDIUM)
+	t.eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "Medio usa 2 cascadas")
+	GraphicsQuality.apply_to_light(sun, GraphicsQuality.Preset.HIGH)
+	t.eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "Alto usa 4 cascadas")
+	var era_style := ArtPalette.style(3)
+	GraphicsQuality.apply_era_atmosphere(env_high, sun, era_style, GraphicsQuality.Preset.HIGH)
+	t.eq(sun.light_color, era_style[&"sun_color"], "color del sol tomado de la era")
+	t.ok(absf(sun.light_energy - float(era_style[&"sun_energy"])) < 0.001, "energía del sol tomada de la era")
+	sun.free()
+
+	t.begin("Gráficos: referencias nulas no rompen la presentación")
 	GraphicsQuality.apply_to_environment(null)
-	t.ok(true, "aplicar sin entorno no provoca errores")
+	GraphicsQuality.apply_to_light(null)
+	GraphicsQuality.apply_to_viewport(null)
+	GraphicsQuality.apply_era_atmosphere(null, null, {})
+	t.ok(true, "aplicar sin entorno, luz ni viewport no provoca errores")
