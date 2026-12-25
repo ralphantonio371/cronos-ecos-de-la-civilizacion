@@ -87,3 +87,12 @@ static func run(t: TestContext) -> void:
 	GraphicsQuality.apply_to_viewport(null)
 	GraphicsQuality.apply_era_atmosphere(null, null, {})
 	t.ok(true, "aplicar sin entorno, luz ni viewport no provoca errores")
+	t.begin("Gráficos: GameSettings valida y traduce el preset gráfico")
+	var settings := GameSettings.new()
+	t.eq(settings.graphics_preset, GameSettings.GRAPHICS_PRESET_DEFAULT, "preset por defecto es Medio (2 GB VRAM)")
+	t.eq(GameSettings.graphics_preset_index(&"low"), GraphicsQuality.Preset.LOW, "índice low coincide")
+	t.eq(GameSettings.graphics_preset_index(&"medium"), GraphicsQuality.Preset.MEDIUM, "índice medium coincide")
+	t.eq(GameSettings.graphics_preset_index(&"high"), GraphicsQuality.Preset.HIGH, "índice high coincide")
+	t.eq(GameSettings.graphics_preset_index(&"ultra"), GraphicsQuality.Preset.ULTRA, "índice ultra coincide")
+	t.eq(GameSettings.graphics_preset_index(&"invalido"), GraphicsQuality.Preset.MEDIUM, "valor inválido cae a Medio")
+	
