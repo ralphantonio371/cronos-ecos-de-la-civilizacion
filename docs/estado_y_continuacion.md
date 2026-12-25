@@ -142,7 +142,7 @@ godot --path game res://scenes/main_menu.tscn   # menú principal
    `docs/27_prompt_cierre_total.md` definen el trabajo pendiente: pipeline PBR, assets con licencia y
    LFS, terreno por capas, unidades y edificios creíbles, iluminación física y efectos persistentes.
 4. **Resolución y presets gráficos.** Ya existen los presets `LOW`/`MEDIUM`/`HIGH`/`ULTRA` con presupuestos de 8–16 GB RAM y 2–4 GB VRAM (`GraphicsQuality.PRESET_SPECS`), persistencia en `GameSettings`, selector en `SettingsScreen`, aplicación en `main_screen.gd`, `SceneryField` (densidad MultiMesh), `TerrainView` (normales y sombreado PBR por píxel) y `WeatherView` (respeta el preset para no reactivar niebla en `LOW`).
-   Queda pendiente la medición real en GPU y el selector de resolución/modo de ventana si se requiere.
+  Ya se añadió el selector de resolución (`1280×720`, `1600×900`, `1920×1080`, `2560×1440`) y modo de ventana (`windowed`, `borderless`, `fullscreen`) con persistencia en `GameSettings` y aplicación segura en `DisplayServer` (con guardia `headless`), se corrigieron dos errores de paréntesis en `SettingsScreen` y se añadieron pruebas unitarias en `test_weather.gd` y `test_graphics.gd`, quedando pendiente únicamente la medición de FPS en GPU real.
    
 5. **Lanzamiento.** Windows y Linux están documentados como Release v0.1.0 con instrucciones. Falta
    macOS, que necesita sus plantillas y una máquina o CI de macOS, y la firma de código.
