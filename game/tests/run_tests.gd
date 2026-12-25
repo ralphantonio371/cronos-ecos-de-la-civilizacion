@@ -56,8 +56,26 @@ const TEST_SCRIPTS := [
 ]
 
 
+static func _has_run(script: GDScript) -> bool:
+	for method: Dictionary in script.get_script_method_list():
+		if method.get("name", "") == "run":
+			return true
+	return false
+
+
 func _initialize() -> void:
 	var started := Time.get_ticks_msec()
+	# Una suite que no compila deja el runner colgado sin llegar a quit(). Se
+	# comprueba antes de ejecutar nada para fallar al instante, con el archivo.
+	for script: GDScript in TEST_SCRIPTS:
+		if not script.can_instantiate():
+			printerr("ERROR: la suite no compila: %s" % script.resource_path)
+			quit(1)
+			return
+		if not _has_run(script):
+			printerr("ERROR: la suite no expone run(): %s" % script.resource_path)
+			quit(1)
+			return
 	var context := TestContext.new()
 	print("== CRONOS — pruebas del núcleo ==")
 	for script: GDScript in TEST_SCRIPTS:
