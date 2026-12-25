@@ -1,0 +1,174 @@
+extends SceneTree
+
+## Diagnóstico de la formación de ejército de la IA (fase 13, bloque 2).
+##
+## El banco de balance muestra partidas que no se resuelven. Este diagnóstico
+## explica por qué: en cada tramo imprime, por jugador, aldeanos, unidades
+## militares vivas, población usada y capacidad, cola de producción, edificios y
+## cuántas órdenes decide la IA en ese instante. No forma parte de la suite.
+##
+## Uso:
+##   godot --headless --path . --script res://scripts/tools/diag_ai_army.gd -- \
+##     --ticks=20000 --jugadores=2 --mapa=48
+
+var _ticks: int = 20000
+var _players: int = 2
+var _map_size: int = 48
+var _sample_ticks: int = 2000
+var _seed_value: int = 700000
+
+
+func _initialize() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		var arg := argument.trim_prefix("--")
+		if arg.begins_with("ticks="):
+			_ticks = maxi(int(arg.trim_prefix("ticks=")), 1000)
+		elif arg.begins_with("jugadores="):
+			_players = clampi(int(arg.trim_prefix("jugadores=")), 2, 8)
+		elif arg.begins_with("mapa="):
+			_map_size = clampi(int(arg.trim_prefix("mapa=")), 32, 256)
+		elif arg.begins_with("semilla="):
+			_seed_value = int(arg.trim_prefix("semilla="))
+	_run()
+	quit(0)
+
+
+func _run() -> void:
+	var config := MatchConfig.new()
+	config.seed_value = _seed_value
+	config.map_width = _map_size
+	config.map_height = _map_size
+	for index: int in range(_players):
+		config.add_player(index + 1, "J%d" % (index + 1), &"egipcios", false, &"normal")
+	var built := MatchBuilder.build(config)
+	var loop := GameLoop.new()
+	loop.setup(built[&"state"])
+	loop.add_system(MovementSystem.new())
+	loop.add_system(GatherSystem.new())
+	loop.add_system(ProductionSystem.new())
+	loop.add_system(CombatSystem.new())
+	loop.add_system(VisionSystem.new())
+	loop.add_system(EraSystem.new())
+	loop.add_system(ResearchSystem.new())
+	var state: GameState = built[&"state"]
+	var brains := {}
+	for player_id: int in range(1, _players + 1):
+		var brain := AIPlayer.new()
+		brain.setup(player_id, &"normal")
+		brains[player_id] = brain
+
+	print("tramo\ttick\tcomando_por_jugador")
+	for tick: int in range(_ticks):
+		for player_id: int in brains.keys():
+			for command: GameCommand in brains[player_id].think(state):
+				if command.validate(state):
+					loop.command_queue.schedule(command, command.tick)
+		loop.advance_ticks(1)
+		if (tick + 1) % _sample_ticks != 0:
+			continue
+		print("%d\t%d\t%s" % [
+			(tick + 1) / _sample_ticks,
+			state.tick,
+			_per_player_summary(state, brains),
+		])
+
+
+## Por jugador: aldeanos, militares, población, cola, edificios y decisión actual.
+func _per_player_summary(state: GameState, brains: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for player_id: int in brains.keys():
+		var player := state.get_player(player_id)
+		if player == null:
+			continue
+		var villagers := 0
+		var military := 0
+		var buildings := 0
+		for entity_id: int in state.sorted_entity_ids():
+			var entity: SimEntity = state.entities[entity_id]
+			if entity.owner_id != player_id or not entity.is_alive():
+				continue
+			if entity.is_building:
+				buildings += 1
+				continue
+			var def := GameData.unit(entity.type_id)
+			if def == null:
+				continue
+			if def.can_gather:
+				villagers += 1
+			elif entity.attack > 0:
+				military += 1
+		var probe := AIPlayer.new()
+		probe.setup(player_id, &"normal")
+		var would: int = probe.decide(state).size()
+		parts.append(
+			"J%d(v=%d,m=%d,pob=%d/%d,cola=%d,edif=%d,decidiria=%d,mil=%s)"
+			% [
+				player_id,
+				villagers,
+				military,
+				player.population_used,
+				player.population_capacity,
+				player.production.size(),
+				buildings,
+				would,
+				_military_probe(state, player),
+			]
+		)
+	return " ".join(parts)
+
+
+## Qué unidades militares puede entrenar el jugador y si el comando pasaría la
+## validación: separa «no hay productor» de «no se puede pagar» de «sin población».
+func _military_probe(state: GameState, player: PlayerState) -> String:
+	var owned: Array = []
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.owner_id != player.id or not entity.is_alive() or not entity.is_building:
+			continue
+		owned.append(entity)
+	var out: PackedStringArray = []
+	var unit_ids: Array = GameData.units().keys()
+	unit_ids.sort()
+	for unit_id: StringName in unit_ids:
+		var unit_def := GameData.unit(unit_id)
+		if unit_def == null or unit_def.can_gather or unit_def.attack <= 0:
+			continue
+		if unit_def.civilization != &"" and unit_def.civilization != player.civilization:
+			continue
+		var producer := -1
+		for building: SimEntity in owned:
+			var building_def := GameData.building(building.type_id)
+			if building_def != null and building_def.trains.has(unit_id):
+				producer = building.id
+				break
+		if producer < 0:
+			continue
+		var command := TrainUnitCommand.new()
+		command.player_id = player.id
+		command.building_id = producer
+		command.unit_id = unit_id
+		var valid := command.validate(state)
+		out.append("%s/%s" % [String(unit_id), "si" if valid else "no"])
+	var units: Array = []
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.owner_id == player.id and entity.is_alive() and not entity.is_building:
+			units.append(entity)
+	var probe := AIPlayer.new()
+	probe.setup(player.id, &"normal")
+	var train_commands: Array = []
+	probe.call("_collect_training_orders", state, player, units, owned, train_commands)
+	var villagers: int = int(probe.call("_count_role", state, units, true))
+	var army: int = int(probe.call("_count_role", state, units, false))
+	var reserve: bool = bool(probe.call("_has_economy_reserve", player))
+	var saving: bool = bool(probe.call("_saving_for_era", state, player))
+	var chosen: StringName = probe.call("_choose_trainable", state, player, owned, false)
+	out.append("traza[v=%d,a=%d,reserva=%s,ahorra=%s,elige=%s,ordenes=%d]" % [
+		villagers,
+		army,
+		"si" if reserve else "no",
+		"si" if saving else "no",
+		String(chosen),
+		train_commands.size(),
+	])
+	return ",".join(out)
