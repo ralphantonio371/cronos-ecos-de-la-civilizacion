@@ -559,3 +559,127 @@ arquitectónicas`. Auditoría de siluetas: `OK`.
   allá de su fase.
 - La máquina de asedio sigue siendo una silueta sencilla: bastidor, ruedas, brazo y contrapeso. No lleva cuerdas,
   tensores ni munición.
+
+## S9 — Iluminación, atmósfera y postproceso
+
+Este paso es el S7 del prompt de fase —«Iluminación, atmósfera y postproceso»—; en este diario va como S9 porque
+el S7 y el S8 de aquí ya los ocuparon el cuerpo articulado y los roles. Hasta ahora el clima existía y no se veía:
+`WeatherView` calculaba energía y color del sol, pero el cielo tenía colores fijos escritos en `main_screen.gd`,
+la función que aplica la atmósfera de la era (`GraphicsQuality.apply_era_atmosphere`) no la llamaba nadie, y el
+sol daba siempre la misma luz a la misma altura, jugara la hora que jugase. No había ni día ni noche.
+
+### El día sale del tick
+
+El sol recorre el cielo dentro del propio tick: un día dura `DAY_PERIOD_TICKS` = 14400 ticks, doce minutos de
+partida. La hora es el tick módulo el día, y la altura del sol es el seno de esa hora, así que amanecer, mediodía
+y atardecer caen donde tienen que caer sin guardar estado. Dos clientes ven la misma luz en el mismo tick, y
+repetir el mismo tick da exactamente el mismo cielo.
+
+Tres decisiones que salieron de mirar las capturas, no de la teoría:
+
+- El sol no llega a vertical. Con el sol a plomo en la primera pasada —`-78°` de inclinación— el terreno salía
+  plano y lavado, sin una sola sombra lateral, y el agua del lago se veía como una lámina blanca. Se queda en
+  `-62°` como mucho, que es lo que da volumen sin mentir sobre la hora.
+- La noche no se apaga. Con la luz de luna al 10 % de la energía de la era, la captura nocturna medía 0,0286 de
+  brillo medio: un mapa negro. Subió al 22 % y, sobre todo, el ambiente dejó de bajar de noche.
+- El ambiente va al revés que la física, y a propósito: de día manda el sol y el ambiente se queda bajo, de noche
+  el ambiente es el suelo que mantiene el mapa jugable. Con 0,72 de ambiente el suelo medía 0,57 de brillo frente
+  a los 0,43 de la captura de vegetación ya aprobada; bajando el ambiente de día a 0,24 el suelo queda en 0,48,
+  dentro de la paleta. El contraste día-noche lo marca el sol: a mediodía da más de cuatro veces lo que da de
+  noche.
+
+El cielo va con la hora y con el tiempo: azul de día, azul oscuro de noche, resplandor cálido en el horizonte con
+el sol bajo, y gris deslavado con nubes. La mitad baja de la bóveda toma el color de la niebla —es el terreno
+lejano fundido en bruma— porque con color propio se veía una banda oscura dura justo encima de la isla.
+
+### Sombra y postproceso por preset
+
+El postproceso se queda suave a propósito: el mapeo de tono sigue siendo filmic y la exposición se queda en 1,0
+salvo en Bajo, que necesita 1,06 para no quedarse apagado. Con más contraste o más saturación la paleta de bando
+y el modo daltónico se lavan, que es justo lo que el prompt prohíbe.
+
+La sombra del sol dejó de ser la de un punto. Cada preset declara el tamaño angular del disco solar —de 0,4° en
+Bajo a 1,3° en Ultra—, el desenfoque del borde, el sesgo y hasta dónde llega la sombra: 60, 80, 110 y 140 metros.
+Un sol puntual da un filo de cuchillo que no se parece a nada.
+
+La niebla volumétrica se activa en Alto y Ultra (densidad 0,008 y 0,011, 48 y 64 metros de alcance). Aquí hay que
+ser claro: esta máquina renderiza con el renderizador de compatibilidad, que no tiene niebla volumétrica, así que
+de eso no hay captura ni medición. Está puesta para quien juegue en Forward+ y no se presenta como probada.
+
+### La atmósfera de la era ya no es código muerto
+
+`GraphicsQuality.apply_era_atmosphere` existía y no la llamaba nadie. Ahora la llama `WeatherView.setup` al montar
+la partida y `WeatherView.set_era` en cada cambio de era, así que el color y la energía del sol y la niebla de la
+nota de arte de la era se aplican de verdad, y el clima y la hora modulan encima en cada tick.
+
+De paso se arregló un fallo que habría hecho imposible notarlo: `set_era` no reiniciaba el último tick aplicado, y
+`update_from_tick` sale sin hacer nada si el tick no ha cambiado. Al avanzar de era dentro del mismo tick, la
+atmósfera nueva no se veía hasta el tick siguiente por casualidad. Ahora `set_era` obliga a recalcular.
+
+### Evidencia visual
+
+```bash
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=iluminacion --tick=7200 --nombre=s9_mediodia
+```
+
+El caso `iluminacion` monta terreno, agua y vegetación y deja la luz y el cielo en manos de `WeatherView`, el mismo
+nodo que juega la partida, y acepta `--tick=` para repetir la hora exacta. Las cinco tomas:
+
+| Toma | Tick | Brillo medio | Desviación | Suelo (medio / 5 % más oscuro) | Qué enseña |
+| --- | --- | --- | --- | --- | --- |
+| `s9_amanecer.png` | 3888 | 0,3418 | 0,1060 | 0,230 / 0,073 | Sol bajo, sombras largas, horizonte encendido |
+| `s9_mediodia.png` | 7200 | 0,5717 | 0,0927 | 0,480 / 0,443 | Cielo azul, sombra corta, agua con brillo |
+| `s9_atardecer.png` | 10512 | 0,2961 | 0,1096 | 0,175 / 0,063 | La luz se va, el horizonte se enciende al otro lado |
+| `s9_noche.png` | 288 | 0,1023 | 0,0419 | 0,101 / 0,060 | Luna: el mapa se lee y sigue siendo noche |
+| `s9_lluvia.png` | 6916 | 0,5392 | 0,0862 | 0,454 / 0,418 | Cielo cubierto y luz plana frente al mediodía despejado |
+
+Medido sobre las capturas, no deducido: el suelo del mediodía queda en 0,480 frente a 0,426 de la toma de
+vegetación ya aprobada —un 13 % más, dentro de lo que aguanta la paleta—, el 5 % más oscuro del suelo nunca baja
+de 0,060 ni de noche, así que las siluetas se siguen separando del fondo, y la franja del cielo donde va el HUD no
+pasa de 0,63 en su percentil 95, de modo que el texto claro no se pierde sobre el cielo.
+
+### Pruebas
+
+`game/tests/test_weather.gd` gana tres bloques: el del ciclo de día comprueba que el tick cero es medianoche, que
+medio día de ticks es mediodía, que a mediodía hay más luz que al amanecer y al amanecer más que de noche, que el
+sol del mediodía da más del doble que la luna, que el sol va más alto al mediodía, que el cielo emite menos de
+noche, que la hora, la luz de día y la altura del sol se repiten cada periodo y que de noche queda luz, no cero.
+El del cielo comprueba que la bóveda y el horizonte se oscurecen de noche, que el cielo cubierto pierde saturación
+frente al despejado —comparando dentro de la ventana de mediodía, para no comparar cielo nocturno con cielo
+diurno— y que el nodo escribe los colores y la emisión en el material del cielo. El de la atmósfera comprueba que
+al montar se usa el color de sol de la era, que dos eras arrancan con color distinto y que cambiar de era reaplica
+en el mismo tick.
+
+Una prueba vieja se corrigió, y hay que decirlo: `_test_era_coherence` afirmaba que la energía del sol se quedaba
+entre el 44 % y el 100 % de la era en cualquier tick. Eso era cierto mientras el mundo estaba siempre a mediodía y
+deja de serlo con ciclo de día, porque de noche la luz baja a la de la luna a propósito. El suelo se cambió por el
+suelo real del diseño —22 % de luna, menos hasta un 65 % por nubes— y se añadió la comprobación que de verdad
+importa: que a mediodía el sol vuelve a la altura de la era. Se corrige porque el diseño cambió, no porque la
+prueba estorbara.
+
+Suite completa: **2410 comprobaciones, 0 fallos, 103893 ms**. Arquitectura: `OK — sin violaciones
+arquitectónicas`. Auditoría de siluetas: `OK`.
+
+### Coste
+
+El coste de esta capa que se puede medir aquí es el que corre en el hilo de presentación: una evaluación del clima
+por tick, y solo cuando el tick cambia. Medido en esta máquina, `WeatherView.evaluate` tarda **5,68 µs por
+llamada** (20 000 llamadas en 113 644 µs), o sea una milésima de un cuadro de 50 ms a 20 Hz; el resto son unas
+pocas escrituras de propiedad en la luz, el entorno y el material del cielo.
+
+El banco de render del proyecto (`bench_render.gd`) no monta el nodo de clima ni el módulo de calidad —arma su
+propia luz y su propio entorno—, así que no mide este paso: su cifra actual, 472,30 ms por cuadro con llvmpipe en
+el caso `unidades`, es la suma del trabajo de toda la fase y de renderizado por software, no el coste de la
+iluminación. El coste en GPU de la sombra suave y de la niebla volumétrica no se puede medir en una máquina sin
+GPU, y por eso aquí no se afirma nada sobre él.
+
+### Lo que queda corto, dicho claro
+
+- No hay partículas de lluvia: la precipitación es un número que mueve la niebla y apaga el sol, y en la toma de
+  lluvia lo que se ve es cielo cubierto y luz plana, no gotas.
+- La niebla volumétrica y el SDFGI de Alto y Ultra no se pueden probar en esta máquina: el renderizador de
+  compatibilidad no los tiene. Están configurados y no hay captura que los enseñe.
+- La noche es estilizada: el ambiente sube de noche más de lo que subiría en la realidad, porque la prioridad era
+  que el mapa se pudiera jugar.
+- El día dura siempre doce minutos de partida y no depende de ninguna fecha ni estación del juego.

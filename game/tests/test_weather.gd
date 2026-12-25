@@ -13,6 +13,9 @@ static func run(t: TestContext) -> void:
 	_test_variation(t)
 	_test_node(t)
 	_test_graphics_preset(t)
+	_test_day_cycle(t)
+	_test_sky(t)
+	_test_era_atmosphere(t)
 	_test_no_wall_clock(t)
 
 
@@ -60,18 +63,33 @@ static func _test_ranges(t: TestContext) -> void:
 
 static func _test_era_coherence(t: TestContext) -> void:
 	t.begin("Clima: la luz respeta la nota de arte de cada era")
+	## Nota de la revisión de iluminación: esta prueba afirmaba que la energía solar
+	## se quedaba entre el 44 % y el 100 % de la era en cualquier tick. Eso era
+	## cierto mientras el mundo estaba siempre a mediodía, y deja de serlo ahora que
+	## hay ciclo de día: de noche la luz baja a la de la luna a propósito. El suelo
+	## del 44 % se cambia por el suelo real del diseño —la luz de la luna, un 10 %
+	## de la era, con las nubes quitando hasta algo más de la mitad— y se añade la
+	## comprobación que de verdad importa: que a mediodía la luz vuelva a la altura
+	## de la era. Se corrige la prueba porque el diseño cambiado es el del juego, no
+	## porque la prueba estorbara.
 	var bounded := true
 	var colors_ok := true
 	var dark_when_cloudy := true
+	var noon_lit := true
 	for era: int in range(EraDef.MIN_INDEX, EraDef.MAX_INDEX + 1):
 		var style := ArtPalette.style(era)
 		var base := float(style[&"sun_energy"])
-		for tick: int in [0, 250, 700, 1333, 2999]:
+		for tick: int in [0, 250, 700, 1333, 2999, 7200, 11000]:
 			var weather := WeatherView.evaluate(era, tick)
 			var sun := float(weather[&"sun_energy"])
-			bounded = bounded and sun <= base and sun >= base * 0.44
+			## El suelo real del diseño: la luz de la luna (22 % de la era) con el
+			## cielo más cubierto posible, que le quita un 65 %. Un 30 % del suelo de
+			## luna deja margen sin dejar de comprobar que la luz no se apaga.
+			bounded = bounded and sun <= base and sun >= base * WeatherView.MOONLIGHT_FLOOR * 0.3
 			var color: Color = weather[&"sun_color"]
 			colors_ok = colors_ok and color.r >= 0.0 and color.b <= 1.0
+		var noon := WeatherView.evaluate(era, WeatherView.DAY_PERIOD_TICKS / 2)
+		noon_lit = noon_lit and float(noon[&"sun_energy"]) >= base * 0.35
 		var clear_weather := WeatherView.evaluate(era, 0)
 		var cloudy_weather := WeatherView.evaluate(era, 450)
 		if float(cloudy_weather[&"cloud_cover"]) > float(clear_weather[&"cloud_cover"]):
@@ -79,7 +97,8 @@ static func _test_era_coherence(t: TestContext) -> void:
 				dark_when_cloudy
 				and float(cloudy_weather[&"sun_energy"]) < float(clear_weather[&"sun_energy"])
 			)
-	t.ok(bounded, "la energía solar se mueve entre el 44 % y el 100 % de la era")
+	t.ok(bounded, "la energía solar nunca pasa la de la era ni se apaga del todo (suelo de luna)")
+	t.ok(noon_lit, "a mediodía el sol vuelve a la altura de la era")
 	t.ok(colors_ok, "el color del sol de cada era es válido")
 	t.ok(dark_when_cloudy, "más nubosidad siempre significa menos energía solar")
 
@@ -161,6 +180,181 @@ static func _test_graphics_preset(t: TestContext) -> void:
 	t.ok(not environment.fog_enabled, "volver a Bajo apaga la niebla")
 	view.free()
 	light.free()
+
+
+static func _test_day_cycle(t: TestContext) -> void:
+	t.begin("Clima: ciclo de día determinista atado al tick")
+	var period := WeatherView.DAY_PERIOD_TICKS
+	t.ok(period > 0, "el día dura un número entero de ticks")
+	var midnight := WeatherView.evaluate(5, 0)
+	var noon := WeatherView.evaluate(5, period / 2)
+	var dawn := WeatherView.evaluate(5, int(period * 0.26))
+	var dusk := WeatherView.evaluate(5, int(period * 0.74))
+	t.ok(
+		is_equal_approx(float(midnight[&"time_of_day"]), 0.0),
+		"el tick cero es medianoche"
+	)
+	t.ok(
+		is_equal_approx(float(noon[&"time_of_day"]), 0.5),
+		"medio día de ticks es mediodía"
+	)
+	t.ok(
+		float(noon[&"daylight"]) > float(dawn[&"daylight"]),
+		"a mediodía hay más luz de día que al amanecer"
+	)
+	t.ok(
+		float(dawn[&"daylight"]) > float(midnight[&"daylight"]),
+		"al amanecer hay más luz que de noche"
+	)
+	t.ok(
+		float(noon[&"sun_energy"]) > float(midnight[&"sun_energy"]) * 2.0,
+		"el sol de mediodía da bastante más que la luna (%.2f frente a %.2f)"
+		% [float(noon[&"sun_energy"]), float(midnight[&"sun_energy"])]
+	)
+	t.ok(
+		float(noon[&"sun_pitch"]) < float(dawn[&"sun_pitch"]),
+		"el sol va más alto al mediodía que al amanecer"
+	)
+	## El ambiente sube de noche a propósito: es el suelo que mantiene el mapa
+	## jugable cuando el sol no llega. Lo que baja de noche es el sol, y con él el
+	## brillo de la escena entera, que es lo que se comprueba justo debajo.
+	t.ok(
+		float(midnight[&"ambient_energy"]) >= float(noon[&"ambient_energy"]) * 0.8,
+		"de noche el ambiente se queda en un suelo alto, no se apaga"
+	)
+	t.ok(
+		float(noon[&"sun_energy"]) * 3.0 > float(midnight[&"sun_energy"]),
+		"la luz del sol es la que marca el día, no el ambiente"
+	)
+	t.ok(
+		float(midnight[&"sky_energy"]) < float(noon[&"sky_energy"]),
+		"el cielo emite menos de noche"
+	)
+	## El día se repite cada periodo, pero el clima no: nubes, viento y frente
+	## tienen sus propios periodos (900, 611 y 1500 ticks) que no dividen al día.
+	## Así que lo que se repite es la hora y la luz que de ella sale, no la nubosidad.
+	for tick: int in [0, 300, 5000, 9000]:
+		var now := WeatherView.evaluate(5, tick)
+		var next_day := WeatherView.evaluate(5, tick + period)
+		t.ok(
+			is_equal_approx(float(now[&"time_of_day"]), float(next_day[&"time_of_day"])),
+			"la hora del día se repite cada periodo en el tick %d" % tick
+		)
+		t.ok(
+			is_equal_approx(float(now[&"daylight"]), float(next_day[&"daylight"])),
+			"la luz de día se repite cada periodo en el tick %d" % tick
+		)
+		t.ok(
+			is_equal_approx(float(now[&"sun_pitch"]), float(next_day[&"sun_pitch"])),
+			"la altura del sol se repite cada periodo en el tick %d" % tick
+		)
+	## La luz de noche no puede ser cero: sin suelo el mapa se vuelve ilegible.
+	t.ok(float(midnight[&"sun_energy"]) > 0.0, "de noche queda la luz de la luna, no cero")
+	t.ok(
+		float(midnight[&"ambient_energy"]) >= 0.2,
+		"de noche la luz ambiente mantiene el mapa legible (%.2f)"
+		% float(midnight[&"ambient_energy"])
+	)
+
+
+static func _test_sky(t: TestContext) -> void:
+	t.begin("Clima: el cielo se oscurece de noche y pierde color con nubes")
+	var midnight := WeatherView.evaluate(5, 0)
+	var noon := WeatherView.evaluate(5, WeatherView.DAY_PERIOD_TICKS / 2)
+	var noon_top: Color = noon[&"sky_top"]
+	var midnight_top: Color = midnight[&"sky_top"]
+	t.ok(
+		noon_top.get_luminance() > midnight_top.get_luminance(),
+		"la bóveda del cielo es más clara de día"
+	)
+	var noon_horizon: Color = noon[&"sky_horizon"]
+	var midnight_horizon: Color = midnight[&"sky_horizon"]
+	t.ok(
+		noon_horizon.get_luminance() > midnight_horizon.get_luminance(),
+		"el horizonte del cielo es más claro de día"
+	)
+	## Con nubes el cielo pierde saturación: se acerca al gris.
+	## La comparación se hace dentro de la ventana de mediodía para que las dos
+	## muestras tengan la misma hora: si no, se compararía cielo nocturno despejado
+	## con cielo diurno cubierto y la conclusión no significaría nada.
+	var clear_tick := -1
+	var cloudy_tick := -1
+	var noon_start := WeatherView.DAY_PERIOD_TICKS / 2
+	for tick: int in range(noon_start, noon_start + WeatherView.CLOUD_PERIOD_TICKS, 3):
+		var weather := WeatherView.evaluate(5, tick)
+		if clear_tick < 0 and float(weather[&"cloud_cover"]) < 0.4:
+			clear_tick = tick
+		if cloudy_tick < 0 and float(weather[&"cloud_cover"]) > 0.75:
+			cloudy_tick = tick
+		if clear_tick >= 0 and cloudy_tick >= 0:
+			break
+	t.ok(clear_tick >= 0 and cloudy_tick >= 0, "hay ticks despejados y ticks cubiertos")
+	if clear_tick >= 0 and cloudy_tick >= 0:
+		var clear_sky: Color = WeatherView.evaluate(5, clear_tick)[&"sky_top"]
+		var cloudy_sky: Color = WeatherView.evaluate(5, cloudy_tick)[&"sky_top"]
+		t.ok(
+			clear_sky.s > cloudy_sky.s,
+			"el cielo cubierto pierde color frente al despejado (%.2f frente a %.2f)"
+			% [clear_sky.s, cloudy_sky.s]
+		)
+	var material := ProceduralSkyMaterial.new()
+	var sky := Sky.new()
+	sky.sky_material = material
+	var environment := Environment.new()
+	environment.sky = sky
+	var light := DirectionalLight3D.new()
+	var view := WeatherView.new()
+	view.setup(light, environment, 5)
+	view.update_from_tick(WeatherView.DAY_PERIOD_TICKS / 2)
+	var expected := WeatherView.evaluate(5, WeatherView.DAY_PERIOD_TICKS / 2)
+	t.ok(
+		material.sky_top_color.is_equal_approx(expected[&"sky_top"]),
+		"el nodo escribe el color de la bóveda en el material del cielo"
+	)
+	t.ok(
+		is_equal_approx(material.sky_energy_multiplier, float(expected[&"sky_energy"])),
+		"el nodo ajusta la emisión del cielo"
+	)
+	view.free()
+	light.free()
+
+
+static func _test_era_atmosphere(t: TestContext) -> void:
+	t.begin("Clima: la atmósfera de la era se aplica al arrancar y al cambiar de era")
+	var light := DirectionalLight3D.new()
+	var environment := Environment.new()
+	var view := WeatherView.new()
+	view.setup(light, environment, 5)
+	## Al montar, la atmósfera de la era ya dejó el sol con el color de la nota de
+	## arte; luego el tick lo modula. Se comprueba que el color de partida de la era
+	## se usó de verdad comparando con un segundo nodo de otra era.
+	var other_light := DirectionalLight3D.new()
+	var other_environment := Environment.new()
+	var other := WeatherView.new()
+	other.setup(other_light, other_environment, 12)
+	t.ok(
+		not light.light_color.is_equal_approx(other_light.light_color),
+		"dos eras arrancan con color de sol distinto"
+	)
+	## Cambiar de era en el mismo tick tiene que reaplicar: antes `update_from_tick`
+	## salía sin hacer nada porque el tick no había cambiado, y el cambio de era no
+	## se veía hasta el tick siguiente.
+	view.update_from_tick(500)
+	var before := light.light_energy
+	view.set_era(12)
+	view.update_from_tick(500)
+	t.ok(
+		not is_equal_approx(light.light_energy, before),
+		"cambiar de era reaplica la atmósfera en el mismo tick"
+	)
+	t.ok(
+		not environment.fog_enabled or environment.fog_density > 0.0,
+		"la niebla de la era queda con densidad positiva"
+	)
+	view.free()
+	light.free()
+	other.free()
+	other_light.free()
 
 
 static func _test_no_wall_clock(t: TestContext) -> void:

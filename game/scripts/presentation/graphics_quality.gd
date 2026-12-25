@@ -130,6 +130,23 @@ static func apply_to_environment(environment: Environment, preset: int = Preset.
 		environment.fog_sky_affect = 0.15
 		environment.fog_aerial_perspective = 0.15 if clamped_preset == Preset.MEDIUM else 0.25
 
+	# Exposición y balance de blancos suaves: el tono filmic se conserva para no
+	# lavar la paleta de bando ni el modo daltónico, así que la exposición se queda
+	# pegada a la unidad y solo corrige el preset más austero.
+	environment.tonemap_mode = environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.06 if clamped_preset == Preset.LOW else 1.0
+	environment.tonemap_white = 1.0
+
+	# Niebla volumétrica solo en Alto y Ultra. En el renderizador de
+	# compatibilidad no tiene efecto, así que no se usa como prueba de nada: está
+	# aquí para que quien juegue en Forward+ tenga la atmósfera completa.
+	environment.volumetric_fog_enabled = clamped_preset >= Preset.HIGH
+	if environment.volumetric_fog_enabled:
+		environment.volumetric_fog_density = 0.008 if clamped_preset == Preset.HIGH else 0.011
+		environment.volumetric_fog_albedo = Color(0.80, 0.85, 0.92)
+		environment.volumetric_fog_length = 48.0 if clamped_preset == Preset.HIGH else 64.0
+		environment.volumetric_fog_ambient_inject = 0.25
+
 	# Ajuste final moderado; el tono filmic se conserva para mantener la
 	# lectura y la paleta normativa de materiales.
 	environment.adjustment_enabled = true
@@ -150,6 +167,32 @@ static func apply_to_light(sun: DirectionalLight3D, preset: int = Preset.HIGH) -
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		_:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	# Sombra con tamaño angular: un sol es un disco, no un punto, y con el disco
+	# grande el borde de la sombra se abre. Es lo que evita el filo de cuchillo.
+	match clamped_preset:
+		Preset.LOW:
+			sun.light_angular_distance = 0.4
+		Preset.MEDIUM:
+			sun.light_angular_distance = 0.7
+		Preset.HIGH:
+			sun.light_angular_distance = 1.0
+		Preset.ULTRA:
+			sun.light_angular_distance = 1.3
+	sun.shadow_blur = 1.0 if clamped_preset == Preset.LOW else 1.6
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.0
+	# Hasta dónde llega la sombra del sol: más lejos en los presets altos, que
+	# tienen cascadas de sobra para repartir el detalle.
+	match clamped_preset:
+		Preset.LOW:
+			sun.directional_shadow_max_distance = 60.0
+		Preset.MEDIUM:
+			sun.directional_shadow_max_distance = 80.0
+		Preset.HIGH:
+			sun.directional_shadow_max_distance = 110.0
+		Preset.ULTRA:
+			sun.directional_shadow_max_distance = 140.0
+	sun.directional_shadow_fade_start = 0.8
 
 
 static func apply_to_viewport(viewport: Viewport, preset: int = Preset.HIGH) -> void:

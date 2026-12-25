@@ -28,11 +28,21 @@ en `GameSettings` y se elige en `SettingsScreen`.
 - **SDFGI:** activado desde `HIGH`.
 - **Ajuste de color:** `adjustment_enabled = true` (`contrast = 1.02` y `saturation = 1.0` en `LOW`; `1.04` y
   `1.03` en el resto).
+- **Exposición:** mapeo de tono filmic, `tonemap_white = 1.0` y `tonemap_exposure = 1.06` solo en `LOW` (`1.0` en
+  el resto). La exposición se queda pegada a la unidad para no lavar la paleta de bando ni el modo daltónico.
+- **Sombra del sol:** el disco solar tiene tamaño angular de `0,4°` (Bajo), `0,7°` (Medio), `1,0°` (Alto) y `1,3°`
+  (Ultra), con `shadow_blur` de `1.0` en Bajo y `1.6` en el resto: el borde de la sombra se abre, no es un filo de
+  cuchillo. Alcance de la sombra direccional: `60`, `80`, `110` y `140` metros.
+- **Niebla volumétrica:** activa en `HIGH` (`densidad 0,008`, `48 m`) y `ULTRA` (`0,011`, `64 m`). El renderizador
+  de compatibilidad no la soporta, así que en ese renderizador no tiene efecto y no hay captura que la enseñe.
 - **Terreno (`TerrainView`):** micro-relieve máximo por preset de `0` (Bajo), `0,06` (Medio), `0,12` (Alto) y
   `0,18` (Ultra) unidades de mundo, y detalle de textura de `0,35`/`0,60`/`0,85`/`1,0`. En Bajo el terreno no
   proyecta sombra porque solo hay una cascada de sombra y no llega a cubrirlo.
-- **Atmósfera por era (`apply_era_atmosphere`):** escala la densidad de niebla según era desde `MEDIUM`
-  (`fog_scale = 0.10` en `MEDIUM`, `0.15` en `HIGH`/`ULTRA`).
+- **Atmósfera por era (`apply_era_atmosphere`):** la llaman `WeatherView.setup` al montar la partida y
+  `WeatherView.set_era` en cada cambio de era, así que ya no es código muerto. Escala la densidad de niebla según
+  era desde `MEDIUM` (`fog_scale = 0.10` en `MEDIUM`, `0.15` en `HIGH`/`ULTRA`); el clima y la hora del día modulan
+  encima en cada tick, y la niebla del clima usa la misma escala `0.15` para no haber dos densidades distintas de
+  la misma niebla.
 - **Viewport:** escala 3D `0.75` en `LOW` (`1.0` resto); `MSAA_2X` en `MEDIUM`/`ULTRA`; `TAA` en
   `HIGH`/`ULTRA`.
 

@@ -18,6 +18,9 @@ const CAPTURE_FRAME := 8
 var _case := "materiales"
 var _output_dir := "../docs/capturas/fase_14"
 var _name := ""
+var _tick := WeatherView.DAY_PERIOD_TICKS / 2
+var _sun: DirectionalLight3D
+var _environment: Environment
 var _root: Node3D
 var _frame := 0
 var _saved := false
@@ -46,6 +49,8 @@ func _parse_args() -> void:
 				_output_dir = parts[1]
 			"--nombre":
 				_name = parts[1]
+			"--tick":
+				_tick = maxi(parts[1].to_int(), 0)
 
 
 func _build_world() -> void:
@@ -56,6 +61,7 @@ func _build_world() -> void:
 	sun.light_energy = 1.0
 	sun.shadow_enabled = true
 	_root.add_child(sun)
+	_sun = sun
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	var sky_material := ProceduralSkyMaterial.new()
@@ -71,6 +77,7 @@ func _build_world() -> void:
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	_root.add_child(world_environment)
+	_environment = environment
 
 
 func _build_case() -> void:
@@ -95,6 +102,8 @@ func _build_case() -> void:
 			_build_role_animation()
 		"edificios":
 			_build_buildings()
+		"iluminacion":
+			_build_iluminacion()
 		_:
 			push_error("caso desconocido: " + _case)
 
@@ -193,6 +202,35 @@ func _ground(size: float, color: Color) -> void:
 	instance.mesh = plane
 	instance.material_override = material
 	_root.add_child(instance)
+
+
+func _build_iluminacion() -> void:
+	## Luz y cielo de verdad, no de estudio: aquí manda `WeatherView`, el mismo
+	## nodo que juega la partida, así que lo que sale en la captura es lo que se ve
+	## jugando a esa hora. El tick se pasa por argumento para poder repetir la
+	## misma hora todas las veces.
+	var map := MapGenerator.generate(48, 48, 424242)
+	var terrain := TerrainView.new()
+	_root.add_child(terrain)
+	terrain.build(map)
+	var water := WaterView.new()
+	_root.add_child(water)
+	water.build(map)
+	water.update_from_tick(74)
+	var scenery := SceneryField.new()
+	_root.add_child(scenery)
+	scenery.setup(map, 3, 99, 1.0)
+	scenery.update_wind_from_tick(74)
+	var weather := WeatherView.new()
+	_root.add_child(weather)
+	weather.setup(_sun, _environment, 5, GraphicsQuality.Preset.MEDIUM)
+	weather.update_from_tick(_tick)
+	var lake := _largest_water_center(map)
+	# Cámara baja, cerca del agua y mirando poco hacia abajo: así entra el horizonte
+	# de verdad en el cuadro. Con la cámara anterior, más inclinada, lo que se veía
+	# sobre la isla era la mitad baja de la bóveda celeste —una pared de bruma— y no
+	# el cielo con su degradado y su resplandor.
+	_add_camera(lake + Vector3(-5.5, 4.4, 10.5), lake + Vector3(0.0, 2.2, 0.5))
 
 
 func _build_units() -> void:
