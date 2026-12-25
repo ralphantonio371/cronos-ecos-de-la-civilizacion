@@ -455,8 +455,11 @@ func _collect_training_orders(
 	if villagers * 2 < villager_target:
 		# Primero la economía: sin aldeanos el ejército no se sostiene.
 		return
-	if _saving_for_era(state, player) and army >= maxi(1, attack_threshold / 2):
-		# Guardando para la siguiente era: solo se mantiene una defensa mínima.
+	if _saving_for_era(state, player) and army >= attack_threshold:
+		# Guardando para la siguiente era: se deja de producir solo cuando el
+		# ejército ya puede atacar. Medido: con el tope en la mitad del umbral la
+		# IA se quedaba en cinco unidades, nunca atacaba y las partidas no se
+		# resolvían ni en 30000 ticks.
 		return
 	if not _has_economy_reserve(player):
 		return
