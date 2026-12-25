@@ -98,6 +98,10 @@ dice «fotorrealista» sin captura comparativa es un fallo del trabajo, no un en
   viven en recursos de datos, nunca codificados en scripts de comportamiento.
 - **Todo lo nuevo se prueba.** Cada cambio de estado lleva prueba determinista; cada pantalla nueva lleva
   comprobación al 100 % y 200 %; cada cambio de red lleva su prueba ENet.
+- **Subida continua al repositorio.** Todo cambio, por pequeño que sea, se commitea y se sube a `main` en
+  cuanto está verde. El trabajo nunca se acumula en local: no se encadenan varios cambios sin subir, no
+  se guarda un bloque grande para el final y no se deja una sesión con commits sin empujar. Si la CI se
+  pone en rojo, se corrige antes de seguir con otra cosa.
 - **Nada de relleno para engordar el repositorio.** El tamaño sale de contenido real: texturas, modelos,
   audio y datos. Prohibido duplicar assets, meter archivos basura, imágenes sin usar o binarios inflados
   a propósito. Si el contenido real no llega al objetivo, se amplía con más variedad y más calidad, y se
@@ -409,7 +413,16 @@ La simulación no cambia con el preset y nunca depende de los FPS. Presupuesto d
 8. Actualiza `docs/progreso/`, `docs/estado_y_continuacion.md` y los índices.
 9. Commit atómico con Conventional Commits en español y el trailer
    `Co-authored-by: Perplexity <noreply@perplexity.ai>`.
-10. Sube a `main` y confirma CI en verde antes de pasar al bloque siguiente.
+10. **Sube ese commit a `main` de inmediato**, sin esperar a terminar el bloque ni a acumular más
+    cambios. Un bloque grande se parte en varios commits pequeños y cada uno se sube en cuanto está
+    verde.
+11. Confirma que la CI queda en verde y que el remoto tiene tu commit (`git status` sin delante ni
+    detrás, `git log origin/main -1`). Solo entonces pasas al siguiente cambio.
+
+Regla de subida continua: entre un cambio y el siguiente no puede quedar nada solo en local. Si vas a
+medir durante mucho rato, sube antes de empezar la medición. Si un experimento no funciona, se revierte
+con un commit explícito y también se sube el revertido, para que el historial del remoto cuente lo que
+pasó de verdad.
 
 Comandos de referencia:
 
