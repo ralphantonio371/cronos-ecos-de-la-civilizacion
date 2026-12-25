@@ -223,7 +223,7 @@ func _build_views() -> void:
 
 	weather = WeatherView.new()
 	add_child(weather)
-	weather.setup(sun, world_environment, _human_era())
+	weather.setup(sun, world_environment, _human_era(), gfx_preset)
 
 
 func _build_camera() -> void:
