@@ -17,11 +17,19 @@ const ROCK_SCALE := 0.7
 
 var _instances := {&"grass": 0, &"rock": 0}
 var _nodes: Array[MultiMeshInstance3D] = []
+var _map: MapDef
+var _era: int = 1
+var _seed_value: int = 0
+var _density: float = 1.0
 
 
 func setup(map: MapDef, era: int, seed_value: int = 0, density: float = 1.0) -> void:
 	## Recorre el mapa y reparte la decoración de forma determinista: la misma
 	## entrada da exactamente las mismas posiciones.
+	_map = map
+	_era = era
+	_seed_value = seed_value
+	_density = clampf(density, 0.0, 1.0)
 	for node: MultiMeshInstance3D in _nodes:
 		remove_child(node)
 		node.queue_free()
@@ -37,14 +45,14 @@ func setup(map: MapDef, era: int, seed_value: int = 0, density: float = 1.0) -> 
 		var x := 0
 		while x < map.width:
 			if map.is_walkable_xy(x, y):
-				var hash := _hash(x * 73 + seed_value, y * 151 + era)
-				if clamped_density < 0.999 and ((hash / 17) % 100) >= density_percent:
+				var cell_hash := _hash(x * 73 + seed_value, y * 151 + era)
+				if clamped_density < 0.999 and ((cell_hash / 17) % 100) >= density_percent:
 					x += CELL_STEP
 					continue
-				if hash % GRASS_EVERY == 0:
-					transforms[&"grass"].append(_transform(x, y, hash, GRASS_SCALE))
-				elif hash % ROCK_EVERY == 0:
-					transforms[&"rock"].append(_transform(x, y, hash, ROCK_SCALE))
+				if cell_hash % GRASS_EVERY == 0:
+					transforms[&"grass"].append(_transform(x, y, cell_hash, GRASS_SCALE))
+				elif cell_hash % ROCK_EVERY == 0:
+					transforms[&"rock"].append(_transform(x, y, cell_hash, ROCK_SCALE))
 			x += CELL_STEP
 		y += CELL_STEP
 	for kind: StringName in [&"grass", &"rock"]:
@@ -63,6 +71,18 @@ func setup(map: MapDef, era: int, seed_value: int = 0, density: float = 1.0) -> 
 		add_child(node)
 		_nodes.append(node)
 		_instances[kind] = list.size()
+
+
+func set_density(density: float) -> void:
+	var clamped := clampf(density, 0.0, 1.0)
+	if is_equal_approx(clamped, _density) or _map == null:
+		return
+	setup(_map, _era, _seed_value, clamped)
+
+
+func apply_graphics_preset(preset: int) -> void:
+	var spec := GraphicsQuality.preset_spec(preset)
+	set_density(float(spec[&"vegetation_density"]))
 
 
 func instance_count() -> int:
