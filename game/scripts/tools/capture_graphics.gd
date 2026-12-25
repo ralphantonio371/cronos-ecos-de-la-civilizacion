@@ -51,7 +51,9 @@ func _parse_args() -> void:
 func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
-	sun.light_energy = 1.25
+	# Exposición de la escena de captura: sol de energía 1 y ambiente moderado.
+	# Con más ambiente la imagen se lava y ningún material se puede juzgar.
+	sun.light_energy = 1.0
 	sun.shadow_enabled = true
 	_root.add_child(sun)
 	var environment := Environment.new()
@@ -63,8 +65,8 @@ func _build_world() -> void:
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.62, 0.68, 0.76)
-	environment.ambient_light_energy = 1.0
+	environment.ambient_light_color = Color(0.55, 0.62, 0.72)
+	environment.ambient_light_energy = 0.35
 	GraphicsQuality.apply_to_environment(environment, GraphicsQuality.Preset.MEDIUM)
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
@@ -77,6 +79,8 @@ func _build_case() -> void:
 			_build_materials()
 		"terreno":
 			_build_terrain()
+		"terreno_cerca":
+			_build_terrain_close()
 		"agua":
 			_build_water()
 		"vegetacion":
@@ -120,6 +124,17 @@ func _build_terrain() -> void:
 	_root.add_child(terrain)
 	terrain.build(map)
 	_add_camera(Vector3(24.0, 42.0, 62.0), Vector3(24.0, 0.0, 28.0))
+
+
+func _build_terrain_close() -> void:
+	## Vista a ras de suelo: es la que revela la textura, el relieve y cómo
+	## responde el suelo a la luz. A la distancia de juego el detalle se pierde
+	## por mipmaps, así que sin esta toma no se puede juzgar el material.
+	var map := MapGenerator.generate(48, 48, 424242)
+	var terrain := TerrainView.new()
+	_root.add_child(terrain)
+	terrain.build(map)
+	_add_camera(Vector3(20.0, 5.5, 34.0), Vector3(26.0, 0.4, 26.0))
 
 
 func _build_water() -> void:

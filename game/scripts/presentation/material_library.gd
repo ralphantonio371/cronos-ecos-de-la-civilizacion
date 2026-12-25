@@ -292,11 +292,14 @@ static func _noise_for(seed_value: int, grain: int, side: int) -> FastNoiseLite:
 	noise.seed = seed_value
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	# Frecuencia elegida para que el material tenga `grain` rasgos grandes a lo
-	# ancho de la textura: más grano, detalle más fino.
-	noise.frequency = float(maxi(2, grain)) * 2.0 / float(side)
+	# ancho de la textura: más grano, detalle más fino. Medido en captura: con
+	# el factor 2.0 el material se veía como manchas suaves de cerca, así que el
+	# grano se triplica y se sube a cinco octavas para que la superficie lea
+	# como piedra, madera o tela y no como una acuarela.
+	noise.frequency = float(maxi(2, grain)) * 6.0 / float(side)
 	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
-	noise.fractal_octaves = 4
-	noise.fractal_gain = 0.5
+	noise.fractal_octaves = 5
+	noise.fractal_gain = 0.55
 	noise.fractal_lacunarity = 2.0
 	_noise_cache[key] = noise
 	return noise

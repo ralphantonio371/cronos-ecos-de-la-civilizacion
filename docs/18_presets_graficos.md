@@ -28,6 +28,9 @@ en `GameSettings` y se elige en `SettingsScreen`.
 - **SDFGI:** activado desde `HIGH`.
 - **Ajuste de color:** `adjustment_enabled = true` (`contrast = 1.02` y `saturation = 1.0` en `LOW`; `1.04` y
   `1.03` en el resto).
+- **Terreno (`TerrainView`):** micro-relieve máximo por preset de `0` (Bajo), `0,06` (Medio), `0,12` (Alto) y
+  `0,18` (Ultra) unidades de mundo, y detalle de textura de `0,35`/`0,60`/`0,85`/`1,0`. En Bajo el terreno no
+  proyecta sombra porque solo hay una cascada de sombra y no llega a cubrirlo.
 - **Atmósfera por era (`apply_era_atmosphere`):** escala la densidad de niebla según era desde `MEDIUM`
   (`fog_scale = 0.10` en `MEDIUM`, `0.15` en `HIGH`/`ULTRA`).
 - **Viewport:** escala 3D `0.75` en `LOW` (`1.0` resto); `MSAA_2X` en `MEDIUM`/`ULTRA`; `TAA` en

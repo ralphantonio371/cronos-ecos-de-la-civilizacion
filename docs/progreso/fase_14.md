@@ -118,12 +118,12 @@ xvfb-run -a godot --path game --rendering-driver opengl3 \
   --script res://scripts/tools/capture_graphics.gd -- \
   --caso=materiales --salida=../docs/capturas/fase_14 --nombre=s3_materiales
 CAPTURA s3_materiales -> ../docs/capturas/fase_14/s3_materiales.png (1920x1080)
-MEDIDA s3_materiales: brillo medio 0.4036, desviación 0.1838, muestras 14400
-MEDIDA s3_materiales: alta frecuencia izquierda 0.00225, derecha 0.00439, relación 1.95
+MEDIDA s3_materiales: brillo medio 0.3849, desviación 0.1671, muestras 14400
+MEDIDA s3_materiales: alta frecuencia izquierda 0.00213, derecha 0.00698, relación 3.27
 ```
 
 La captura está en `docs/capturas/fase_14/s3_materiales.png`. La energía de alta frecuencia —cuánto cambia
-cada píxel respecto al de al lado— es **1,95 veces mayor** en el lado con material PBR: es la firma medible
+cada píxel respecto al de al lado— es **3,27 veces mayor** en el lado con material PBR: es la firma medible
 del relieve de la normal map y de la rugosidad variable frente a una cara lisa.
 
 ### Estado del arte tras el paso
@@ -143,3 +143,66 @@ variación entre materiales y presupuesto de VRAM, y `game/tests/test_asset_vali
 el **manifiesto real** del proyecto, no solo casos sintéticos: si una pieza de arte deja de cumplir la norma,
 la suite falla. Suite completa: **2145 comprobaciones, 0 fallos, 99426 ms**. Arquitectura: `OK — sin
 violaciones arquitectónicas`.
+
+## S4 — Terreno con splatmapping
+
+Hecho. El terreno deja de ser una celda de color plano por celda. `TerrainView` construye ahora una rejilla
+de vértices compartidos —`(ancho + 1) × (alto + 1)` vértices en vez de cuatro por celda—, calcula las alturas
+interpolando las celdas que rodean cada esquina y deriva las normales por diferencias centrales, así que el
+relieve se lee y las laderas devuelven la luz. El color único por celda se sustituye por cuatro capas de
+material reales —hierba, tierra, roca y arena— mezcladas por vértice con
+`game/shaders/terrain_splat.gdshader`.
+
+La mezcla no es arbitraria: `TerrainView.splat_weights(bioma, pendiente, macro)` es una función pura que
+parte de los pesos del bioma, saca roca según la pendiente y desplaza hierba hacia tierra con una variación
+macro a dos escalas que rompe la repetición de la textura. El shader afina la mezcla, mezcla los mapas de
+normales con los mismos pesos y añade grano fino, de modo que el suelo tiene relieve y no solo color. El
+terreno proyecta sombra a partir de Medio.
+
+### Coste y determinismo
+
+- El terreno sigue leyendo solo el `MapDef`: ningún script de `res://scripts/sim` menciona `TerrainView`, y
+  una prueba lo comprueba recorriendo los archivos. El coste en simulación es cero por construcción.
+- El micro-relieve y la variación macro salen de un hash de coordenadas y de ruido de valor determinista, no
+  de ningún generador aleatorio global: el mismo mapa da siempre el mismo terreno.
+- Construir un mapa de 48×48 cuesta 1497 ms la primera vez, casi todo generación de las cuatro texturas de
+  capa (343,7 ms cada una, luego en caché).
+
+### Evidencia visual
+
+```
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=terreno --nombre=s4_terreno
+MEDIDA s4_terreno: brillo medio 0.3273, desviación 0.1251
+ANTES (mismo mapa, color plano por celda): brillo medio 0.3987, desviación 0.2348
+```
+
+Las capturas están en `docs/capturas/fase_14/`:
+
+- `s4_terreno_antes.png`: el mismo mapa de 48×48 con el terreno anterior, bloques de color plano por celda.
+- `s4_terreno.png`: el mapa con splatmapping. Las transiciones entre biomas dejan de ser escalones de píxel y
+  pasan a ser mezcla de materiales; la hierba, la roca y la arena tienen textura propia.
+- `s4_terreno_cerca.png`: vista a ras de suelo, donde se aprecia el grano del material y el relieve de la roca.
+  A la distancia de juego el detalle se pierde por mipmaps, así que sin esta toma no se puede juzgar.
+
+La exposición de la escena de captura se corrigió en este paso: el sol y el ambiente estaban muy altos y
+lavaban la imagen, de modo que ningún material se podía juzgar. Con la exposición corregida, la comparación
+de material plano frente a PBR del paso S3 mide ahora **3,27 veces** más energía de alta frecuencia en el lado
+con relieve.
+
+### Pruebas
+
+`game/tests/test_terrain_view.gd` comprueba: rejilla de `(ancho+1)×(alto+1)` vértices, seis índices por celda,
+tangentes presentes, relieve vertical real, normales unitarias y no todas verticales, pesos de capa en el
+rango válido para las 6×4×5 combinaciones de bioma, pendiente y macro, dominio de cada capa en su bioma, que
+la pendiente saca roca, que la macro mueve la mezcla, que Ultra desplaza más que Alto y Bajo no desplaza, que
+Bajo no proyecta sombra y Ultra sí, que Ultra conserva más detalle de textura, y que la simulación no menciona
+el terreno.
+
+Suite completa: **2174 comprobaciones, 0 fallos, 101152 ms**. Arquitectura: `OK — sin violaciones
+arquitectónicas`.
+
+Queda pendiente para más adelante, y se dice aquí porque se ve en la captura: la transición entre dos biomas
+sigue siendo más ancha de lo que sería ideal y el terreno no tiene todavía formas de relieve grandes, porque
+las alturas por bioma son las mismas que antes. Ambas cosas pertenecen a la generación de mapa, no a la
+presentación, y no se tocan en esta fase para no alterar la simulación.
