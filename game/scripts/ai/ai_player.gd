@@ -460,9 +460,11 @@ func _collect_training_orders(
 		return
 	if not _has_economy_reserve(player):
 		return
-	var military_id := _choose_trainable(state, player, buildings, false)
-	if military_id != &"":
-		_append_train(state, player, buildings, military_id, commands)
+	# Se prueban las candidatas en orden hasta que una pase la validación real:
+	# así una unidad inasequible no bloquea toda la producción militar.
+	for unit_id: StringName in _military_candidates(state, player, buildings):
+		if _append_train(state, player, buildings, unit_id, commands):
+			return
 
 
 # --- Construcción ---------------------------------------------------------
@@ -561,36 +563,55 @@ func _has_economy_reserve(player: PlayerState) -> bool:
 func _choose_trainable(
 	state: GameState, player: PlayerState, buildings: Array, gathering: bool
 ) -> StringName:
+	if not gathering:
+		var military := _military_candidates(state, player, buildings)
+		return military[0] if not military.is_empty() else &""
 	var candidates: Array = []
 	for unit_id: StringName in GameData.units().keys():
 		var unit_def := GameData.unit(unit_id)
-		if unit_def == null or unit_def.can_gather != gathering:
+		if unit_def == null or not unit_def.can_gather:
 			continue
 		if unit_def.civilization != &"" and unit_def.civilization != player.civilization:
 			continue
-		if gathering and unit_def.population_cost <= 0:
-			continue
-		if not gathering and unit_def.attack <= 0:
+		if unit_def.population_cost <= 0:
 			continue
 		if not _has_producer(state, buildings, unit_id):
 			continue
 		candidates.append(unit_id)
 	candidates.sort()
-	if gathering:
-		return candidates[0] if not candidates.is_empty() else &""
-	# Milicia: la mejor relación ataque/coste, con desempate por identificador.
-	var best_id: StringName = &""
-	var best_score := -1
-	for unit_id: StringName in candidates:
+	return candidates[0] if not candidates.is_empty() else &""
+
+
+## Unidades militares entrenables, de mejor a peor relación ataque/coste.
+##
+## Devolver todas y no solo la mejor es lo que evita que la IA se quede sin
+## ejército: la unidad de mejor puntuación puede ser una de legado que el jugador
+## todavía no puede pagar, y antes ese único intento fallido la dejaba sin
+## producir nada durante el resto de la partida.
+func _military_candidates(state: GameState, player: PlayerState, buildings: Array) -> Array:
+	var scored: Array = []
+	for unit_id: StringName in GameData.units().keys():
 		var unit_def := GameData.unit(unit_id)
+		if unit_def == null or unit_def.can_gather or unit_def.attack <= 0:
+			continue
+		if unit_def.civilization != &"" and unit_def.civilization != player.civilization:
+			continue
+		if not _has_producer(state, buildings, unit_id):
+			continue
 		var cost := 0
 		for key: StringName in unit_def.cost.keys():
 			cost += int(unit_def.cost[key])
-		var score := unit_def.attack * 1000 - cost
-		if score > best_score:
-			best_score = score
-			best_id = unit_id
-	return best_id
+		scored.append([unit_def.attack * 1000 - cost, unit_id])
+	# Orden total y estable: puntuación descendente, identificador ascendente.
+	scored.sort_custom(func(a: Array, b: Array) -> bool:
+		if int(a[0]) != int(b[0]):
+			return int(a[0]) > int(b[0])
+		return String(a[1]) < String(b[1])
+	)
+	var result: Array = []
+	for entry: Array in scored:
+		result.append(entry[1])
+	return result
 
 
 func _has_producer(state: GameState, buildings: Array, unit_id: StringName) -> bool:
@@ -603,7 +624,7 @@ func _has_producer(state: GameState, buildings: Array, unit_id: StringName) -> b
 
 func _append_train(
 	state: GameState, player: PlayerState, buildings: Array, unit_id: StringName, commands: Array
-) -> void:
+) -> bool:
 	for building: SimEntity in buildings:
 		var def := GameData.building(building.type_id)
 		if def == null or not def.trains.has(unit_id):
@@ -614,7 +635,8 @@ func _append_train(
 		_new_command(command, state)
 		if command.validate(state):
 			commands.append(command)
-			return
+			return true
+	return false
 
 
 # --- Tecnología y eras ----------------------------------------------------
