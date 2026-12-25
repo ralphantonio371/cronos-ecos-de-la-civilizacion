@@ -385,12 +385,36 @@ celdas de distancia cierra la distancia hasta 707 unidades, golpea y mata al
 defensor en unos 450 ticks. El problema no es el combate, es la selección de
 objetivos inalcanzables.
 
+### Conectividad de los mapas
+
+Herramienta nueva: `game/scripts/tools/diag_map_connectivity.gd`, que construye una
+partida y busca ruta entre una celda transitable junto al centro de cada jugador
+(el centro del edificio no es transitable, así que hay que buscar una celda libre
+aledaña o la medición sale falsa).
+
+Con mapa 48 y ocho semillas desde 700000:
+
+| resultado | semillas |
+|---|---|
+| con ruta entre centros | 5 de 8 (26 a 40 celdas de recorrido) |
+| **sin ruta** | **3 de 8** (700000, 715838 y 747514) |
+
+En esas tres semillas los dos bandos están incomunicados: ninguna partida puede
+resolverse porque los ejércitos no pueden alcanzarse. La semilla 700000 es
+justamente la que se venía usando en las mediciones de 20000 y 30000 ticks, así
+que parte del «no hay ganador» medido antes era un mapa roto, no solo la IA.
+
+El generador incluye `_connect_components`, que une los componentes transitables
+con corredores de una celda al generar el mapa, así que la desconexión aparece
+después: la hipótesis a medir es que el corredor de una sola celda queda sellado
+por entidades que se colocan al construir la partida. No está confirmado.
+
 ### Estado
 
-Corregido el umbral que limitaba el ejército a la mitad, pendiente de corregir el
-reaprovisionamiento de objetivo cuando no hay ruta y de comprobar si el generador
-de mapas produce regiones separadas por terreno infranqueable. Ambas cosas son
-hipótesis a medir, no conclusiones.
+Corregido el umbral que limitaba el ejército a la mitad. Pendientes medidos:
+conectividad del mapa (3 de 8 semillas incomunicadas), reaprovisionamiento de
+objetivo cuando no hay ruta y repetir el banco sobre mapas conectados para saber
+el balance real.
 
 ## Estado de las condiciones de aceptación
 
