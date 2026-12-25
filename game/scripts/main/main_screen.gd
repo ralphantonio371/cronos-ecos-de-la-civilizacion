@@ -210,7 +210,8 @@ func _build_views() -> void:
 	# dibujo, con posiciones que salen del mapa y no del azar global.
 	scenery = SceneryField.new()
 	add_child(scenery)
-	scenery.setup(map, _human_era(), map.width * 31 + map.height)
+	var vegetation_density := float(GraphicsQuality.preset_spec(gfx_preset)[&"vegetation_density"])
+	scenery.setup(map, _human_era(), map.width * 31 + map.height, vegetation_density)
 
 	units_view = UnitsView.new()
 	units_view.human_player = human_player
