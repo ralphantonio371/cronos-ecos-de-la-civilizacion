@@ -37,9 +37,9 @@ static func rasterize(mesh: Mesh, size: int = SIZE) -> PackedByteArray:
 			var i0 := indices[triangle * 3] if indices.size() > 0 else triangle * 3
 			var i1 := indices[triangle * 3 + 1] if indices.size() > 0 else triangle * 3 + 1
 			var i2 := indices[triangle * 3 + 2] if indices.size() > 0 else triangle * 3 + 2
-			var p0 := _project(points[i0], aabb.position, scale, offset)
-			var p1 := _project(points[i1], aabb.position, scale, offset)
-			var p2 := _project(points[i2], aabb.position, scale, offset)
+			var p0 := _project(points[i0], aabb.position, scale, offset, size)
+			var p1 := _project(points[i1], aabb.position, scale, offset, size)
+			var p2 := _project(points[i2], aabb.position, scale, offset, size)
 			_fill_triangle(grid, size, p0, p1, p2)
 	return grid
 
@@ -81,10 +81,10 @@ static func filled_pixels(grid: PackedByteArray) -> int:
 	return filled
 
 
-static func _project(point: Vector3, min_corner: Vector3, scale: float, offset: Vector2) -> Vector2:
+static func _project(point: Vector3, min_corner: Vector3, scale: float, offset: Vector2, size: int = SIZE) -> Vector2:
 	return Vector2(
 		(point.x - min_corner.x) * scale + offset.x,
-		(float(SIZE) - ((point.y - min_corner.y) * scale + offset.y))
+		(float(size) - ((point.y - min_corner.y) * scale + offset.y))
 	)
 
 
