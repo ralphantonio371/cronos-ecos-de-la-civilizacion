@@ -51,9 +51,10 @@ void vertex() {
 }
 
 void fragment() {
-	// shore_data.x son las celdas hasta la orilla —interpoladas, así que la costa
-	// es una franja continua— y shore_data.y la proporción del vértice que es
-	// agua, que se usa para desvanecer el borde en vez de cortarlo en escalones.
+	// shore_data.x son las celdas hasta la orilla —interpoladas entre vértices,
+	// así que el color no va a saltos— y shore_data.y la profundidad relativa:
+	// cero justo en el borde del agua, uno en el fondo. Es lo que hace que la
+	// costa sea una curva y no una fila de cuadrados.
 	float shore_cells = max(shore_data.x, 0.0);
 	float coverage = clamp(shore_data.y, 0.0, 1.0);
 	float depth = clamp(shore_cells / 3.5, 0.0, 1.0);
@@ -64,19 +65,20 @@ void fragment() {
 	float fresnel = pow(1.0 - facing, 3.0);
 	water = mix(water, sky_color, fresnel * 0.5);
 
-	// Espuma: una orla en la costa y algo en las crestas altas, con borde suave.
-	float coast_foam = 1.0 - smoothstep(0.15, 1.7, shore_cells);
+	// Espuma: una orla en la franja en que el agua aún es muy poco profunda, más
+	// algo en las crestas altas. El borde es suave porque la profundidad lo es.
+	float edge_foam = smoothstep(0.02, 0.28, coverage) * (1.0 - smoothstep(0.34, 0.92, coverage));
 	float crest_foam = smoothstep(0.72, 1.0, crest) * 0.3;
-	float foam = clamp(coast_foam + crest_foam, 0.0, 1.0);
+	float foam = clamp(edge_foam * 0.55 + crest_foam, 0.0, 1.0);
 
-	ALBEDO = mix(water, foam_color.rgb, foam * 0.7);
+	ALBEDO = mix(water, foam_color.rgb, foam * 0.6);
 	ROUGHNESS = mix(0.06, 0.55, foam);
 	METALLIC = 0.05;
 	SPECULAR = 0.65;
 	// Transparencia: en la orilla se ve el fondo, en el centro del lago el agua
-	// tapa; el borde se desvanece con la proporción de agua del vértice.
+	// tapa; y el borde se desvanece con la profundidad en vez de cortarse.
 	float body = mix(0.55, 0.93, depth) + foam * 0.3;
-	ALPHA = clamp(body * smoothstep(0.0, 0.75, coverage), 0.0, 1.0);
+	ALPHA = clamp(body * smoothstep(0.0, 0.5, coverage), 0.0, 1.0);
 	if (ALPHA < 0.01) {
 		discard;
 	}

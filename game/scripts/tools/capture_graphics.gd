@@ -85,6 +85,10 @@ func _build_case() -> void:
 			_build_water()
 		"vegetacion":
 			_build_vegetation()
+		"unidades":
+			_build_units()
+		"decoracion":
+			_build_decoration()
 		_:
 			push_error("caso desconocido: " + _case)
 
@@ -165,7 +169,71 @@ func _build_vegetation() -> void:
 	scenery.setup(map, 3, 99, 1.0)
 	scenery.update_wind_from_tick(74)
 	var meadow := _largest_water_center(map)
-	_add_camera(meadow + Vector3(-4.0, 6.0, 11.0), meadow + Vector3(0.0, 0.0, 2.0))
+	# La cámara se queda un poco más atrás y más alta que antes: con los árboles
+	# nuevos, una toma demasiado baja metía un abeto en el plano cercano y se veía
+	# su interior recortado en el borde inferior del cuadro.
+	_add_camera(meadow + Vector3(-4.0, 6.6, 13.0), meadow + Vector3(0.0, 0.0, 2.6))
+
+
+func _ground(size: float, color: Color) -> void:
+	## Suelo neutro para las capturas de modelos: sin él los modelos flotan en el
+	## vacío y no se puede juzgar ni el apoyo ni la sombra.
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(size, size)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.95
+	var instance := MeshInstance3D.new()
+	instance.mesh = plane
+	instance.material_override = material
+	_root.add_child(instance)
+
+
+func _build_units() -> void:
+	## Los cinco roles uno al lado del otro, con la misma luz y el mismo suelo.
+	## Es la toma que demuestra que la silueta cambia por rol y que las
+	## proporciones son de persona y no de bloque.
+	_ground(80.0, Color(0.30, 0.35, 0.26))
+	var roles: Array[StringName] = [&"civil", &"infanteria", &"arquero", &"caballeria", &"asedio"]
+	var material := ModelLibrary.material(5, &"", false)
+	# El material del juego va teñido con el color de bando; aquí se le da un
+	# tono neutro para poder juzgar la forma y el volumen sin ese tinte.
+	material.albedo_color = Color(0.72, 0.66, 0.58)
+	var index := 0
+	for role: StringName in roles:
+		var instance := MeshInstance3D.new()
+		instance.mesh = ModelLibrary.unit_mesh(5, &"", role)
+		instance.material_override = material
+		instance.position = Vector3(-3.2 + 1.6 * float(index), 0.0, 0.0)
+		instance.rotation_degrees = Vector3(0.0, 18.0, 0.0)
+		_root.add_child(instance)
+		index += 1
+	# Cámara cerca y baja: a diez unidades de distancia las figuras de un metro
+	# ocupaban cuarenta píxeles y no se podía juzgar ni la cara ni las manos.
+	_add_camera(Vector3(0.0, 1.25, 4.6), Vector3(0.0, 0.55, 0.0))
+
+
+func _build_decoration() -> void:
+	## Decoración de cerca: matas, piedras y árboles, que es donde se ve si la
+	## vegetación tiene forma o son palitos.
+	_ground(60.0, Color(0.28, 0.34, 0.22))
+	var kinds: Array[StringName] = [&"grass", &"rock", &"tree"]
+	# En el juego la decoración lleva el shader de follaje con su tono verde; aquí
+	# se usa un material verde equivalente para juzgar la forma.
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.24, 0.38, 0.16)
+	material.roughness = 0.85
+	var index := 0
+	for kind: StringName in kinds:
+		var instance := MeshInstance3D.new()
+		instance.mesh = ModelLibrary.scenery_mesh(kind)
+		instance.material_override = material
+		instance.position = Vector3(-1.7 + 1.7 * float(index), 0.0, 0.0)
+		_root.add_child(instance)
+		index += 1
+	# Las tres piezas ocupan poco: de cerca se ve la forma de la mata y del
+	# abeto, que es lo que hay que juzgar.
+	_add_camera(Vector3(0.0, 1.15, 4.0), Vector3(0.0, 0.5, 0.0))
 
 
 func _largest_water_center(map: MapDef) -> Vector3:

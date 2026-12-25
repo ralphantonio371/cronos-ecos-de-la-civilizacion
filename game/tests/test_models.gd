@@ -17,6 +17,9 @@ static func run(t: TestContext) -> void:
 	_test_scenery(t)
 	_test_scenery_wind(t)
 	_test_animation(t)
+	_test_roles(t)
+	_test_wear(t)
+	_test_contact_shadow(t)
 
 
 static func _test_unit_meshes(t: TestContext) -> void:
@@ -305,8 +308,12 @@ static func _test_scenery(t: TestContext) -> void:
 	var field := SceneryField.new()
 	field.setup(map, 3, 99)
 	t.ok(field.instance_count() > 0, "el mapa recibe decoración (%d adornos)" % field.instance_count())
+	# Tres tipos de adorno (hierba, piedra y árbol) son tres mallas y por tanto
+	# tres llamadas de dibujo: el límite sube de dos a tres a cambio de tener
+	# árboles de verdad en el bosque. No se puede bajar de ahí sin fusionar las
+	# tres mallas en una sola, y entonces se pierde el material por tipo.
 	t.ok(
-		field.draw_call_count() <= 2,
+		field.draw_call_count() <= 3,
 		"los adornos se dibujan en %d llamadas como mucho" % field.draw_call_count()
 	)
 	t.ok(
@@ -323,16 +330,30 @@ static func _test_scenery(t: TestContext) -> void:
 	)
 	t.ok(
 		ModelLibrary.metrics(ModelLibrary.scenery_mesh(&"grass"))[&"triangles"] > 0
-		and ModelLibrary.metrics(ModelLibrary.scenery_mesh(&"rock"))[&"triangles"] > 0,
-		"los dos tipos de adorno tienen geometría real"
+		and ModelLibrary.metrics(ModelLibrary.scenery_mesh(&"rock"))[&"triangles"] > 0
+		and ModelLibrary.metrics(ModelLibrary.scenery_mesh(&"tree"))[&"triangles"] > 0,
+		"los tres tipos de adorno tienen geometría real"
+	)
+	t.ok(
+		field.instance_count_of(&"tree") > 0,
+		"el mapa tiene árboles (%d) aunque el bosque sea pequeño"
+		% field.instance_count_of(&"tree")
+	)
+	t.eq(
+		field.instance_count(),
+		field.instance_count_of(&"grass")
+		+ field.instance_count_of(&"rock")
+		+ field.instance_count_of(&"tree"),
+		"el total de adornos suma los tres tipos"
 	)
 	print(
-		"  adornos: %d en %d llamadas (hierba %d, piedra %d) en un mapa de 32x32"
+		"  adornos: %d en %d llamadas (hierba %d, piedra %d, árbol %d) en un mapa de 32x32"
 		% [
 			field.instance_count(),
 			field.draw_call_count(),
 			field.instance_count_of(&"grass"),
 			field.instance_count_of(&"rock"),
+			field.instance_count_of(&"tree"),
 		]
 	)
 	field.free()
@@ -409,3 +430,165 @@ static func _test_scenery_wind(t: TestContext) -> void:
 		% [first, medium, ultra]
 	)
 	field.free()
+
+
+static func _test_roles(t: TestContext) -> void:
+	t.begin("Modelos: cada rol de unidad tiene su propia silueta")
+	var roles: Array[StringName] = [&"civil", &"infanteria", &"arquero", &"caballeria", &"asedio"]
+	var siluetas: Array = []
+	var vertices := {}
+	for role: StringName in roles:
+		var mesh := ModelLibrary.unit_mesh(6, &"", role)
+		var metricas := ModelLibrary.metrics(mesh)
+		vertices[role] = int(metricas[&"vertices"])
+		t.ok(
+			int(metricas[&"vertices"]) > 0 and int(metricas[&"triangles"]) > 0,
+			"el rol %s tiene geometría (%d vértices)" % [role, int(metricas[&"vertices"])]
+		)
+		siluetas.append(Silhouette.rasterize(mesh))
+	# El civil y el soldado no pueden salir con el mismo número de vértices: si
+	# coinciden es que el rol no llegó a la geometría.
+	t.ok(
+		vertices[&"civil"] != vertices[&"infanteria"],
+		"el civil y el infante no comparten malla (%d y %d vértices)"
+		% [vertices[&"civil"], vertices[&"infanteria"]]
+	)
+	# Un jinete ocupa más fondo que un hombre (el caballo mide de largo lo que
+	# tres personas) y una máquina de asedio ocupa más ancho y más alto: son las
+	# dos siluetas que tienen que romper la fila de humanos a simple vista.
+	var civil := ModelLibrary.metrics(ModelLibrary.unit_mesh(6, &"", &"civil"))
+	var caballeria := ModelLibrary.metrics(ModelLibrary.unit_mesh(6, &"", &"caballeria"))
+	var asedio := ModelLibrary.metrics(ModelLibrary.unit_mesh(6, &"", &"asedio"))
+	var caballo_largo: float = (caballeria[&"size"] as Vector3).z
+	var civil_fondo: float = (civil[&"size"] as Vector3).z
+	t.ok(
+		caballo_largo > civil_fondo * 3.0,
+		"el jinete ocupa mucho más fondo que el civil (%.2f contra %.2f)"
+		% [caballo_largo, civil_fondo]
+	)
+	t.ok(
+		(caballeria[&"size"] as Vector3).y > (civil[&"size"] as Vector3).y,
+		"el jinete es más alto que el civil, que va a pie"
+	)
+	t.ok(
+		(asedio[&"size"] as Vector3).x > (civil[&"size"] as Vector3).x * 2.0,
+		"el asedio es mucho más ancho que el civil (%.2f contra %.2f)"
+		% [(asedio[&"size"] as Vector3).x, (civil[&"size"] as Vector3).x]
+	)
+	t.ok(
+		(asedio[&"size"] as Vector3).y > (civil[&"size"] as Vector3).y,
+		"el asedio es más alto que el civil (%.2f contra %.2f)"
+		% [(asedio[&"size"] as Vector3).y, (civil[&"size"] as Vector3).y]
+	)
+	var peor := 0.0
+	var peor_par := ""
+	for i in range(siluetas.size()):
+		for j in range(i + 1, siluetas.size()):
+			var valor := Silhouette.iou(siluetas[i], siluetas[j])
+			if valor > peor:
+				peor = valor
+				peor_par = "%s/%s" % [roles[i], roles[j]]
+	t.ok(peor < 0.8, "dos roles no se confunden en pantalla (peor %.3f en %s)" % [peor, peor_par])
+	# Un rol desconocido se normaliza al modelo genérico en vez de fallar.
+	t.eq(ModelLibrary.normalize_role(&"arquero"), &"arquero", "un rol real se respeta")
+	t.eq(ModelLibrary.normalize_role(&"inventado"), &"", "un rol inventado cae al modelo genérico")
+	t.eq(ModelLibrary.normalize_role(&""), &"", "el rol vacío sigue siendo el genérico")
+	print(
+		"  roles: peor solape %.3f (%s), vértices civil %d, jinete %d, asedio %d"
+		% [peor, peor_par, vertices[&"civil"], vertices[&"caballeria"], vertices[&"asedio"]]
+	)
+
+
+static func _test_wear(t: TestContext) -> void:
+	t.begin("Modelos: desgaste por instancia en el material")
+	var limpio := ModelLibrary.material(6, &"romanos", false, 0.0)
+	var gastado := ModelLibrary.material(6, &"romanos", false, 1.0)
+	var medio := ModelLibrary.material(6, &"romanos", false, 0.5)
+	t.ok(
+		gastado.albedo_color != limpio.albedo_color,
+		"una unidad gastada no tiene el mismo color que una limpia"
+	)
+	# El desgaste oscurece y apaga: nunca aclara el material.
+	t.ok(
+		gastado.albedo_color.v < limpio.albedo_color.v,
+		"el desgaste oscurece el color (%.3f contra %.3f)"
+		% [gastado.albedo_color.v, limpio.albedo_color.v]
+	)
+	t.ok(
+		gastado.roughness > limpio.roughness,
+		"el desgaste hace la superficie más mate (%.2f contra %.2f)"
+		% [gastado.roughness, limpio.roughness]
+	)
+	t.ok(
+		medio.albedo_color.v < limpio.albedo_color.v
+		and medio.albedo_color.v > gastado.albedo_color.v,
+		"el desgaste intermedio queda entre los dos extremos"
+	)
+	# Fuera de rango no debe romper el material: se recorta.
+	var fuera_bajo := ModelLibrary.material(6, &"romanos", false, -5.0)
+	var fuera_alto := ModelLibrary.material(6, &"romanos", false, 9.0)
+	t.eq(fuera_bajo.albedo_color, limpio.albedo_color, "un desgaste negativo se recorta a cero")
+	t.eq(fuera_alto.albedo_color, gastado.albedo_color, "un desgaste por encima de uno se recorta a uno")
+	# Determinista: el mismo desgaste da exactamente el mismo material.
+	var otra_vez := ModelLibrary.material(6, &"romanos", false, 0.5)
+	t.eq(otra_vez.albedo_color, medio.albedo_color, "el mismo desgaste da el mismo color siempre")
+	print(
+		"  desgaste: color %.3f limpio, %.3f a la mitad, %.3f gastado; rugosidad %.2f a %.2f"
+		% [
+			limpio.albedo_color.v,
+			medio.albedo_color.v,
+			gastado.albedo_color.v,
+			limpio.roughness,
+			gastado.roughness,
+		]
+	)
+
+
+static func _test_contact_shadow(t: TestContext) -> void:
+	t.begin("Modelos: sombra de contacto bajo la unidad")
+	var view := UnitView.new()
+	view.entity_id = 7
+	view.setup(Color(0.3, 0.5, 0.9))
+	var shadow := view.contact_shadow()
+	t.ok(shadow != null, "la unidad monta una sombra de contacto")
+	if shadow != null:
+		t.ok(shadow.position.y > 0.0 and shadow.position.y < 0.1, "la sombra va pegada al suelo")
+		t.eq(
+			shadow.cast_shadow,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+			"la sombra de contacto no proyecta sombra propia"
+		)
+		var material := shadow.material_override as StandardMaterial3D
+		t.ok(material != null, "la sombra tiene material propio")
+		if material != null:
+			t.eq(
+				material.shading_mode,
+				BaseMaterial3D.SHADING_MODE_UNSHADED,
+				"la sombra no recibe luz: es una mancha, no una superficie"
+			)
+			t.eq(
+				material.transparency,
+				BaseMaterial3D.TRANSPARENCY_ALPHA,
+				"la sombra se mezcla con el terreno"
+			)
+			t.ok(material.albedo_texture != null, "la sombra usa un degradado radial")
+	# El desgaste sale del identificador: la misma unidad siempre igual y dos
+	# unidades distintas casi nunca coinciden.
+	var primero := view.wear_factor()
+	t.eq(view.wear_factor(), primero, "el desgaste de una unidad no cambia entre cuadros")
+	t.ok(primero >= 0.0 and primero < 1.0, "el desgaste está entre cero y uno (%.3f)" % primero)
+	var otros: Array[float] = []
+	for id: int in [1, 2, 3, 4, 5]:
+		var otra := UnitView.new()
+		otra.entity_id = id
+		otros.append(otra.wear_factor())
+		otra.free()
+	var distintos := 0
+	for valor: float in otros:
+		if valor != primero:
+			distintos += 1
+	t.ok(distintos >= 4, "cinco unidades distintas dan desgastes distintos (%d de 5)" % distintos)
+	print("  sombra de contacto: radio %.2f, desgaste %.3f" % [
+		(shadow.mesh as PlaneMesh).size.x * 0.5 if shadow != null else 0.0, primero
+	])
+	view.free()

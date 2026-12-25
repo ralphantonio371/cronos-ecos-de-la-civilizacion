@@ -75,7 +75,18 @@ func _apply_era_style(view: UnitView, state: GameState, entity: SimEntity) -> vo
 	## Se llama en cada cuadro: el modelo solo se rehace si la era o la
 	## civilización cambiaron. Así una unidad que ya estaba en el mapa cambia de
 	## arte al avanzar de era, en vez de quedarse con el de la era anterior.
-	view.apply_era_style(player.era, player.civilization)
+	view.apply_era_style(player.era, player.civilization, _role_of(entity))
+
+
+func _role_of(entity: SimEntity) -> StringName:
+	## Rol de la unidad a partir de su categoría en los datos: aldeano, infantería,
+	## arquero, caballería o asedio. Los edificios y los recursos no tienen rol.
+	if entity.is_building or entity.resource_kind != &"":
+		return &""
+	var definition: UnitDef = GameData.unit(entity.type_id)
+	if definition == null:
+		return &""
+	return definition.category
 
 
 func set_selection(ids: Array) -> void:

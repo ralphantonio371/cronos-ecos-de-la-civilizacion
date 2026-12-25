@@ -1,4 +1,4 @@
-# Prompt de fase única — Unidades y edificios realistas (Fase 15, paso S6)
+# Prompt de fase única — Unidades y edificios realistas (Fase 14, paso S6)
 
 Trabaja de forma autónoma y sin pedir permiso, en una sola fase. No cambies de fase ni adelantes trabajo de las
 siguientes: la fase termina cuando se cumplen los criterios de aceptación de este documento y todo está subido.
@@ -49,7 +49,7 @@ $GODOT_BIN --headless --path . --script res://tests/run_tests.gd
 $GODOT_BIN --headless --path . --script res://scripts/tools/check_architecture.gd
 $GODOT_BIN --headless --path . --script res://scripts/tools/audit_silhouette.gd
 xvfb-run -a $GODOT_BIN --path . --rendering-driver opengl3 \
-  --script res://scripts/tools/capture_graphics.gd -- --caso=<caso> --salida=../docs/capturas/fase_15 --nombre=<nombre>
+  --script res://scripts/tools/capture_graphics.gd -- --caso=<caso> --salida=../docs/capturas/fase_14 --nombre=<nombre>
 ```
 
 La máquina no tiene GPU: se renderiza con `xvfb-run` y Mesa llvmpipe. Un `class_name` o un shader nuevos piden
@@ -58,7 +58,7 @@ proceso se queda dormido.
 
 ## Criterios de aceptación
 
-1. Capturas de cada era con unidades y edificios en `docs/capturas/fase_15/`, miradas una a una antes de subirlas.
+1. Capturas de cada era con unidades y edificios en `docs/capturas/fase_14/`, miradas una a una antes de subirlas.
    Cada captura lleva su medida de brillo y desviación, como en los pasos anteriores.
 2. `audit_silhouette.gd` en verde y actualizado si hacía falta: ninguna pareja de roles se confunde.
 3. Comprobación de que ningún modelo queda sin referencia desde datos ni sin licencia.

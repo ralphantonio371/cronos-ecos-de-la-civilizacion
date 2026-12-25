@@ -72,7 +72,14 @@ Reglas que acompañan al presupuesto:
 - `GameSettings` persiste `graphics_preset`, resolución y modo de ventana; `SettingsScreen` los ofrece.
 - `main_screen.gd` aplica el preset guardado a entorno, viewport, luz y densidad de vegetación.
 - `SceneryField` filtra la densidad de decoración de forma determinista según el preset y mueve el viento con
-  la fuerza que toca: 0,06 en Bajo, 0,18 en Medio, 0,26 en Alto y 0,32 en Ultra.
+  la fuerza que toca: 0,06 en Bajo, 0,18 en Medio, 0,26 en Alto y 0,32 en Ultra. La decoración son tres capas
+  de instancias (hierba, piedra y árbol) con su propio material, así que el coste es de tres llamadas de
+  dibujo: los árboles densos van en bosque y sueltos, más pequeños, en pradera, y la densidad de los tres
+  tipos la filtra el mismo ajuste por preset.
+- Las unidades llevan sombra de contacto, una mancha radial sin sombreado bajo los pies, y un desgaste por
+  instancia sacado de su identificador. Ninguna de las dos cosas crea texturas nuevas: la mancha es un
+  degradado de 64×64 y el desgaste solo cambia color y rugosidad del material compartido, así que el coste
+  por unidad es una llamada de dibujo más y no depende del preset.
 - `WaterView` mueve la ola con la fuerza del preset: 0,04 en Bajo, 0,14 en Medio, 0,20 en Alto y 0,26 en Ultra.
   El agua y el viento se empujan desde el tick de la partida, nunca desde el reloj del sistema.
 - `TerrainView`, `WeatherView` y el resto de vistas respetan el preset para no reactivar efectos costosos
@@ -86,3 +93,6 @@ Reglas que acompañan al presupuesto:
    las medidas de memoria del arte actual ya están recogidas en la sección 3.
 3. Medir en GPU real el coste de la lámina de agua y del viento por vértice. Aquí solo se puede verificar que el
    movimiento sale del tick y que la fuerza cambia con el preset.
+4. Medir en GPU real el coste de la tercera capa de decoración (árboles) y de la sombra de contacto de cada
+   unidad. En una máquina sin GPU solo se puede comprobar que el número de llamadas de dibujo no crece sin
+   control (tres para la decoración) y que las pruebas pasan.

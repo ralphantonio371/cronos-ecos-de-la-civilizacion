@@ -31,6 +31,12 @@ var _lod_meshes: Array[MeshInstance3D] = []
 ## para no rehacer la malla en cada cuadro y para detectar un cambio de era.
 var style_era: int = 0
 var style_civilization: StringName = &""
+## Rol con el que está montado el modelo. Cambia la silueta —no es lo mismo un
+## aldeano que un jinete—, así que también obliga a rehacer la malla.
+var style_role: StringName = &""
+## Sombra de contacto: una mancha suave bajo la unidad que la asienta en el
+## suelo. Sin ella la unidad parece flotar sobre el terreno.
+var _contact_shadow: MeshInstance3D
 
 ## Distancias a las que la unidad cambia de nivel de detalle, en unidades de
 ## mundo (una celda del mapa mide una unidad).
@@ -55,6 +61,7 @@ func setup(team_color: Color) -> void:
 
 	_add_selection_ring(0.36)
 	_add_health_bar(1.15)
+	_add_contact_shadow(0.42)
 
 
 func setup_building(team_color: Color, footprint: int) -> void:
@@ -77,6 +84,7 @@ func setup_building(team_color: Color, footprint: int) -> void:
 	_add_selection_ring(size * 0.62)
 	# El bloque mide 1.4 de alto y está centrado en 0.7: la barra va por encima.
 	_add_health_bar(1.75)
+	_add_contact_shadow(size * 0.72)
 
 
 func setup_resource(kind: StringName) -> void:
@@ -99,7 +107,7 @@ func setup_resource(kind: StringName) -> void:
 const STYLE_BLEND := 0.35
 
 
-func apply_era_style(era: int, civilization: StringName) -> void:
+func apply_era_style(era: int, civilization: StringName, role: StringName = &"") -> void:
 	## Matiz de arte sobre el color de bando. La era y la civilización tiñen la
 	## unidad, pero el bando manda: el resultado queda más cerca de su color de
 	## equipo que de cualquier otro, para no romper la lectura del bando.
@@ -107,21 +115,23 @@ func apply_era_style(era: int, civilization: StringName) -> void:
 		return
 	## Si la era y la civilización no cambiaron, el modelo ya está montado: no se
 	## rehace la malla. Así se puede llamar en cada cuadro sin coste.
-	if era == style_era and civilization == style_civilization:
+	var safe_role := ModelLibrary.normalize_role(role)
+	if era == style_era and civilization == style_civilization and safe_role == style_role:
 		return
 	## El modelo y el material salen de la biblioteca de arte; el color de bando
 	## se mezcla encima para que la unidad siga siendo reconocible.
 	_era_for_animation = era
 	style_era = era
 	style_civilization = civilization
-	var material := ModelLibrary.material(era, civilization, _is_building)
+	style_role = safe_role
+	var material := ModelLibrary.material(era, civilization, _is_building, wear_factor())
 	material.albedo_color = base_color.lerp(material.albedo_color, STYLE_BLEND)
 	_material = material
 	_mesh.material_override = material
 	_mesh.mesh = (
 		ModelLibrary.building_mesh(era)
 		if _is_building
-		else ModelLibrary.unit_mesh(era, civilization)
+		else ModelLibrary.unit_mesh(era, civilization, style_role)
 	)
 	if _is_building:
 		## La huella del edificio manda en el ancho: el modelo se escala en el
@@ -129,6 +139,47 @@ func apply_era_style(era: int, civilization: StringName) -> void:
 		var footprint_scale := maxf(float(_footprint), 1.0) / 2.4
 		_mesh.scale = Vector3(footprint_scale, 1.0, footprint_scale)
 	_setup_lods(era, material, civilization)
+
+
+## Desgaste de esta unidad, entre 0 y casi 1, sacado de su identificador. Es
+## estable: la misma unidad siempre sale igual de sucia, y dos unidades
+## distintas casi nunca coinciden.
+func wear_factor() -> float:
+	return float(absi(entity_id * 2654435761) % 1000) / 1000.0
+
+
+func contact_shadow() -> MeshInstance3D:
+	return _contact_shadow
+
+
+func _add_contact_shadow(radius: float) -> void:
+	## Mancha radial oscura pegada al suelo, sin sombreado y sin proyectar
+	## sombra propia. Es la sombra de contacto que ata la unidad al terreno.
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0.0, 0.0, 0.0, 0.5))
+	gradient.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = 64
+	texture.height = 64
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(radius * 2.0, radius * 2.0)
+	plane.orientation = PlaneMesh.FACE_Y
+	_contact_shadow = MeshInstance3D.new()
+	_contact_shadow.mesh = plane
+	_contact_shadow.material_override = material
+	_contact_shadow.position = Vector3(0.0, 0.02, 0.0)
+	_contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_contact_shadow)
 
 
 func _setup_lods(era: int, material: StandardMaterial3D, civilization: StringName) -> void:
@@ -145,7 +196,7 @@ func _setup_lods(era: int, material: StandardMaterial3D, civilization: StringNam
 		if _is_building:
 			lod.mesh = ModelLibrary.building_mesh_lod(era, level)
 		else:
-			lod.mesh = ModelLibrary.unit_mesh_lod(era, level, civilization)
+			lod.mesh = ModelLibrary.unit_mesh_lod(era, level, civilization, style_role)
 		lod.material_override = material
 		lod.position.y = _mesh_base_y
 		lod.scale = _mesh.scale

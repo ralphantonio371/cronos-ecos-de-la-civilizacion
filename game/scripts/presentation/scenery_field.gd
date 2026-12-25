@@ -11,15 +11,22 @@ const CELL_STEP := 2
 ## Frecuencia de aparición, una de cada N pruebas.
 const GRASS_EVERY := 3
 const ROCK_EVERY := 7
+## Los árboles solo salen en celdas de bosque, una de cada N pruebas. Son la
+## decoración más grande del mapa y la que da volumen a los bosques.
+const TREE_EVERY := 2
+## Fuera del bosque también hay árboles sueltos, mucho más espaciados: una llanura
+## sin un solo árbol se lee como una alfombra verde.
+const SCATTER_TREE_EVERY := 13
 ## Tamaño del adorno, para que no estorbe la lectura de las unidades.
 const GRASS_SCALE := 0.9
 const ROCK_SCALE := 0.7
+const TREE_SCALE := 1.0
 
 ## Fase de viento y flexibilidad por tipo de adorno: la hierba se dobla, la
 ## piedra no. La fase sale del hash de la celda, nunca del azar global.
 const FOLIAGE_SHADER := "res://shaders/foliage.gdshader"
 
-var _instances := {&"grass": 0, &"rock": 0}
+var _instances := {&"grass": 0, &"rock": 0, &"tree": 0}
 var _materials: Array[ShaderMaterial] = []
 var _wind_time: float = 0.0
 var _nodes: Array[MultiMeshInstance3D] = []
@@ -42,10 +49,10 @@ func setup(map: MapDef, era: int, seed_value: int = 0, density: float = 1.0) -> 
 		node.queue_free()
 	_nodes.clear()
 	_materials.clear()
-	_instances = {&"grass": 0, &"rock": 0}
+	_instances = {&"grass": 0, &"rock": 0, &"tree": 0}
 	if map == null:
 		return
-	var transforms := {&"grass": [], &"rock": []}
+	var transforms := {&"grass": [], &"rock": [], &"tree": []}
 	var y := 0
 	var clamped_density := clampf(density, 0.0, 1.0)
 	var density_percent := int(round(clamped_density * 100.0))
@@ -57,13 +64,21 @@ func setup(map: MapDef, era: int, seed_value: int = 0, density: float = 1.0) -> 
 				if clamped_density < 0.999 and ((cell_hash / 17) % 100) >= density_percent:
 					x += CELL_STEP
 					continue
-				if cell_hash % GRASS_EVERY == 0:
+				# En el bosque manda el árbol: es lo que convierte una mancha
+				# verde en un bosque que se ve desde lejos.
+				var forest := map.terrain[map.index(x, y)] == MapDef.Terrain.BOSQUE
+				if forest and cell_hash % TREE_EVERY == 0:
+					transforms[&"tree"].append(_transform(x, y, cell_hash, TREE_SCALE))
+				elif not forest and cell_hash % SCATTER_TREE_EVERY == 0:
+					# Árbol suelto, algo más pequeño que el del bosque.
+					transforms[&"tree"].append(_transform(x, y, cell_hash, TREE_SCALE * 0.85))
+				elif cell_hash % GRASS_EVERY == 0:
 					transforms[&"grass"].append(_transform(x, y, cell_hash, GRASS_SCALE))
 				elif cell_hash % ROCK_EVERY == 0:
 					transforms[&"rock"].append(_transform(x, y, cell_hash, ROCK_SCALE))
 			x += CELL_STEP
 		y += CELL_STEP
-	for kind: StringName in [&"grass", &"rock"]:
+	for kind: StringName in [&"grass", &"rock", &"tree"]:
 		var list: Array = transforms[kind]
 		if list.is_empty():
 			continue
@@ -125,7 +140,7 @@ func apply_graphics_preset(preset: int) -> void:
 
 func instance_count() -> int:
 	## Total de adornos dibujados, sumando los dos tipos.
-	return int(_instances[&"grass"]) + int(_instances[&"rock"])
+	return int(_instances[&"grass"]) + int(_instances[&"rock"]) + int(_instances[&"tree"])
 
 
 func instance_count_of(kind: StringName) -> int:
@@ -154,11 +169,21 @@ func _material(kind: StringName, era: int, preset: int = GraphicsQuality.Preset.
 	## shader: la hierba se dobla desde la base y la piedra no se mueve.
 	var material := ShaderMaterial.new()
 	material.shader = load(FOLIAGE_SHADER) as Shader
-	var base := Color(0.26, 0.40, 0.17) if kind == &"grass" else Color(0.34, 0.33, 0.30)
+	var base := Color(0.26, 0.40, 0.17)
+	if kind == &"rock":
+		base = Color(0.34, 0.33, 0.30)
+	elif kind == &"tree":
+		base = Color(0.18, 0.33, 0.16)
 	if ArtPalette.has_era(era):
 		base = base.lerp(ArtPalette.style(era)[&"primary"], 0.18)
 	material.set_shader_parameter("albedo_tint", base)
-	material.set_shader_parameter("flexibility", 0.8 if kind == &"grass" else 0.0)
+	var flexibility := 0.0
+	if kind == &"grass":
+		flexibility = 0.8
+	elif kind == &"tree":
+		# El árbol se mece poco: la copa se mueve, el tronco casi no.
+		flexibility = 0.32
+	material.set_shader_parameter("flexibility", flexibility)
 	material.set_shader_parameter("wind_strength", wind_strength_for(preset))
 	material.set_shader_parameter("wind_time", _wind_time)
 	_materials.append(material)

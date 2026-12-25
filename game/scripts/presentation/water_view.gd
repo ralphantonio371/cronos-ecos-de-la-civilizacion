@@ -13,6 +13,14 @@ const SHADER_PATH := "res://shaders/water.gdshader"
 ## pelearse con él por el mismo plano.
 const WATER_LEVEL := -0.14
 const MAX_SHORE_DISTANCE := 6
+## La lámina se subdivide por debajo de la celda de simulación. La simulación
+## sigue yendo a una celda por casilla; lo que se gana aquí es que la orilla no
+## se dibuje a escalones de celda, porque la profundidad se interpola.
+const SUBDIVISION := 2
+## Franja, en unidades de mundo, en la que el agua pasa de orilla a dentro. El
+## terreno de agua está 0,04 por debajo del nivel del agua, así que una franja
+## de 0,035 da un borde suave de menos de un cuarto de celda.
+const SHORE_BAND := 0.035
 
 ## Fuerza de la ola por preset. En Bajo el agua se queda casi quieta porque el
 ## agua animada cuesta sombreado por píxel y no aporta a la lectura del mapa.
@@ -86,55 +94,44 @@ func _build_material() -> ShaderMaterial:
 
 
 func _build_mesh(map: MapDef) -> ArrayMesh:
-	## Una sola lámina de agua para todo el mapa, con los mismos vértices
-	## compartidos que el terreno. La orilla no se dibuja como una fila de
-	## cuadrados: la cercanía a tierra y la proporción de agua se interpolan
-	## entre vértices, así que el borde del lago es una franja continua que
-	## sigue la costa. Solo se emiten las celdas que tocan agua.
+	## Una sola lámina de agua para todo el mapa, con los vértices compartidos en
+	## una rejilla más fina que la de simulación. La profundidad de cada vértice
+	## sale de la altura del terreno interpolada, así que la orilla es una curva
+	## continua y no una fila de cuadrados. Solo se emiten las celdas que tocan
+	## agua.
 	var columns := map.width + 1
 	var rows := map.height + 1
-	var vertex_count := columns * rows
-	var shore := PackedFloat32Array()
-	var weight := PackedFloat32Array()
-	shore.resize(vertex_count)
-	weight.resize(vertex_count)
-	for row: int in rows:
-		for column: int in columns:
-			var index := row * columns + column
-			var total := 0.0
-			var water := 0
-			for offset_y: int in [-1, 0]:
-				for offset_x: int in [-1, 0]:
-					var cell_x := column + offset_x
-					var cell_y := row + offset_y
-					if not map.in_bounds(cell_x, cell_y):
-						continue
-					var cell := map.index(cell_x, cell_y)
-					if map.terrain[cell] != MapDef.Terrain.AGUA:
-						continue
-					total += float(shore_distance(map, cell))
-					water += 1
-			if water == 0:
-				continue
-			shore[index] = total / float(water)
-			weight[index] = float(water) / 4.0
+	var heights := _height_field(map, columns, rows)
+	var shore := _shore_field(map, columns, rows)
+	var fine_columns := (columns - 1) * SUBDIVISION + 1
+	var fine_rows := (rows - 1) * SUBDIVISION + 1
+	var coverage := PackedFloat32Array()
+	var distance := PackedFloat32Array()
+	coverage.resize(fine_columns * fine_rows)
+	distance.resize(fine_columns * fine_rows)
+	for row: int in fine_rows:
+		for column: int in fine_columns:
+			var source := Vector2(float(column) / float(SUBDIVISION), float(row) / float(SUBDIVISION))
+			var height := _sample(heights, columns, rows, source)
+			var index := row * fine_columns + column
+			coverage[index] = clampf((WATER_LEVEL - height) / SHORE_BAND, 0.0, 1.0)
+			distance[index] = _sample(shore, columns, rows, source)
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var vertex_index := 0
 	var remap := {}
-	for row: int in map.height:
-		for column: int in map.width:
-			var corners := [
-				row * columns + column,
-				row * columns + column + 1,
-				(row + 1) * columns + column + 1,
-				(row + 1) * columns + column,
+	for row: int in fine_rows - 1:
+		for column: int in fine_columns - 1:
+			var corners: Array[int] = [
+				row * fine_columns + column,
+				row * fine_columns + column + 1,
+				(row + 1) * fine_columns + column + 1,
+				(row + 1) * fine_columns + column,
 			]
 			var touched := false
 			for corner: int in corners:
-				if weight[corner] > 0.0:
+				if coverage[corner] > 0.001:
 					touched = true
 					break
 			if not touched:
@@ -142,22 +139,21 @@ func _build_mesh(map: MapDef) -> ArrayMesh:
 			var local: Array[int] = []
 			for corner: int in corners:
 				if not remap.has(corner):
-					remap[corner] = vertex_index
-					vertex_index += 1
-				local.append(remap[corner])
-			for corner: int in corners:
-				var source: int = corner
-				var target: int = remap[source]
-				while vertices.size() <= target:
-					vertices.append(Vector3.ZERO)
+					remap[corner] = vertices.size()
+					var source_column := corner % fine_columns
+					var source_row := corner / fine_columns
+					vertices.append(
+						Vector3(
+							float(source_column) / float(SUBDIVISION),
+							WATER_LEVEL,
+							float(source_row) / float(SUBDIVISION)
+						)
+					)
 					normals.append(Vector3.UP)
-					uvs.append(Vector2.ZERO)
-				vertices[target] = Vector3(
-					float(source % columns), WATER_LEVEL, float(source / columns)
-				)
-				# UV.x son celdas hasta la orilla —dibuja espuma y color— y UV.y la
-				# proporción del vértice que es agua, que difumina el borde.
-				uvs[target] = Vector2(shore[source], weight[source])
+					# UV.x son celdas hasta la orilla —dibuja color y espuma— y
+					# UV.y la profundidad relativa, que suaviza el borde.
+					uvs.append(Vector2(distance[corner], coverage[corner]))
+				local.append(remap[corner])
 			# Mismo orden de triángulos que el terreno: si se invierte, la cara
 			# queda oculta por el descarte de caras traseras.
 			indices.append(local[0])
@@ -175,3 +171,65 @@ func _build_mesh(map: MapDef) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+func _height_field(map: MapDef, columns: int, rows: int) -> PackedFloat32Array:
+	## Altura del terreno en cada esquina de celda, con la misma media de las
+	## celdas vecinas que usa el terreno. El micro-relieve se omite a propósito:
+	## solo levanta tierra firme, así que no puede cambiar dónde llega el agua.
+	var field := PackedFloat32Array()
+	field.resize(columns * rows)
+	for row: int in rows:
+		for column: int in columns:
+			var sum := 0.0
+			var count := 0
+			for offset_y: int in [-1, 0]:
+				for offset_x: int in [-1, 0]:
+					var cell_x := column + offset_x
+					var cell_y := row + offset_y
+					if not map.in_bounds(cell_x, cell_y):
+						continue
+					var terrain_type := map.terrain[map.index(cell_x, cell_y)]
+					sum += float(TerrainView.HEIGHT_OFFSETS.get(terrain_type, 0.0))
+					count += 1
+			field[row * columns + column] = sum / float(maxi(count, 1))
+	return field
+
+
+func _shore_field(map: MapDef, columns: int, rows: int) -> PackedFloat32Array:
+	## Distancia a tierra en cada esquina de celda: cero en la costa y crece
+	## hacia dentro del agua. Es lo que decide el color y la espuma.
+	var field := PackedFloat32Array()
+	field.resize(columns * rows)
+	for row: int in rows:
+		for column: int in columns:
+			var total := 0.0
+			var water := 0
+			for offset_y: int in [-1, 0]:
+				for offset_x: int in [-1, 0]:
+					var cell_x := column + offset_x
+					var cell_y := row + offset_y
+					if not map.in_bounds(cell_x, cell_y):
+						continue
+					var cell := map.index(cell_x, cell_y)
+					if map.terrain[cell] != MapDef.Terrain.AGUA:
+						continue
+					total += float(shore_distance(map, cell))
+					water += 1
+			field[row * columns + column] = total / float(water) if water > 0 else 0.0
+	return field
+
+
+func _sample(
+	field: PackedFloat32Array, columns: int, rows: int, point: Vector2
+) -> float:
+	## Lectura bilineal del campo en coordenadas de celda.
+	var x0 := clampi(int(floor(point.x)), 0, columns - 1)
+	var y0 := clampi(int(floor(point.y)), 0, rows - 1)
+	var x1 := mini(x0 + 1, columns - 1)
+	var y1 := mini(y0 + 1, rows - 1)
+	var fx := clampf(point.x - float(x0), 0.0, 1.0)
+	var fy := clampf(point.y - float(y0), 0.0, 1.0)
+	var top := lerpf(field[y0 * columns + x0], field[y0 * columns + x1], fx)
+	var bottom := lerpf(field[y1 * columns + x0], field[y1 * columns + x1], fx)
+	return lerpf(top, bottom, fy)

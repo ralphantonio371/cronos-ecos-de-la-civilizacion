@@ -66,41 +66,65 @@ const BUILDING_SHAPES := {
 }
 
 
-static func unit_mesh(era: int, civilization: StringName = &"") -> ArrayMesh:
-	## Unidad de frente: piernas, torso, cabeza y el equipo de su era. Cada era
-	## cambia proporciones y añade un apero distinto, así que la silueta se lee
-	## sin depender del color ni del tamaño.
+## Altura relativa de cada rol sobre la de la era. La caballería es más alta
+## porque lleva caballo y el asedio porque es una máquina: son las dos siluetas
+## que más se distinguen de lejos.
+const ROLE_HEIGHT := {
+	&"civil": 0.97,
+	&"infanteria": 1.00,
+	&"arquero": 0.99,
+	&"caballeria": 1.32,
+	&"asedio": 1.60,
+}
+
+## Roles con cuerpo humano. Caballería y asedio se construyen de otra forma.
+const HUMANOID_ROLES: Array[StringName] = [&"", &"civil", &"infanteria", &"arquero"]
+
+
+static func unit_mesh(
+	era: int, civilization: StringName = &"", role: StringName = &""
+) -> ArrayMesh:
+	## Unidad de frente: cuerpo humano proporcionado —piernas con rodilla, cadera,
+	## torso que se abre en el pecho, hombros, brazos, cuello y cabeza— y el
+	## equipo que corresponde a su rol. La silueta cambia por rol, así que un
+	## arquero no se confunde con un infante ni con un jinete.
 	var safe_era := clampi(era, 1, 15)
 	var shape: Array = UNIT_SHAPES[safe_era]
-	var height := unit_height(safe_era)
-	var leg_height := height * float(shape[0])
-	var torso_width := height * float(shape[1])
-	var torso_height := height * float(shape[2])
-	var head_radius := height * float(shape[3])
+	var base_height := unit_height(safe_era)
+	var leg_height := base_height * float(shape[0])
+	var torso_width := base_height * float(shape[1])
+	var torso_height := base_height * float(shape[2])
+	## La cabeza de una persona mide más o menos una séptima parte de su altura.
+	## El valor de la tabla es el diámetro, no el radio.
+	var head_radius := base_height * float(shape[3]) * 0.42
 	var gear: Array = shape[4]
+	var safe_role := normalize_role(role)
+	var target_height := base_height
+	if ROLE_HEIGHT.has(safe_role):
+		target_height = base_height * float(ROLE_HEIGHT[safe_role])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var leg := BoxMesh.new()
-	leg.size = Vector3(torso_width * 0.30, leg_height, torso_width * 0.30)
-	_append(st, leg, Transform3D(Basis(), Vector3(-torso_width * 0.22, leg_height * 0.5, 0.0)))
-	_append(st, leg, Transform3D(Basis(), Vector3(torso_width * 0.22, leg_height * 0.5, 0.0)))
-	var torso := BoxMesh.new()
-	torso.size = Vector3(torso_width, torso_height, torso_width * 0.62)
-	_append(
-		st,
-		torso,
-		Transform3D(Basis(), Vector3(0.0, leg_height + torso_height * 0.5, 0.0))
-	)
-	var head := SphereMesh.new()
-	head.radius = head_radius
-	head.height = head_radius * 2.2
-	head.radial_segments = 8
-	head.rings = 4
-	var head_y := leg_height + torso_height + head_radius * 0.9
-	_append(st, head, Transform3D(Basis(), Vector3(0.0, head_y, 0.0)))
-	for item: StringName in gear:
-		_add_unit_gear(st, item, height, torso_width, leg_height, torso_height, head_radius, head_y)
-	if civilization != &"":
+	var is_humanoid := safe_role in HUMANOID_ROLES
+	var head_y := 0.0
+	if is_humanoid:
+		head_y = _add_body(
+			st, base_height, torso_width, leg_height, torso_height, head_radius
+		)
+		if safe_role == &"":
+			for item: StringName in gear:
+				_add_unit_gear(
+					st, item, base_height, torso_width, leg_height, torso_height, head_radius, head_y
+				)
+		else:
+			_add_role_gear(
+				st, safe_role, base_height, torso_width, leg_height, torso_height, head_radius, head_y
+			)
+	elif safe_role == &"caballeria":
+		_add_cavalry(st, base_height, torso_width)
+	else:
+		_add_siege(st, base_height)
+		return _scale_to_height(st, target_height)
+	if civilization != &"" and is_humanoid:
 		## Emblema de la civilización sobre el pecho: una placa de tamaño propio
 		## que hace que dos civilizaciones no compartan la misma geometría.
 		var emblem := BoxMesh.new()
@@ -112,39 +136,420 @@ static func unit_mesh(era: int, civilization: StringName = &"") -> ArrayMesh:
 			st,
 			emblem,
 			Transform3D(
-				Basis(),
-				Vector3(0.0, leg_height + torso_height * 0.72, torso_width * 0.33)
+				Basis(), Vector3(0.0, leg_height + torso_height * 0.72, torso_width * 0.42)
 			)
 		)
 		## Remaches del hombro: la cantidad sale de la civilización, así que dos
 		## civilizaciones tampoco comparten el número de piezas de la unidad.
 		for stud: int in seed_value % 3:
 			var rivet := BoxMesh.new()
-			rivet.size = Vector3(0.045, 0.045, 0.045)
+			rivet.size = Vector3(0.035, 0.035, 0.035)
 			_append(
 				st,
 				rivet,
 				Transform3D(
 					Basis(),
 					Vector3(
-						-torso_width * 0.30 + 0.09 * float(stud),
-						leg_height + torso_height * 0.90,
-						torso_width * 0.20
+						-torso_width * 0.45 + 0.08 * float(stud),
+						leg_height + torso_height * 0.96,
+						torso_width * 0.10
 					)
 				)
 			)
-	## La altura final se fija a la de la era: el equipo cambia la forma, no el
+	## La altura final se fija a la del rol: el equipo cambia la forma, no el
 	## tamaño con el que la unidad se planta en el mapa.
-	return _scale_to_height(st, height)
+	return _scale_to_height(st, target_height)
 
 
-static func unit_mesh_lod(era: int, level: int, civilization: StringName = &"") -> ArrayMesh:
+## Nombre de rol válido a partir de una categoría de datos. Lo que no se
+## reconoce se queda sin rol, que es el modelo genérico de la era.
+static func normalize_role(role: StringName) -> StringName:
+	if ROLE_HEIGHT.has(role):
+		return role
+	return &""
+
+
+static func _limb(
+	st: SurfaceTool,
+	from: Vector3,
+	to: Vector3,
+	radius_top: float,
+	radius_bottom: float,
+	segments: int = 6
+) -> void:
+	## Miembro entre dos puntos: un cilindro orientado y escalado a la distancia
+	## real. Sin esto el cuerpo solo puede ser bloques rectangulares.
+	var delta := to - from
+	var length := delta.length()
+	if length <= 0.0001:
+		return
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius_top
+	cylinder.bottom_radius = radius_bottom
+	cylinder.height = length
+	cylinder.radial_segments = segments
+	cylinder.rings = 1
+	var direction := delta / length
+	var basis := Basis()
+	if absf(direction.dot(Vector3.UP)) < 0.9999:
+		var axis := Vector3.UP.cross(direction).normalized()
+		basis = Basis(axis, acos(clampf(Vector3.UP.dot(direction), -1.0, 1.0)))
+	elif direction.y < 0.0:
+		basis = Basis(Vector3.RIGHT, PI)
+	_append(st, cylinder, Transform3D(basis, (from + to) * 0.5))
+
+
+static func _add_body(
+	st: SurfaceTool,
+	height: float,
+	torso_width: float,
+	leg_height: float,
+	torso_height: float,
+	head_radius: float
+) -> float:
+	## Cuerpo humano de siete cabezas y media: piernas con muslo, rodilla y pie,
+	## cadera, torso que se abre del talle al pecho, hombros, brazos con codo,
+	## cuello y cabeza. Devuelve la altura del centro de la cabeza, que es donde
+	## se anclan cascos, sombreros y crestas.
+	var hip_y := leg_height
+	var shoulder_y := leg_height + torso_height
+	var half := torso_width * 0.5
+	for side: float in [-1.0, 1.0]:
+		var hip := Vector3(half * 0.42 * side, hip_y * 0.98, 0.0)
+		var knee := Vector3(half * 0.48 * side, hip_y * 0.52, height * 0.012)
+		var ankle := Vector3(half * 0.46 * side, height * 0.048, 0.0)
+		_limb(st, hip, knee, torso_width * 0.15, torso_width * 0.11)
+		_limb(st, knee, ankle, torso_width * 0.11, torso_width * 0.08)
+		var foot := BoxMesh.new()
+		foot.size = Vector3(torso_width * 0.30, height * 0.048, height * 0.11)
+		_append(
+			st,
+			foot,
+			Transform3D(Basis(), Vector3(ankle.x, height * 0.024, height * 0.035))
+		)
+	## Cadera y torso: dos tramos, más ancho el pecho que la cintura.
+	_limb(
+		st,
+		Vector3(0.0, hip_y * 0.92, 0.0),
+		Vector3(0.0, hip_y * 1.10, 0.0),
+		torso_width * 0.30,
+		torso_width * 0.34,
+		8
+	)
+	_limb(
+		st,
+		Vector3(0.0, hip_y * 1.05, 0.0),
+		Vector3(0.0, shoulder_y - torso_height * 0.06, 0.0),
+		torso_width * 0.46,
+		torso_width * 0.29,
+		8
+	)
+	## Hombros y brazos, con codo: la pose es relajada, no en cruz.
+	_limb(
+		st,
+		Vector3(-half * 0.90, shoulder_y - torso_height * 0.14, 0.0),
+		Vector3(half * 0.90, shoulder_y - torso_height * 0.14, 0.0),
+		torso_width * 0.14,
+		torso_width * 0.14,
+		8
+	)
+	for side: float in [-1.0, 1.0]:
+		var shoulder := Vector3(half * 0.86 * side, shoulder_y - torso_height * 0.14, 0.0)
+		var elbow := Vector3(half * 1.00 * side, shoulder_y - torso_height * 0.62, height * 0.02)
+		var hand := Vector3(half * 0.98 * side, shoulder_y - torso_height * 1.05, height * 0.03)
+		_limb(st, shoulder, elbow, torso_width * 0.13, torso_width * 0.10)
+		_limb(st, elbow, hand, torso_width * 0.10, torso_width * 0.08)
+	## Cuello y cabeza.
+	var neck_top := shoulder_y + height * 0.022
+	_limb(
+		st,
+		Vector3(0.0, shoulder_y - torso_height * 0.04, 0.0),
+		Vector3(0.0, neck_top, 0.0),
+		head_radius * 0.52,
+		head_radius * 0.64,
+		6
+	)
+	var head := SphereMesh.new()
+	head.radius = head_radius
+	head.height = head_radius * 2.05
+	head.radial_segments = 10
+	head.rings = 6
+	_append(st, head, Transform3D(Basis(), Vector3(0.0, neck_top + head_radius * 0.95, 0.0)))
+	return neck_top + head_radius * 0.95
+
+
+static func _add_role_gear(
+	st: SurfaceTool,
+	role: StringName,
+	height: float,
+	torso_width: float,
+	leg_height: float,
+	torso_height: float,
+	head_radius: float,
+	head_y: float
+) -> void:
+	## Equipo del rol. Cada rol lleva algo que sobresale del cuerpo en una
+	## dirección distinta, que es lo que hace legible la silueta.
+	var chest_y := leg_height + torso_height * 0.62
+	var reach := torso_width * 0.95
+	match role:
+		&"civil":
+			## Azada al hombro y saco a la espalda: se lee como trabajador.
+			_limb(
+				st,
+				Vector3(reach * 0.55, leg_height * 0.55, 0.0),
+				Vector3(reach * 0.72, height * 0.98, 0.0),
+				0.018,
+				0.022,
+				6
+			)
+			var blade := BoxMesh.new()
+			blade.size = Vector3(torso_width * 0.26, height * 0.05, torso_width * 0.10)
+			_append(
+				st,
+				blade,
+				Transform3D(Basis(), Vector3(reach * 0.72, height * 0.99, 0.0))
+			)
+			var sack := SphereMesh.new()
+			sack.radius = torso_width * 0.26
+			sack.height = torso_width * 0.44
+			sack.radial_segments = 8
+			sack.rings = 4
+			_append(
+				st,
+				sack,
+				Transform3D(Basis(), Vector3(0.0, leg_height * 0.92, -torso_width * 0.42))
+			)
+		&"infanteria":
+			## Escudo redondo al brazo izquierdo y espada en alto a la derecha.
+			var shield := CylinderMesh.new()
+			shield.top_radius = height * 0.15
+			shield.bottom_radius = height * 0.15
+			shield.height = 0.045
+			shield.radial_segments = 14
+			_append(
+				st,
+				shield,
+				Transform3D(
+					Basis(Vector3.FORWARD, deg_to_rad(90.0)),
+					Vector3(-torso_width * 0.62, chest_y, height * 0.02)
+				)
+			)
+			_limb(
+				st,
+				Vector3(reach * 0.62, chest_y - torso_height * 0.12, height * 0.03),
+				Vector3(reach * 0.78, chest_y + torso_height * 0.50, height * 0.06),
+				0.010,
+				0.014,
+				6
+			)
+			var guard := BoxMesh.new()
+			guard.size = Vector3(torso_width * 0.34, 0.022, 0.03)
+			_append(
+				st,
+				guard,
+				Transform3D(
+					Basis(),
+					Vector3(reach * 0.66, chest_y - torso_height * 0.08, height * 0.03)
+				)
+			)
+		&"arquero":
+			## Arco de tres tramos delante y carcaj con flechas a la espalda.
+			var bow_bottom := Vector3(reach * 0.70, chest_y - height * 0.16, height * 0.10)
+			var bow_mid := Vector3(reach * 0.92, chest_y, height * 0.16)
+			var bow_top := Vector3(reach * 0.70, chest_y + height * 0.16, height * 0.10)
+			_limb(st, bow_bottom, bow_mid, 0.012, 0.012, 5)
+			_limb(st, bow_mid, bow_top, 0.012, 0.012, 5)
+			_limb(
+				st,
+				bow_bottom,
+				bow_top,
+				0.004,
+				0.004,
+				3
+			)
+			_limb(
+				st,
+				Vector3(-torso_width * 0.30, chest_y - torso_height * 0.10, -torso_width * 0.34),
+				Vector3(-torso_width * 0.46, chest_y + torso_height * 0.42, -torso_width * 0.48),
+				torso_width * 0.12,
+				torso_width * 0.14,
+				6
+			)
+			for arrow: int in 3:
+				var offset := float(arrow) * torso_width * 0.06
+				_limb(
+					st,
+					Vector3(
+						-torso_width * 0.46 + offset,
+						chest_y + torso_height * 0.44,
+						-torso_width * 0.48
+					),
+					Vector3(
+						-torso_width * 0.46 + offset,
+						chest_y + torso_height * 0.78,
+						-torso_width * 0.48
+					),
+					0.007,
+					0.007,
+					4
+				)
+		&"caballeria":
+			## Lanza larga en la mano derecha, que sobresale por delante.
+			_limb(
+				st,
+				Vector3(reach * 0.55, chest_y - height * 0.30, -height * 0.16),
+				Vector3(reach * 0.55, chest_y + height * 0.18, height * 0.62),
+				0.014,
+				0.018,
+				6
+			)
+		_:
+			## Sin rol reconocido no se añade equipo: manda el de la era.
+			var unused := head_radius + head_y
+			unused += 0.0
+
+
+static func _add_cavalry(st: SurfaceTool, height: float, torso_width: float) -> void:
+	## Jinete a caballo. El caballo es un cuerpo alargado sobre cuatro patas, con
+	## cuello, cabeza y cola, y el jinete va montado encima.
+	var length := height * 1.24
+	# El lomo sube y el cuerpo engorda: con el lomo bajo y las patas largas el
+	# caballo se leía como un animal zancudo y no como un caballo.
+	var body_y := height * 0.56
+	var radius := height * 0.16
+	_limb(
+		st,
+		Vector3(0.0, body_y, -length * 0.42),
+		Vector3(0.0, body_y + height * 0.02, length * 0.40),
+		radius * 0.92,
+		radius,
+		8
+	)
+	for side: float in [-1.0, 1.0]:
+		for front: float in [-1.0, 1.0]:
+			var hip := Vector3(
+				radius * 0.62 * side, body_y - radius * 0.20, length * 0.30 * front
+			)
+			var hoof := Vector3(
+				radius * 0.72 * side, 0.0, length * (0.30 * front + 0.04 * front)
+			)
+			_limb(st, hip, hoof, height * 0.052, height * 0.036, 6)
+	## Cuello y cabeza.
+	var neck_base := Vector3(0.0, body_y + height * 0.05, length * 0.38)
+	var neck_top := Vector3(0.0, body_y + height * 0.30, length * 0.52)
+	_limb(st, neck_base, neck_top, height * 0.085, height * 0.11, 8)
+	_limb(
+		st,
+		neck_top,
+		Vector3(0.0, body_y + height * 0.25, length * 0.68),
+		height * 0.055,
+		height * 0.075,
+		6
+	)
+	## Cola.
+	_limb(
+		st,
+		Vector3(0.0, body_y + height * 0.02, -length * 0.42),
+		Vector3(0.0, body_y - height * 0.22, -length * 0.54),
+		height * 0.035,
+		height * 0.018,
+		5
+	)
+	## Jinete: cuerpo humano más pequeño montado sobre el lomo. Se hunde en el
+	## caballo hasta la cadera, así que las piernas quedan a los lados del lomo y
+	## se lee como alguien montado, no como alguien de pie sobre el animal.
+	var rider_height := height * 0.58
+	var rider_width := torso_width * 0.86
+	var rider := SurfaceTool.new()
+	rider.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_body(
+		rider,
+		rider_height,
+		rider_width,
+		rider_height * 0.44,
+		rider_height * 0.36,
+		rider_height * 0.075
+	)
+	var rider_mesh := rider.commit()
+	_append(
+		st,
+		rider_mesh,
+		Transform3D(
+			Basis(),
+			Vector3(0.0, body_y + radius - rider_height * 0.44, -length * 0.02)
+		)
+	)
+
+
+static func _add_siege(st: SurfaceTool, height: float) -> void:
+	## Máquina de asedio: bastidor con ruedas, montantes y brazo de lanzar con
+	## contrapeso. No hay figura humana, así que la silueta no se parece a nada
+	## de lo anterior.
+	var deck_y := height * 0.20
+	var deck := BoxMesh.new()
+	deck.size = Vector3(height * 1.10, height * 0.09, height * 0.55)
+	_append(st, deck, Transform3D(Basis(), Vector3(0.0, deck_y, 0.0)))
+	for side: float in [-1.0, 1.0]:
+		for front: float in [-1.0, 1.0]:
+			var wheel := CylinderMesh.new()
+			wheel.top_radius = height * 0.13
+			wheel.bottom_radius = height * 0.13
+			wheel.height = height * 0.07
+			wheel.radial_segments = 12
+			_append(
+				st,
+				wheel,
+				Transform3D(
+					Basis(Vector3.BACK, deg_to_rad(90.0)),
+					Vector3(height * 0.56 * side, height * 0.13, height * 0.22 * front)
+				)
+			)
+		## Montantes del bastidor.
+		_limb(
+			st,
+			Vector3(height * 0.14 * side, deck_y, 0.0),
+			Vector3(height * 0.09 * side, height * 0.62, 0.0),
+			height * 0.030,
+			height * 0.038,
+			6
+		)
+	## Brazo de lanzar, inclinado, con cuchara en la punta y contrapeso detrás.
+	_limb(
+		st,
+		Vector3(0.0, height * 0.58, -height * 0.34),
+		Vector3(0.0, height * 1.28, height * 0.30),
+		height * 0.034,
+		height * 0.042,
+		6
+	)
+	var cup := BoxMesh.new()
+	cup.size = Vector3(height * 0.22, height * 0.10, height * 0.14)
+	_append(st, cup, Transform3D(Basis(), Vector3(0.0, height * 1.30, height * 0.32)))
+	var weight := BoxMesh.new()
+	weight.size = Vector3(height * 0.24, height * 0.20, height * 0.18)
+	_append(
+		st,
+		weight,
+		Transform3D(Basis(), Vector3(0.0, height * 0.50, -height * 0.40))
+	)
+
+
+static func unit_mesh_lod(
+	era: int, level: int, civilization: StringName = &"", role: StringName = &""
+) -> ArrayMesh:
 	## Modelo de unidad con menos detalle para las distancias largas. El nivel 1
 	## une las piernas y quita el equipo menudo; el nivel 2 deja solo el volumen
 	## del cuerpo y la cabeza. La altura es la misma en los tres niveles.
+	var safe_role := normalize_role(role)
+	if safe_role == &"caballeria" or safe_role == &"asedio":
+		## En estas dos el modelo ES la silueta —caballo y máquina—, así que
+		## simplificarlo a un bloque cambiaría lo que se lee a lo lejos. Se
+		## mantiene entero en todos los niveles de detalle.
+		return unit_mesh(era, civilization, safe_role)
 	var safe_level := clampi(level, 0, UNIT_LOD_LEVELS - 1)
 	if safe_level == 0:
-		return unit_mesh(era, civilization)
+		return unit_mesh(era, civilization, safe_role)
 	var safe_era := clampi(era, 1, 15)
 	var shape: Array = UNIT_SHAPES[safe_era]
 	var height := unit_height(safe_era)
@@ -186,7 +591,10 @@ static func unit_mesh_lod(era: int, level: int, civilization: StringName = &"") 
 			head_box,
 			Transform3D(Basis(), Vector3(0.0, leg_height + torso_height + head_radius * 0.9, 0.0))
 		)
-	return _scale_to_height(st, height)
+	var target := height
+	if ROLE_HEIGHT.has(safe_role):
+		target = height * float(ROLE_HEIGHT[safe_role])
+	return _scale_to_height(st, target)
 
 
 static func building_mesh_lod(era: int, level: int) -> ArrayMesh:
@@ -626,34 +1034,72 @@ static func resource_mesh(kind: StringName) -> ArrayMesh:
 
 
 static func scenery_mesh(kind: StringName) -> ArrayMesh:
-	## Decoración pequeña del terreno. Son mallas mínimas porque se dibujan por
-	## miles con MultiMesh: hierba en matas y piedras sueltas.
+	## Decoración del terreno. Son mallas mínimas porque se dibujan por miles con
+	## MultiMesh, pero con forma: la hierba son hojas afiladas que se abren desde
+	## la base y el árbol tiene tronco y copa de tres pisos, no un palo.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if kind == &"grass":
-		for blade: int in 3:
-			var box := BoxMesh.new()
-			box.size = Vector3(0.035, 0.32, 0.035)
-			var lean := Basis(Vector3.BACK, deg_to_rad(-14.0 + 14.0 * float(blade)))
-			_append(
-				st,
-				box,
-				Transform3D(
-					lean,
-					Vector3(-0.05 + 0.05 * float(blade), 0.16, 0.02 * float(blade))
+	match kind:
+		&"grass":
+			## Cinco hojas que salen del mismo punto y se abren en abanico. Cada
+			## hoja es un cilindro que se afila hasta casi nada en la punta.
+			for blade: int in 6:
+				var angle := TAU * float(blade) / 6.0
+				var lean := 0.18 + 0.05 * float(blade % 2)
+				var base := Vector3(cos(angle) * 0.012, 0.0, sin(angle) * 0.012)
+				var tip := Vector3(
+					cos(angle) * lean, 0.28 - 0.03 * float(blade % 3), sin(angle) * lean
 				)
-			)
-	else:
-		var rock := SphereMesh.new()
-		rock.radius = 0.20
-		rock.height = 0.26
-		rock.radial_segments = 6
-		rock.rings = 3
-		_append(st, rock, Transform3D(Basis(), Vector3(0.0, 0.09, 0.0)))
+				_limb(st, base, tip, 0.003, 0.021, 4)
+		&"tree":
+			## Tronco que se afina y copa de tres conos decrecientes: se lee como
+			## árbol a cualquier distancia y proyecta sombra de árbol.
+			_limb(st, Vector3.ZERO, Vector3(0.0, 1.15, 0.0), 0.045, 0.085, 6)
+			for layer: int in 3:
+				var radius := 0.52 - 0.11 * float(layer)
+				var cone := CylinderMesh.new()
+				cone.top_radius = 0.0
+				cone.bottom_radius = radius
+				cone.height = 0.62
+				cone.radial_segments = 8
+				_append(
+					st,
+					cone,
+					Transform3D(Basis(), Vector3(0.0, 0.95 + 0.34 * float(layer), 0.0))
+				)
+			var skirt := CylinderMesh.new()
+			skirt.top_radius = 0.34
+			skirt.bottom_radius = 0.16
+			skirt.height = 0.22
+			skirt.radial_segments = 8
+			_append(st, skirt, Transform3D(Basis(), Vector3(0.0, 0.86, 0.0)))
+		&"rock":
+			## Piedra achatada y algo irregular: dos esferas aplastadas.
+			var rock := SphereMesh.new()
+			rock.radius = 0.20
+			rock.height = 0.26
+			rock.radial_segments = 7
+			rock.rings = 4
+			_append(st, rock, Transform3D(Basis(), Vector3(0.0, 0.09, 0.0)))
+			var chip := SphereMesh.new()
+			chip.radius = 0.11
+			chip.height = 0.14
+			chip.radial_segments = 6
+			chip.rings = 3
+			_append(st, chip, Transform3D(Basis(), Vector3(0.16, 0.05, 0.08)))
+		_:
+			var pebble := SphereMesh.new()
+			pebble.radius = 0.16
+			pebble.height = 0.20
+			pebble.radial_segments = 6
+			pebble.rings = 3
+			_append(st, pebble, Transform3D(Basis(), Vector3(0.0, 0.07, 0.0)))
 	return st.commit()
 
 
-static func material(era: int, civilization: StringName, building: bool = false) -> StandardMaterial3D:
+static func material(
+	era: int, civilization: StringName, building: bool = false, wear: float = 0.0
+) -> StandardMaterial3D:
 	## Material real con los valores de la paleta: color de unidad o edificio,
 	## metal y rugosidad de la era, y una textura procedural como albedo.
 	var style := ArtPalette.style(era)
@@ -678,6 +1124,15 @@ static func material(era: int, civilization: StringName, building: bool = false)
 	result.ao_texture = maps[&"ao"] as Texture2D
 	result.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	result.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	## Desgaste por instancia: cada unidad sale con su propio grado de suciedad,
+	## sacado de un hash estable de su identificador. Sin esto todas las unidades
+	## de un mismo bando son clones exactos y el ejército se lee como un patrón.
+	if wear > 0.0:
+		var amount := clampf(wear, 0.0, 1.0)
+		var dirt := Color(0.40, 0.36, 0.30)
+		result.albedo_color = result.albedo_color.lerp(dirt, 0.24 * amount)
+		result.roughness = clampf(result.roughness + 0.18 * amount, 0.0, 1.0)
+		result.metallic = clampf(result.metallic * (1.0 - 0.25 * amount), 0.0, 1.0)
 	return result
 
 

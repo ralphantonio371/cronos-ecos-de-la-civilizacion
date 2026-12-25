@@ -288,3 +288,96 @@ arquitectónicas`.
   agua se lee como agua, no como un charco de plástico, pero no es agua de mar con rompientes.
 - La vegetación es escasa y los árboles salen finos: la densidad por preset es la que ya estaba y la geometría
   del adorno no se ha tocado en este paso, solo el material y el viento.
+
+## S6 — Unidades y edificios con figura humana
+
+Hasta aquí la unidad era una cápsula y la decoración no tenía árboles. Este paso cambia las dos cosas y
+remata la costa que quedaba a cuadros en S5.
+
+### Qué se hizo
+
+- **Figura humana por extremidades.** `ModelLibrary.unit_mesh(era, civilización, rol)` deja de devolver una
+  cápsula: monta tronco, cadera, dos brazos, dos piernas y cabeza con radios y alturas propios, y añade el
+  equipo de cada rol. Un civil va con hatillo, el infante con lanza y escudo, el arquero con arco y carcaj, el
+  jinete va montado y la máquina de asedio es un armazón con ruedas y brazo. Las alturas por rol están
+  declaradas en `ROLE_HEIGHT`: civil 0,97, infantería 1,00, arquero 0,99, caballería 1,32 y asedio 1,60.
+- **Rol conectado de punta a punta.** `UnitsView` saca el rol de la categoría de la unidad en los datos
+  (`GameData.unit(type_id).category`) y se lo pasa a `UnitView.apply_era_style`, que lo mete en la clave de
+  reconstrucción y en los tres niveles de detalle. Un rol desconocido se normaliza al modelo genérico con
+  `ModelLibrary.normalize_role`, así que ningún dato raro deja la unidad sin malla.
+- **Desgaste por instancia.** `ModelLibrary.material(..., wear)` mezcla el albedo hacia un tono de suciedad,
+  sube la rugosidad y baja el metal. El grado sale del identificador de la entidad
+  (`UnitView.wear_factor()`), así que la misma unidad siempre sale igual de sucia y dos unidades distintas casi
+  nunca coinciden. Medido: el color baja de 0,585 a 0,541 del limpio al gastado y la rugosidad sube de 0,75 a
+  0,93.
+- **Sombra de contacto.** Cada unidad lleva una mancha radial oscura pegada al suelo, sin sombreado y sin
+  proyectar sombra propia, que la asienta sobre el terreno en vez de dejarla flotando.
+- **Árboles de verdad.** `ModelLibrary.scenery_mesh` reescribe las tres piezas de decoración: mata de hierba de
+  seis briznas afiladas, piedra de dos esferas achatadas y abeto de tronco con tres conos y faldón.
+  `SceneryField` añade una tercera capa de instancias: árbol denso en bosque (uno de cada dos árboles
+  candidatos) y árbol suelto y algo más pequeño en pradera. La decoración se sigue dibujando en tres llamadas
+  como mucho (hierba, piedra y árbol), y en un mapa de 32×32 salen 83 adornos: 45 matas, 21 piedras y 17
+  árboles.
+- **Costa interpolada.** `WaterView` subdivide la rejilla del agua al doble de resolución y calcula la
+  cobertura de agua interpolando la altura del terreno entre esquinas, en vez de decidir celda a celda. El
+  shader de agua pinta una orla de espuma sobre esa cobertura. La costa deja de avanzar a escalones y pasa a
+  ser una cuesta continua con una línea de espuma suave.
+
+### Evidencia visual
+
+```bash
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=agua --nombre=s6_agua
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=vegetacion --nombre=s6_vegetacion
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=unidades --nombre=s6_unidades
+xvfb-run -a godot --path game --rendering-driver opengl3 \
+  --script res://scripts/tools/capture_graphics.gd -- --caso=decoracion --nombre=s6_decoracion
+```
+
+Medidas de las cuatro tomas (brillo medio y desviación sobre 14400 muestras):
+
+| Toma | Brillo medio | Desviación | Qué enseña |
+| --- | --- | --- | --- |
+| `s6_agua.png` | 0,3812 | 0,1039 | Costa continua con orla de espuma, sin escalones |
+| `s6_vegetacion.png` | 0,3944 | 0,0999 | Árboles en el bosque y sueltos en la pradera, hierba y piedras |
+| `s6_unidades.png` | 0,5053 | 0,0899 | Los cinco roles en fila: civil, infantería, arquero, caballería y asedio |
+| `s6_decoracion.png` | 0,4965 | 0,0848 | Las tres piezas de decoración de cerca, con su sombra |
+
+### Pruebas
+
+`game/tests/test_models.gd` gana tres bloques. El de roles comprueba que los cinco roles tienen geometría, que
+el civil y el infante no comparten malla, que el jinete ocupa más de tres veces el fondo de un civil, que el
+asedio es más del doble de ancho y más alto que un civil, que dos roles cualesquiera se quedan por debajo de
+0,8 de solape de silueta —el peor medido es 0,644 entre infantería y arquero— y que `normalize_role` respeta
+los roles reales y manda los inventados al modelo genérico. El de desgaste comprueba que el material gastado
+es más oscuro y más mate que el limpio, que el desgaste intermedio queda entre los dos, que fuera de rango se
+recorta y que el mismo desgaste da siempre el mismo color. El de sombra de contacto comprueba que la mancha
+existe, que va pegada al suelo, que no proyecta sombra, que es un material sin sombreado con mezcla alfa y
+degradado radial, y que el desgaste de una unidad no cambia entre cuadros mientras que cinco unidades
+distintas dan desgastes distintos. La prueba de decoración sube su límite de dos a tres llamadas de dibujo con
+el motivo escrito al lado y comprueba que el total de adornos suma los tres tipos.
+
+`game/scripts/tools/audit_silhouette.gd` audita ahora también los roles en dos eras distintas. Números reales:
+peor solape de roles 0,623 en la era 5 y 0,661 en la 12, ambos entre infantería y arquero, con límite 0,80.
+Las auditorías que ya había siguen dentro: peor solape de unidad entre eras 0,898 y de edificio 0,866, con
+límite 0,90.
+
+Suite completa: **2234 comprobaciones, 0 fallos, 101739 ms**. Arquitectura: `OK — sin violaciones
+arquitectónicas`. Auditoría de siluetas: `OK`.
+
+### Lo que queda corto, dicho claro
+
+- La animación sigue siendo balanceo, inclinación y vaivén de brazos calculados del tick. No hay ciclo de
+  paso por pierna, así que en una caminata larga los pies pueden deslizar sobre el suelo. Lo que hay es
+  determinista y se ve vivo, pero no es una caminata articulada.
+- Los árboles son coníferas de tres conos: a distancia de mapa se leen bien y de cerca se nota que son
+  geométricos. Bajo la copa, la oclusión ambiental del entorno oscurece bastante el suelo; es sombra
+  coherente, no un fallo, pero es más dura de lo que sería en un juego con sombras suaves.
+- La costa ya no está escalonada, pero la forma del lago sigue siendo la del mapa de simulación: el agua no
+  puede invadir una celda que la simulación marca como tierra. El borde es suave dentro de esa forma, no una
+  costa esculpida a mano.
+- No hay medida de rendimiento en GPU: en este entorno no hay tarjeta gráfica, así que el coste de la tercera
+  capa de decoración y de la malla de agua subdividida está justificado por construcción, no medido con
+  números de fotogramas.
