@@ -22,13 +22,15 @@ var _light: DirectionalLight3D
 var _environment: Environment
 var _era: int = 1
 var _last_tick: int = -1
+var _graphics_preset: int = GraphicsQuality.Preset.HIGH
 
 
-func setup(light: DirectionalLight3D, environment: Environment, era: int) -> void:
+func setup(light: DirectionalLight3D, environment: Environment, era: int, preset: int = GraphicsQuality.Preset.HIGH) -> void:
 	_light = light
 	_environment = environment
 	_era = era if ArtPalette.has_era(era) else 1
 	_last_tick = -1
+	_graphics_preset = clampi(preset, GraphicsQuality.Preset.LOW, GraphicsQuality.Preset.ULTRA)
 	apply(0)
 
 
@@ -40,7 +42,9 @@ func set_era(era: int) -> void:
 	if ArtPalette.has_era(era):
 		_era = era
 
-
+func set_graphics_preset(preset: int) -> void:
+	_graphics_preset = clampi(preset, GraphicsQuality.Preset.LOW, GraphicsQuality.Preset.ULTRA)
+	
 func update_from_tick(tick: int) -> void:
 	## Punto de entrada del bucle de presentación. Repetir el mismo tick no
 	## vuelve a tocar los nodos, y un tick menor reconstruye el estado igual.
@@ -61,9 +65,11 @@ func apply(tick: int) -> void:
 			0.0
 		)
 	if _environment != null:
-		_environment.fog_enabled = true
-		_environment.fog_density = float(weather[&"fog_density"])
-		_environment.fog_light_color = weather[&"fog_color"]
+		var fog_active := _graphics_preset >= GraphicsQuality.Preset.MEDIUM
+		_environment.fog_enabled = fog_active
+		if fog_active:
+			_environment.fog_density = float(weather[&"fog_density"])
+			_environment.fog_light_color = weather[&"fog_color"]
 		_environment.ambient_light_energy = float(weather[&"ambient_energy"])
 
 
