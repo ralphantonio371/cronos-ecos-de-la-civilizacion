@@ -32,18 +32,22 @@ func build(map: MapDef) -> void:
 	mesh_instance.mesh = _build_mesh(map)
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	material.roughness = 0.92
+	material.metallic = 0.0
 	mesh_instance.material_override = material
+	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mesh_instance)
 
 
 func _build_mesh(map: MapDef) -> ArrayMesh:
 	var vertex_count := map.cell_count() * 4
 	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
 	vertices.resize(vertex_count)
+	normals.resize(vertex_count)
 	colors.resize(vertex_count)
 	indices.resize(map.cell_count() * 6)
 
@@ -67,6 +71,7 @@ func _build_mesh(map: MapDef) -> ArrayMesh:
 		vertices[vertex_index + 2] = Vector3(x + cell_size, height, z + cell_size)
 		vertices[vertex_index + 3] = Vector3(x, height, z + cell_size)
 		for offset: int in range(4):
+			normals[vertex_index + offset] = Vector3.UP
 			colors[vertex_index + offset] = color
 		indices[index_index + 0] = vertex_index + 0
 		indices[index_index + 1] = vertex_index + 1
@@ -80,6 +85,7 @@ func _build_mesh(map: MapDef) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
