@@ -20,6 +20,7 @@ var fog_view: FogView
 var weather: WeatherView
 var audio: AudioDirector
 var units_view: UnitsView
+var battle_effects: BattleEffects
 var rts_camera: RtsCamera
 var hud: GameHud
 var era_panel: EraPanel
@@ -224,6 +225,13 @@ func _build_views() -> void:
 	units_view.human_player = human_player
 	add_child(units_view)
 
+	# Efectos de batalla: leen el estado y dibujan polvo, flechas, fuego, humo y
+	# las huellas del suelo. No escriben nada en la simulación (paso S8 de la
+	# fase 14); el registro que decide qué se ve va por dentro.
+	battle_effects = BattleEffects.new()
+	add_child(battle_effects)
+	battle_effects.setup(state, gfx_preset)
+
 	fog_view = FogView.new()
 	add_child(fog_view)
 	fog_view.setup(map, human_player)
@@ -282,6 +290,8 @@ func _process(delta: float) -> void:
 	if state == null:
 		return
 	units_view.sync(state, delta)
+	if battle_effects != null:
+		battle_effects.update_from_state(state, delta)
 	if fog_view != null:
 		fog_view.update_from(state)
 	if water_view != null:

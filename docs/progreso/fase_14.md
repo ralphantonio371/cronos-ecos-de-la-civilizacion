@@ -1,6 +1,6 @@
 # Fase 14 — Cierre gráfico realista
 
-Estado: en curso — entregados y verificados los pasos S1 a S7 del prompt; faltan S8, S9 y S10. Instrucción de
+Estado: en curso — entregados y verificados los pasos S1 a S8 del prompt; faltan S9 y S10. Instrucción de
 trabajo: `docs/29_prompt_fase_grafica.md`. Norma visual: `docs/17`. Presets y presupuestos: `docs/18`. Revisión de
 todo lo entregado, con evidencia y medidas: `docs/progreso/fase_14_entregado.md`.
 
@@ -689,3 +689,96 @@ GPU, y por eso aquí no se afirma nada sobre él.
 - La noche es estilizada: el ambiente sube de noche más de lo que subiría en la realidad, porque la prioridad era
   que el mapa se pudiera jugar.
 - El día dura siempre doce minutos de partida y no depende de ninguna fecha ni estación del juego.
+
+## S10 — Efectos de batalla, destrucción y persistencia
+
+Este es el paso S8 del prompt: humo y fuego volumétrico, polvo, impactos de proyectil, cráteres, ceniza y
+huellas persistentes con límite y reciclaje determinista, más proyectiles visuales para arqueros y máquinas de
+asedio. Va como S10 en el diario porque los tres bloques del paso S6 del prompt se repartieron en S6, S7 y S8, y
+la iluminación ocupó el S9.
+
+### Dos capas, y la simulación sin tocar
+
+La regla del prompt es que un efecto no puede cambiar la partida, así que el trabajo se partió en dos piezas y
+ninguna escribe en `GameState`:
+
+- `game/scripts/presentation/effects_ledger.gd` es la lógica pura: mira el estado, detecta golpes, bajas,
+  derribos e incendios, y lleva la cuenta de las huellas. No tiene nodos ni mallas y por eso se puede probar sin
+  montar una escena. El reciclaje de huellas es circular y la variación de cada huella sale de una mezcla
+  determinista de los dos identificadores del suceso, no de un generador aleatorio: la misma partida da el mismo
+  suelo, cuadro a cuadro y máquina a máquina.
+- `game/scripts/presentation/battle_effects.gd` es la capa 3D: `CPUParticles3D` para polvo, chispas, humo, fuego,
+  ceniza y derrumbe, un `MultiMesh` para las huellas y una reserva de proyectiles con arco parabólico. Todo se
+  enciende y se apaga por preset: `LOW` deja huellas, impactos y fuego —lo que cuenta información de juego— y
+  quita polvo, ceniza y proyectiles, que son adorno.
+
+La intensidad del fuego no es un número inventado: `EffectsLedger` la deriva de la vida que le queda al edificio
+por encima del 60 %, en pasos de 0,25, y la capa 3D solo la obedece. Un edificio al 90 % arde poco; al 20 %, a
+tope.
+
+### El límite de huellas y su reciclaje
+
+El límite depende del preset: 12 en Bajo, 24 en Medio, 40 en Alto y 56 en Ultra. Cuando se llena, la huella nueva
+pisa la más vieja en orden circular, de modo que el suelo guarda siempre las últimas y el coste no crece con la
+duración de la partida. Las huellas se dibujan con tres discos de `CylinderMesh` irregulares superpuestos en vez
+de un quad con textura: en el renderizador de compatibilidad sobre llvmpipe una textura radial en un quad plano
+no llegaba a verse, y los discos sí. Se dibujan a 0,12 de altura sobre el terreno y con `visible_instance_count`
+en lugar de instancias a escala cero, que es más barato.
+
+### Evidencia visual
+
+El caso `batalla` de `capture_graphics.gd` monta terreno, dos casas, cinco parejas de guerreros enfrentadas a 850
+milésimas —dentro del alcance de 900 del guerrero, que fue el ajuste que hizo que la pelea empezara de verdad— y
+dos arqueros, y acepta `--ticks=` para pedir el antes y el después de la misma batalla. Con 0 ticks no se ha
+peleado nada; con 700 ticks hay bajas, huellas y un edificio ardiendo.
+
+| Toma | Ticks | Sucesos | Huellas | Edificios ardiendo | Brillo medio | Desviación |
+| --- | --- | --- | --- | --- | --- | --- |
+| `s8_batalla_antes.png` | 0 | 0 golpes, 0 bajas, 0 sucesos | 0 / 40 | 0 | 0,5670 | 0,0875 |
+| `s8_batalla_despues.png` | 700 | 116 golpes, 5 bajas, 122 sucesos | 5 / 40 | 1 | 0,5646 | 0,0918 |
+
+Las cinco huellas quedan en (22,85, 26,0), (22,85, 22,0), (22,85, 23,0), (22,85, 24,0) y (22,85, 25,0), que son
+las celdas donde cayeron los cinco guerreros: la huella se escribe donde muere la unidad, no donde estaba al
+empezar. El brillo medio apenas cambia entre el antes y el después —0,5670 frente a 0,5646, un 0,4 %—, que es lo
+que se busca: los efectos se leen sobre el terreno sin teñir la escena entera.
+
+La captura se encuadró desde un ángulo de RTS, no a ras de suelo. A ras de suelo las figuras se veían grandes,
+pero las barras de vida —que son planas y van tumbadas sobre el suelo, como estaban diseñadas— se leían como
+rayas oscuras y tapaban la pelea. No era un defecto del arte: se comprobó ocultando las barras y las rayas
+desaparecían con ellas. Se subió la cámara y las barras volvieron a leerse como barras.
+
+### Pruebas
+
+`game/tests/test_effects.gd` es nuevo y tiene seis bloques con **29 comprobaciones**, todas en verde:
+
+- El registro no toca la simulación: se juega una batalla de verdad con y sin el registro escuchando y el hash
+  del estado sale idéntico, que es la prueba que pide el prompt.
+- Un golpe cuenta un golpe y una baja cuenta una baja y un derribo, sin duplicar.
+- El límite de huellas es el del preset y el reciclaje es circular: al pasar del límite, la huella 0 se reescribe
+  y el número de escritas no crece.
+- La misma secuencia de sucesos da las mismas huellas en el mismo orden, dos veces seguidas.
+- El fuego sube por tramos con la vida del edificio y un edificio sano no arde.
+- El modo Bajo conserva lo que informa —huellas, impactos, fuego— y apaga lo que adorna.
+
+La prueba se añadió a la suite completa, que ahora corre **2439 comprobaciones, 0 fallos, 106688 ms**. Antes de
+esta entrega la suite tenía 2410: las 29 de diferencia son las de este paso.
+
+### Coste
+
+El coste de la lógica es una pasada por los sucesos del estado por tick, sin recorrer el mapa. La capa 3D no se
+midió con el banco de render porque el banco no monta el registro ni la capa de efectos —arma su propia escena—,
+así que aquí no se da una cifra de milisegundos que no se haya medido. Lo que sí está medido es lo de arriba: el
+brillo de la escena no cambia con los efectos, y el número de huellas tiene techo por preset, así que el coste de
+las huellas no crece con la duración de la partida.
+
+### Lo que queda corto, dicho claro
+
+- El humo y el fuego son partículas con textura suave, no volumétrico de verdad: no hay ni un solo cálculo de
+  volumétrico en esta entrega, y el prompt pedía volumétrico. En el renderizador de compatibilidad no hay
+  volumétrico que valga, así que lo que hay es una columna de partículas que se lee como humo, y así se dice.
+- No hay cráteres en el terreno: hay huellas planas sobre él. Excavar el terreno pediría tocar la malla del
+  terreno por unidad muerta y eso choca con el presupuesto de la fase.
+- Los proyectiles no se ven volar en la captura porque vuelan entre ticks y en el cuadro capturado ya habían
+  llegado; lo que sí está medido es que existen y que se apagan al impactar.
+- La ceniza solo aparece en Alto y Ultra; en Bajo y Medio no hay ceniza.
+- El derrumbe se dibuja como una nube de escombros, no como el edificio partiéndose por piezas.

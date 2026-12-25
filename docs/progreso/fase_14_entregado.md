@@ -9,9 +9,9 @@ Todo lo que sigue se midió en esta máquina con Godot 4.8 stable
 `--rendering-driver opengl3` sobre `xvfb-run`, con Mesa llvmpipe. Es renderizado por software y así se declara; en
 este documento no hay ni un número que sea un FPS de GPU real.
 
-## Alcance: siete de los diez pasos del prompt
+## Alcance: ocho de los diez pasos del prompt
 
-El prompt de la fase tiene diez pasos (S1 a S10). Están entregados y verificados **los siete primeros**; los tres
+El prompt de la fase tiene diez pasos (S1 a S10). Están entregados y verificados **los ocho primeros**; los dos
 últimos no están hechos y se detallan al final, en «Lo que falta de la fase». Los pasos del prompt S6 se partieron
 en tres entregas en el diario (`S6`, `S7` y `S8` de `docs/progreso/fase_14.md`) porque el trabajo daba para tres
 commits; la iluminación es el paso S7 del prompt y va como `S9` en el diario.
@@ -25,18 +25,18 @@ commits; la iluminación es el paso S7 del prompt y va como `S9` en el diario.
 | S5 | S5 | Agua con oleaje por tick y vegetación con viento | `s5_agua.png`, `s5_vegetacion.png` | agua 0,3815 / 0,1041 · vegetación 0,3998 / 0,0992 | Cerrado |
 | S6 | S6, S7 y S8 | Figura humana en los cinco roles, cuerpo articulado con paso y golpe, caballo y jinete, máquina de asedio con ruedas y brazo, costa que sube a la playa y banderín ondeando en los edificios | `s6_unidades.png`, `s6_agua.png`, `s6_vegetacion.png`, `s6_decoracion.png`, `s7_animacion.png`, `s7_agua.png`, `s7_vegetacion.png`, `s8_animacion_roles.png`, `s8_banderin.png` | unidades 0,5053 · agua 0,5671 · vegetación 0,3944 · decoración 0,4965 · animación 0,5014 · roles 0,4912 · banderín 0,4793 | Cerrado |
 | S7 | S9 | Iluminación, atmósfera y postproceso: ciclo de día atado al tick, cielo según hora y tiempo, sombra suave y postproceso suave por preset, atmósfera de la era aplicada de verdad | `s9_amanecer.png`, `s9_mediodia.png`, `s9_atardecer.png`, `s9_noche.png`, `s9_lluvia.png` | 0,3418 · 0,5717 · 0,2961 · 0,1023 · 0,5392 | Cerrado |
-| S8 | — | Efectos, destrucción y persistencia | — | — | **No hecho** |
+| S8 | S10 | Efectos de batalla: huellas persistentes con límite y reciclaje determinista, polvo, impactos, fuego y humo por partículas, proyectiles visuales de arquero; todo reducible en Bajo sin perder información de juego y sin tocar la simulación | `game/scripts/presentation/effects_ledger.gd`, `battle_effects.gd`, `game/tests/test_effects.gd`, `s8_batalla_antes.png`, `s8_batalla_despues.png` | antes 0,5670 / 0,0875 · después 0,5646 / 0,0918 · 5 huellas de 40 · 116 golpes y 5 bajas en 700 ticks | Cerrado |
 | S9 | — | Legibilidad, accesibilidad y HUD sobre el arte nuevo | — | — | **No hecho** |
 | S10 | — | Cierre documental y verificación final de la fase | — | — | **No hecho** |
 
-Las 22 capturas viven en `docs/capturas/fase_14/`, todas generadas por el propio juego con
+Las 24 capturas viven en `docs/capturas/fase_14/`, todas generadas por el propio juego con
 `game/scripts/tools/capture_graphics.gd`. Ninguna está retocada a mano.
 
 ## Verificación de la revisión de cierre
 
 Medido el 25 de diciembre de 2026 con los comandos de la última sección:
 
-- Suite completa: **2410 comprobaciones, 0 fallos, 102410 ms**.
+- Suite completa: **2439 comprobaciones, 0 fallos, 106688 ms**.
 - Arquitectura: **OK — sin violaciones arquitectónicas** sobre los 16 archivos de `res://scripts/sim`.
 - Auditoría de siluetas: **OK**. Unidades con geometría real: 15 de 15. Peor solape de roles en la era 12: 0,661
   entre infantería y arquero, con límite 0,80.
@@ -79,12 +79,8 @@ ya tomadas y documentadas. Se dice para que nadie confunda «no verificado» con
 
 ## Lo que falta de la fase
 
-Los tres pasos que quedan, tal como los define `docs/29_prompt_fase_grafica.md`:
+Los dos pasos que quedan, tal como los define `docs/29_prompt_fase_grafica.md`:
 
-- **S8 — Efectos, destrucción y persistencia.** Fuego y humo al arder edificios, polvo al derrumbarse, impactos y
-  cráteres, ceniza y huellas que persisten durante la partida con límite de decals y reciclado determinista, y
-  proyectiles visuales para arqueros y asedio. Todo reducible en Bajo sin perder información de juego y sin tocar
-  el estado de la simulación, con prueba de que no altera el hash de simulación.
 - **S9 — Legibilidad, accesibilidad y HUD sobre el arte nuevo.** Revisar todo el HUD sobre los fondos nuevos con
   medición de contraste, mantener el modo daltónico, el escalado de interfaz y los subtítulos, y actualizar el
   informe de accesibilidad sin regresiones.

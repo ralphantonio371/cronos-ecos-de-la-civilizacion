@@ -9,7 +9,11 @@ extends SceneTree
 ##     --script res://scripts/tools/capture_graphics.gd -- \
 ##     --caso=materiales --salida=../docs/capturas/fase_14 --nombre=materiales
 ##
-## Casos: `materiales`, `terreno`, `agua`, `vegetacion`.
+## Casos: `materiales`, `terreno`, `agua`, `vegetacion`, `unidades`,
+## `decoracion`, `animacion`, `animacion_roles`, `edificios`, `iluminacion`,
+## `batalla`. En `batalla`, `--ticks=N` fija cuántos ticks de combate se juegan
+## antes de la toma: con 0 la captura es el antes de la batalla y con 900 el
+## después, con las huellas y los incendios ya en el suelo.
 ## Escribe un PNG y una línea con las medidas de la imagen capturada.
 
 const WARMUP_FRAMES := 4
@@ -19,6 +23,7 @@ var _case := "materiales"
 var _output_dir := "../docs/capturas/fase_14"
 var _name := ""
 var _tick := WeatherView.DAY_PERIOD_TICKS / 2
+var _battle_ticks := 700
 var _sun: DirectionalLight3D
 var _environment: Environment
 var _root: Node3D
@@ -51,6 +56,8 @@ func _parse_args() -> void:
 				_name = parts[1]
 			"--tick":
 				_tick = maxi(parts[1].to_int(), 0)
+			"--ticks":
+				_battle_ticks = maxi(parts[1].to_int(), 0)
 
 
 func _build_world() -> void:
@@ -104,6 +111,8 @@ func _build_case() -> void:
 			_build_buildings()
 		"iluminacion":
 			_build_iluminacion()
+		"batalla":
+			_build_batalla()
 		_:
 			push_error("caso desconocido: " + _case)
 
@@ -482,3 +491,157 @@ func _measure(image: Image) -> void:
 			"MEDIDA %s: alta frecuencia izquierda %.5f, derecha %.5f, relación %.2f"
 			% [_name, left_high, right_high, right_high / maxf(left_high, 0.000001)]
 		)
+
+
+func _build_batalla() -> void:
+	## Batalla de verdad sobre el terreno, con el mismo registro de efectos que
+	## usa el juego. El antes y el después se piden con --ticks: con 0 no se ha
+	## peleado nada y con 420 el suelo ya tiene huellas y un edificio ardiendo.
+	var map := MapGenerator.generate(48, 48, 424242)
+	var terrain := TerrainView.new()
+	_root.add_child(terrain)
+	terrain.build(map)
+	var center := _dry_center(map)
+	var state := GameState.new()
+	state.reset(4242)
+	state.set_map(map)
+	state.add_player(1, "Uno")
+	state.add_player(2, "Dos")
+	var loop := GameLoop.new()
+	loop.setup(state)
+	loop.add_system(MovementSystem.new())
+	loop.add_system(CombatSystem.new())
+	loop.add_system(VisionSystem.new())
+	var uno: Array = []
+	var dos: Array = []
+	# Formación cerrada en profundidad: con una fila larga, el soldado más
+	# cercano a la cámara salía cortado por el borde inferior del cuadro.
+	# Cada guerrero a un paso de su contrario: así el combate empieza en el
+	# primer tick y la captura del después tiene bajas de verdad que enseñar.
+	# Cada pareja a 850 milésimas: dentro del alcance del guerrero (900) pero sin
+	# solaparse. A una celda entera quedaban a 1000 y no llegaban a golpearse.
+	var blue_cells: Array = [Vector2i(-2, -2), Vector2i(-2, -1), Vector2i(-2, 0),
+		Vector2i(-2, 1), Vector2i(-2, 2)]
+	for index: int in 5:
+		uno.append(_place_unit(state, 1, &"guerrero", center, blue_cells[index]))
+		dos.append(_place_unit(
+			state, 2, &"guerrero", center, blue_cells[index], Vector2i(850, 0)
+		))
+	var arquero_uno := _place_unit(state, 1, &"arquero", center, Vector2i(-3, 2))
+	var arquero_dos := _place_unit(state, 2, &"arquero", center, Vector2i(0, 3))
+	var sequence := 1
+	for index: int in 5:
+		_issue_attack(loop, uno[index], dos[index], sequence)
+		sequence += 1
+		_issue_attack(loop, dos[index], uno[index], sequence)
+		sequence += 1
+	for target: SimEntity in dos:
+		_issue_attack(loop, arquero_uno, target, sequence)
+		sequence += 1
+	_issue_attack(loop, arquero_dos, uno[0], sequence)
+	var building := Spawner.spawn_building(state, 2, &"casa", _cell_raw(center, 3, 0))
+	var almacen := Spawner.spawn_building(state, 1, &"casa", _cell_raw(center, -4, -3))
+	var effects := BattleEffects.new()
+	_root.add_child(effects)
+	effects.setup(state, GraphicsQuality.Preset.HIGH)
+	if _battle_ticks > 0:
+		# Un edificio a un tercio de vida y otro intacto: es un estado al que
+		# llega cualquier partida y así se ve el incendio frente al edificio sano.
+		if building != null:
+			building.hp = maxi(building.max_hp / 3, 1)
+		if almacen != null:
+			almacen.hp = almacen.max_hp
+		for tick: int in _battle_ticks:
+			loop.advance_ticks(1)
+			effects.update_from_state(state, 0.05)
+	else:
+		# Sin ticks de combate hace falta que la visión exista, o el visor no
+		# dibuja ni una unidad porque no hay nada explorado todavía.
+		var vision := GameLoop.new()
+		vision.setup(state)
+		vision.add_system(VisionSystem.new())
+		vision.advance_ticks(VisionSystem.REFRESH_TICKS)
+	print("BATALLA ticks=%d sucesos=%s" % [_battle_ticks, str(effects.ledger_stats())])
+	print("BATALLA decals=%d/%d proyectiles=%d edificios_ardiendo=%d" % [
+		effects.decal_count(), effects.decal_limit(), effects.active_projectiles(),
+		effects.burning_count(),
+	])
+	for slot: int in effects.decal_count():
+		print("BATALLA huella %d en %s" % [slot, str(effects.decal_slot(slot))])
+	var units_view := UnitsView.new()
+	units_view.human_player = 1
+	_root.add_child(units_view)
+	units_view.sync(state, 0.016)
+	# Cámara cerca pero con el ángulo de una partida de RTS: a quince unidades
+	# las figuras ocupaban veinte píxeles y no se veía ni el polvo ni la flecha;
+	# a ras de suelo, en cambio, las barras de vida planas se leían como rayas.
+	_add_camera(
+		center + Vector3(-3.6, 6.2, 6.4),
+		center + Vector3(0.6, 0.4, 0.0)
+	)
+
+
+func _place_unit(
+	state: GameState,
+	owner_id: int,
+	unit_id: StringName,
+	center: Vector3,
+	cell: Vector2i,
+	offset_raw: Vector2i = Vector2i.ZERO
+) -> SimEntity:
+	## El recolocador del spawner manda la unidad a la primera celda libre que
+	## encuentra, y en una formación apretada puede acabar detrás de la cámara:
+	## aquí se le fija la posición exacta para que la captura enseñe la batalla.
+	var base := _cell_raw(center, cell.x, cell.y)
+	var position := FixedVec2.from_raw(
+		base.x.raw + offset_raw.x, base.y.raw + offset_raw.y
+	)
+	var entity := Spawner.spawn_unit(state, owner_id, unit_id, position)
+	if entity != null:
+		entity.position = position
+	return entity
+
+
+func _issue_attack(loop: GameLoop, attacker: SimEntity, target: SimEntity, sequence: int) -> void:
+	var command := AttackCommand.new()
+	command.player_id = attacker.owner_id
+	command.entity_id = attacker.id
+	command.target_id = target.id
+	command.sequence = sequence
+	command.tick = 0
+	loop.command_queue.schedule(command, 0)
+
+
+func _cell_raw(center: Vector3, offset_x: int, offset_y: int) -> FixedVec2:
+	return FixedVec2.from_raw(
+		(int(center.x) + offset_x) * MapDef.CELL_SIZE_RAW,
+		(int(center.z) + offset_y) * MapDef.CELL_SIZE_RAW
+	)
+
+
+func _dry_center(map: MapDef) -> Vector3:
+	## Celda de hierba con los ocho vecinos secos, lo más cerca posible del
+	## centro del mapa: la batalla necesita suelo firme alrededor.
+	var center_cell := map.index(map.width / 2, map.height / 2)
+	var center := Vector2(float(map.cell_x(center_cell)), float(map.cell_y(center_cell)))
+	var best := Vector3.ZERO
+	var best_distance := INF
+	for cell: int in range(map.cell_count()):
+		if map.terrain[cell] == MapDef.Terrain.AGUA:
+			continue
+		var dry := true
+		for offset_y: int in range(-2, 3):
+			for offset_x: int in range(-2, 3):
+				var x := map.cell_x(cell) + offset_x
+				var y := map.cell_y(cell) + offset_y
+				if not map.in_bounds(x, y) or map.terrain[map.index(x, y)] == MapDef.Terrain.AGUA:
+					dry = false
+		if not dry:
+			continue
+		var distance := center.distance_squared_to(
+			Vector2(float(map.cell_x(cell)), float(map.cell_y(cell)))
+		)
+		if distance < best_distance:
+			best_distance = distance
+			best = Vector3(float(map.cell_x(cell)), 0.0, float(map.cell_y(cell)))
+	return best
