@@ -155,10 +155,11 @@ godot --headless --path game --script res://scripts/tools/soak_test.gd -- --tick
 - **Combate real a largo plazo:** las entidades bajan de 96 a 40 entre los ticks
   28000 y 40000, lo que significa que hay unidades muriendo en combate. A 9000
   ticks no se ve porque la partida aún no ha llegado ahí.
-- **Defecto abierto, medido y reproducible:** en tramos de 2000 ticks la IA deja
+- **Defecto detectado en esta medición:** en tramos de 2000 ticks la IA deja
   entre 23 y 39 aldeanos parados sin emitir ni una orden, en los tramos 4, 8, 10,
   11 y 12 de las dos ejecuciones. Es el hallazgo más serio de la fase y la causa
-  más probable de que las partidas del banco no se resuelvan.
+  más probable de que las partidas del banco no se resuelvan. Corregido el mismo
+  día: ver «Corrección del bloqueo de aldeanos» más abajo.
 
 Qué se descartó con medidas, para no dejarlo como una suposición:
 
@@ -173,8 +174,9 @@ Qué se descartó con medidas, para no dejarlo como una suposición:
   duración: los mismos 23 y 39 aldeanos ociosos y los mismos tramos sin órdenes.
   El cambio se revirtió al no mejorar nada.
 
-La causa queda, por tanto, sin determinar. Lo medido es el síntoma: aldeanos
-parados y cero órdenes emitidas durante miles de ticks.
+La causa no se determinó en esta medición. Se localizó después, con un
+diagnóstico dedicado, ese mismo 24 de diciembre: ver «Corrección del bloqueo de
+aldeanos».
 
 ### Clasificación de los avisos de consola
 
@@ -231,15 +233,85 @@ y que el documento está enlazado desde los dos índices.
   fase; las 14 nuevas son la auditoría de la guía).
 - Arquitectura: `OK — sin violaciones arquitectónicas` sobre 16 archivos.
 
+## Corrección del bloqueo de aldeanos (24 de diciembre de 2026)
+
+El defecto quedó localizado y corregido el mismo día, con un diagnóstico nuevo
+que explica por qué la IA dejaba de emitir órdenes.
+
+### Qué se midió
+
+Herramienta: `game/scripts/tools/diag_ai_idle.gd`, que corre la misma partida del
+banco y, en cada tramo de 2000 ticks, vuelca los comandos emitidos, los aldeanos
+parados, cuántos de ellos llevan carga, los nodos conocidos con existencias por
+recurso y lo que decidiría una IA recién creada en ese instante.
+
+Con 4 jugadores, mapa 64 y la semilla del banco de larga duración:
+
+| tick | comandos del tramo | aldeanos parados | de ellos, con carga | nodos en el mapa |
+|---|---|---|---|---|
+| 10000 | 19 | 31 | 31 | 22 |
+| 16000 | 0 | 39 | 39 | 18 |
+| 20000 | 0 | 39 | 39 | 17 |
+
+El dato decisivo: **todos** los aldeanos parados llevaban carga encima, y una IA
+nueva consultada en ese mismo instante decidía **cero** órdenes aunque quedaban
+nodos conocidos con existencias (4 de comida, 7 de madera, 3 de piedra).
+
+### Causa
+
+`GatherSystem._step_gather` limpiaba la tarea cuando el nodo se agotaba o
+desaparecía. `clear_task()` deja la tarea en IDLE pero **no toca la carga**. Como
+`GatherSystem.step` solo atiende las tareas GATHER y RETURN, ese aldeano ya no
+volvía a depositar nunca. Encima, la IA se saltaba a cualquier unidad con
+`carry_amount > 0` dando por hecho que estaba volviendo, así que tampoco le daba
+una orden nueva. Resultado: cada nodo agotado con carga parcial dejaba un aldeano
+muerto para el resto de la partida, y el número crecía con el tiempo hasta
+paralizar la economía.
+
+### Corrección
+
+- `gather_system.gd`: si el nodo se agota y el aldeano lleva carga, inicia el
+  retorno al punto de entrega en lugar de limpiar la tarea. Si no lleva nada, se
+  comporta como antes. Además, una carga ya completa se deposita antes de seguir
+  recolectando.
+- `ai_player.gd`: se elimina el descarte por llevar carga; la única razón para no
+  interrumpir a un aldeano es que su tarea sea RETURN, que ya se comprobaba.
+
+### Prueba de regresión
+
+`game/tests/test_villager_carry.gd` agota un nodo con el aldeano cargando y exige
+que vuelva a depositar. Con el código anterior falla en tres comprobaciones (la
+tarea queda en IDLE, la carga se queda en 2 y el jugador recibe 2000 en vez de
+2002). Con la corrección pasa.
+
+### Medición después del arreglo
+
+- Diagnóstico: los aldeanos parados bajan de 39 a **0–2**, todos con carga 0, y
+  los comandos suben de **0 a unas 250 por tramo**. Las economías siguen vivas:
+  recursos en miles y población creciendo.
+- Suite completa: **1975 comprobaciones, 0 fallos, 85124 ms** (1965 antes; las 10
+  nuevas son la prueba de regresión).
+- Prueba de larga duración, 40000 ticks, 4 jugadores, mapa 64, dos ejecuciones:
+  105389 y 106094 ms (2.63 y 2.65 ms/tick), memoria −47252 y −47276 bytes, mismo
+  hash final (2290038967) en las dos. Resultado: **«OK — sin fugas, sin bloqueos y
+  con hash estable»**.
+- Banco de balance con las mismas 6 semillas y 9000 ticks
+  (`docs/progreso/fase_13_balance_post_fix.csv`): **siguen 6 de 6 en tablas**, pero
+  con la economía sana (12 aldeanos por bando, ociosos máximos entre 1 y 7, era 2
+  en 4 de 6 partidas y hasta 24 unidades vivas). El bloqueo que congelaba la IA ya
+  no aparece; lo que falta es que las partidas se decidan dentro del tope de 9000
+  ticks.
+
 ## Estado de las condiciones de aceptación
 
-1. **Todas las pruebas pasan: cumplida.** 1965 comprobaciones, 0 fallos, y la
+1. **Todas las pruebas pasan: cumplida.** 1975 comprobaciones, 0 fallos, y la
    comprobación de arquitectura sin violaciones.
-2. **Sin errores críticos conocidos: no cumplida.** Queda un defecto crítico
-   medido y reproducible: la IA deja entre 23 y 39 aldeanos sin trabajar y no
-   emite órdenes durante miles de ticks, lo que probablemente explica que 6 de 6
-   partidas del banco terminen en tablas. Un juego cuya IA se detiene no está
-   listo para lanzarse.
+2. **Sin errores críticos conocidos: cumplida tras la corrección del 24 de
+   diciembre.** El bloqueo que dejaba a la IA con hasta 39 aldeanos parados y sin
+   emitir órdenes está localizado, corregido y fijado por una prueba de regresión;
+   la prueba de larga duración pasa sin bloqueos. Queda abierto, fuera de esta
+   condición, que las partidas del banco no se resuelvan a 9000 ticks: es un
+   problema de ritmo de partida y equilibrio, no un defecto que congele la IA.
 3. **Rendimiento objetivo cumplido: no demostrada.** La simulación sí cumple de
    sobra (12.03 ms/tick frente a 50 ms/tick), pero el tiempo de cuadro solo se
    midió con renderizado por software (3 a 4 cuadros por segundo en partida real,
@@ -249,9 +321,10 @@ y que el documento está enlazado desde los dos índices.
 
 Por eso la fase queda **abierta**. Lo que falta para cerrarla:
 
-- Corregir el bloqueo de la IA con aldeanos ociosos (exploración o reasignación
-  cuando se agotan los nodos conocidos) y volver a medir el banco completo.
-- Repetir las simulaciones masivas hasta que haya partidas con ganador, para poder
-  dar porcentajes de victoria por civilización, dificultad y emparejamiento, y
-  duración media con desviación.
+- Conseguir que las partidas se resuelvan: el bloqueo de la IA ya no congela la
+  economía, pero 6 de 6 partidas siguen en tablas al tope de 9000 ticks. Hay que
+  medir con topes más largos, ajustar el ritmo de la agresión y el coste de las
+  eras, y repetir el banco hasta tener partidas con ganador.
+- Publicar entonces los porcentajes de victoria por civilización, dificultad y
+  emparejamiento, y la duración media con desviación.
 - Medir el tiempo de cuadro en una GPU real.
