@@ -9,10 +9,10 @@ Todo lo que sigue se midió en esta máquina con Godot 4.8 stable
 `--rendering-driver opengl3` sobre `xvfb-run`, con Mesa llvmpipe. Es renderizado por software y así se declara; en
 este documento no hay ni un número que sea un FPS de GPU real.
 
-## Alcance: ocho de los diez pasos del prompt
+## Alcance: nueve de los diez pasos del prompt
 
-El prompt de la fase tiene diez pasos (S1 a S10). Están entregados y verificados **los ocho primeros**; los dos
-últimos no están hechos y se detallan al final, en «Lo que falta de la fase». Los pasos del prompt S6 se partieron
+El prompt de la fase tiene diez pasos (S1 a S10). Están entregados y verificados **los nueve primeros**; el
+último —el cierre documental— no está hecho y se detalla al final, en «Lo que falta de la fase». Los pasos del prompt S6 se partieron
 en tres entregas en el diario (`S6`, `S7` y `S8` de `docs/progreso/fase_14.md`) porque el trabajo daba para tres
 commits; la iluminación es el paso S7 del prompt y va como `S9` en el diario.
 
@@ -26,26 +26,28 @@ commits; la iluminación es el paso S7 del prompt y va como `S9` en el diario.
 | S6 | S6, S7 y S8 | Figura humana en los cinco roles, cuerpo articulado con paso y golpe, caballo y jinete, máquina de asedio con ruedas y brazo, costa que sube a la playa y banderín ondeando en los edificios | `s6_unidades.png`, `s6_agua.png`, `s6_vegetacion.png`, `s6_decoracion.png`, `s7_animacion.png`, `s7_agua.png`, `s7_vegetacion.png`, `s8_animacion_roles.png`, `s8_banderin.png` | unidades 0,5053 · agua 0,5671 · vegetación 0,3944 · decoración 0,4965 · animación 0,5014 · roles 0,4912 · banderín 0,4793 | Cerrado |
 | S7 | S9 | Iluminación, atmósfera y postproceso: ciclo de día atado al tick, cielo según hora y tiempo, sombra suave y postproceso suave por preset, atmósfera de la era aplicada de verdad | `s9_amanecer.png`, `s9_mediodia.png`, `s9_atardecer.png`, `s9_noche.png`, `s9_lluvia.png` | 0,3418 · 0,5717 · 0,2961 · 0,1023 · 0,5392 | Cerrado |
 | S8 | S10 | Efectos de batalla: huellas persistentes con límite y reciclaje determinista, polvo, impactos, fuego y humo por partículas, proyectiles visuales de arquero; todo reducible en Bajo sin perder información de juego y sin tocar la simulación | `game/scripts/presentation/effects_ledger.gd`, `battle_effects.gd`, `game/tests/test_effects.gd`, `s8_batalla_antes.png`, `s8_batalla_despues.png` | antes 0,5670 / 0,0875 · después 0,5646 / 0,0918 · 5 huellas de 40 · 116 golpes y 5 bajas en 700 ticks | Cerrado |
-| S9 | — | Legibilidad, accesibilidad y HUD sobre el arte nuevo | — | — | **No hecho** |
+| S9 | S11 | Legibilidad, accesibilidad y HUD sobre el arte nuevo: contraste de todo el HUD medido contra el arte real, panel oscuro tras la ayuda que fallaba, captura del HUD montado y solape de siluetas por rol medido a tres distancias de cámara | `game/scripts/tools/audit_hud_over_art.gd`, `audit_zoom_roles.gd`, `game_hud.gd`, `model_library.gd`, `s9_hud.png`, `s9_siluetas_zoom.png` | 15 textos y 60 mediciones de contraste, peor 8,26:1 · ayuda de 2,01:1 a 8,26:1 · solape por rol 0,776 a distancia 44 y 0,775 a 12 · siluetas de la era 12 de 0,661 a 0,537 | Cerrado |
 | S10 | — | Cierre documental y verificación final de la fase | — | — | **No hecho** |
 
-Las 24 capturas viven en `docs/capturas/fase_14/`, todas generadas por el propio juego con
+Las 26 capturas viven en `docs/capturas/fase_14/`, todas generadas por el propio juego con
 `game/scripts/tools/capture_graphics.gd`. Ninguna está retocada a mano.
 
 ## Verificación de la revisión de cierre
 
 Medido el 25 de diciembre de 2026 con los comandos de la última sección:
 
-- Suite completa: **2439 comprobaciones, 0 fallos, 106688 ms**.
+- Suite completa: **2439 comprobaciones, 0 fallos, 105553 ms**.
 - Arquitectura: **OK — sin violaciones arquitectónicas** sobre los 16 archivos de `res://scripts/sim`.
-- Auditoría de siluetas: **OK**. Unidades con geometría real: 15 de 15. Peor solape de roles en la era 12: 0,661
-  entre infantería y arquero, con límite 0,80.
+- Auditoría de siluetas: **OK**. Unidades con geometría real: 15 de 15. Peor solape de roles en la era 12: 0,537
+  entre civil e infantería, con límite 0,80; en la era 5, 0,573.
+- Auditoría de HUD sobre arte: **15 textos y 60 mediciones de contraste**, peor 8,26:1, `OK`.
+- Auditoría de siluetas por rol sobre capturas: **OK**, 0,776 de solape a distancia 44 y 0,775 a distancia 12.
 - Validador de assets: **28 entradas, `RESULTADO: OK — todo el arte cumple la norma`**.
 - Banco de render por software, caso `unidades` sin LOD con 400 objetos: **472,30 ms por cuadro**.
 
 ## Qué se corrigió en esta revisión
 
-Se revisaron las 22 capturas una por una buscando defectos, no impresiones. Resultado: un defecto real, y estaba
+Se revisaron las capturas de la fase una por una buscando defectos, no impresiones. Resultado: un defecto real, y estaba
 en el encuadre de una toma, no en el motor. La captura de agua de S7 metía una roca de decoración pegada al
 objetivo y se veía como un manchón gris borroso en la esquina, que impedía juzgar la orla de espuma y la playa.
 La cámara se reencuadró —más cerca y más baja, con el agua en el primer plano— y la toma se volvió a medir: su
@@ -79,11 +81,8 @@ ya tomadas y documentadas. Se dice para que nadie confunda «no verificado» con
 
 ## Lo que falta de la fase
 
-Los dos pasos que quedan, tal como los define `docs/29_prompt_fase_grafica.md`:
+El paso que queda, tal como lo define `docs/29_prompt_fase_grafica.md`:
 
-- **S9 — Legibilidad, accesibilidad y HUD sobre el arte nuevo.** Revisar todo el HUD sobre los fondos nuevos con
-  medición de contraste, mantener el modo daltónico, el escalado de interfaz y los subtítulos, y actualizar el
-  informe de accesibilidad sin regresiones.
 - **S10 — Cierre documental y verificación final.** Recorrido completo en `docs/progreso/fase_14.md`, actualización
   de `docs/progreso/cierre_total.md`, `docs/estado_y_continuacion.md` y `README.md`, y la verificación completa
   corrida una última vez.

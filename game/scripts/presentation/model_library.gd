@@ -355,9 +355,13 @@ static func _add_role_gear(
 			)
 		&"arquero":
 			## Arco de tres tramos delante y carcaj con flechas a la espalda.
-			var bow_bottom := Vector3(reach * 0.70, chest_y - height * 0.16, height * 0.10)
-			var bow_mid := Vector3(reach * 0.92, chest_y, height * 0.16)
-			var bow_top := Vector3(reach * 0.70, chest_y + height * 0.16, height * 0.10)
+			# El arco llega del muslo a por encima de la cabeza y se abre hacia
+			# fuera del cuerpo: visto desde la cámara de RTS, que mira casi desde
+			# arriba, un arco pegado al pecho no cambia la silueta y el arquero se
+			# confunde con el infante. Medido en `audit_zoom_roles.gd`.
+			var bow_bottom := Vector3(reach * 0.86, chest_y - height * 0.34, height * 0.06)
+			var bow_mid := Vector3(reach * 1.22, chest_y, height * 0.14)
+			var bow_top := Vector3(reach * 0.86, chest_y + height * 0.40, height * 0.06)
 			_limb(st, bow_bottom, bow_mid, 0.012, 0.012, 5)
 			_limb(st, bow_mid, bow_top, 0.012, 0.012, 5)
 			_limb(

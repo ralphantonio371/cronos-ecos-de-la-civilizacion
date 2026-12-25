@@ -28,6 +28,7 @@ var _sun: DirectionalLight3D
 var _environment: Environment
 var _root: Node3D
 var _frame := 0
+var _hud_player: PlayerState
 var _saved := false
 
 
@@ -111,6 +112,8 @@ func _build_case() -> void:
 			_build_buildings()
 		"iluminacion":
 			_build_iluminacion()
+		"hud":
+			_build_hud()
 		"batalla":
 			_build_batalla()
 		_:
@@ -243,6 +246,27 @@ func _build_iluminacion() -> void:
 	# sobre la isla era la mitad baja de la bóveda celeste —una pared de bruma— y no
 	# el cielo con su degradado y su resplandor.
 	_add_camera(lake + Vector3(-5.5, 4.4, 10.5), lake + Vector3(0.0, 2.2, 0.5))
+
+
+func _build_hud() -> void:
+	## El HUD de partida sobre el arte nuevo, para poder mirarlo además de
+	## medirlo: la pantalla que se audita es esta. Se usa el mismo mundo que la
+	## toma de iluminación, así que el fondo es el de jugar de verdad.
+	_build_iluminacion()
+	var hud := GameHud.new()
+	root.add_child(hud)
+	# Recursos de verdad en la barra: con la barra vacía la captura no enseñaría
+	# lo que el jugador tiene delante al mirar la esquina superior.
+	var state := GameState.new()
+	state.reset(4242)
+	var player := state.add_player(1, "Uno")
+	for key: StringName in PlayerState.RESOURCE_KEYS:
+		player.set_resource(key, 240)
+	player.population_used = 7
+	player.population_capacity = 15
+	# La barra construye sus etiquetas en `_ready`, que no ha corrido todavía al
+	# añadir el nodo, así que los recursos se escriben en el segundo cuadro.
+	_hud_player = player
 
 
 func _build_units() -> void:
@@ -409,6 +433,10 @@ func _largest_water_center(map: MapDef) -> Vector3:
 
 func _process(_delta: float) -> bool:
 	_frame += 1
+	if _frame == 2 and _hud_player != null:
+		var hud := root.get_child(root.get_child_count() - 1) as GameHud
+		if hud != null:
+			hud.resource_bar.update_from(_hud_player)
 	if _frame >= WARMUP_FRAMES and _frame < CAPTURE_FRAME:
 		return false
 	if _frame < CAPTURE_FRAME:

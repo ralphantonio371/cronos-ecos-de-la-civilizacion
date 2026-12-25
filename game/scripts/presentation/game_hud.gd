@@ -5,6 +5,7 @@ extends CanvasLayer
 
 var _info: Label
 var _hint: Label
+var _hint_panel: PanelContainer
 var _selection: Control
 var _selection_start: Vector2 = Vector2.ZERO
 var _selection_end: Vector2 = Vector2.ZERO
@@ -37,18 +38,33 @@ func _ready() -> void:
 	build_menu = BuildMenu.new()
 	add_child(build_menu)
 
+	## La ayuda va sobre un panel oscuro porque debajo tiene el mundo dibujado, y
+	## sobre el suelo iluminado de mediodía una letra clara suelta se queda en
+	## 2,01:1 de contraste. Con el panel detrás sube por encima del mínimo. Está
+	## medido en `scripts/tools/audit_hud_over_art.gd`, no corregido a ojo.
+	_hint_panel = PanelContainer.new()
+	_hint_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_hint_panel.offset_left = 8
+	_hint_panel.offset_top = -50
+	_hint_panel.offset_right = -8
+	_hint_panel.offset_bottom = -6
+	var hint_style := StyleBoxFlat.new()
+	hint_style.bg_color = Color(0.05, 0.08, 0.11, 0.72)
+	hint_style.set_corner_radius_all(4)
+	hint_style.content_margin_left = 8.0
+	hint_style.content_margin_right = 8.0
+	hint_style.content_margin_top = 4.0
+	hint_style.content_margin_bottom = 4.0
+	_hint_panel.add_theme_stylebox_override("panel", hint_style)
+	add_child(_hint_panel)
 	_hint = Label.new()
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_hint.offset_left = 16
-	_hint.offset_top = -42
-	_hint.offset_bottom = -10
 	_hint.add_theme_font_size_override("font_size", 15)
 	_hint.add_theme_color_override("font_color", Color(0.85, 0.85, 0.80))
 	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_hint.add_theme_constant_override("shadow_offset_x", 2)
 	_hint.add_theme_constant_override("shadow_offset_y", 2)
 	_hint.text = Locale.t(&"hud.hint")
-	add_child(_hint)
+	_hint_panel.add_child(_hint)
 
 	var selection_panel := PanelContainer.new()
 	selection_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -188,8 +204,8 @@ func set_replay_mode(enabled: bool) -> void:
 	## útiles para mirar la partida.
 	if _info != null:
 		_info.visible = not enabled
-	if _hint != null:
-		_hint.visible = not enabled
+	if _hint_panel != null:
+		_hint_panel.visible = not enabled
 	if command_card != null:
 		command_card.visible = not enabled
 	if build_menu != null:

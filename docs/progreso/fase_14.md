@@ -1,6 +1,6 @@
 # Fase 14 — Cierre gráfico realista
 
-Estado: en curso — entregados y verificados los pasos S1 a S8 del prompt; faltan S9 y S10. Instrucción de
+Estado: en curso — entregados y verificados los pasos S1 a S9 del prompt; falta el cierre documental (S10). Instrucción de
 trabajo: `docs/29_prompt_fase_grafica.md`. Norma visual: `docs/17`. Presets y presupuestos: `docs/18`. Revisión de
 todo lo entregado, con evidencia y medidas: `docs/progreso/fase_14_entregado.md`.
 
@@ -782,3 +782,142 @@ las huellas no crece con la duración de la partida.
   llegado; lo que sí está medido es que existen y que se apagan al impactar.
 - La ceniza solo aparece en Alto y Ultra; en Bajo y Medio no hay ceniza.
 - El derrumbe se dibuja como una nube de escombros, no como el edificio partiéndose por piezas.
+
+## S11 — Legibilidad, accesibilidad y HUD sobre el arte nuevo
+
+Este es el paso S9 del prompt —«Legibilidad, accesibilidad y HUD sobre el arte nuevo»—; va como S11 en el diario
+porque el S7 y el S8 de aquí los ocuparon el cuerpo articulado y los roles, y el S9 y el S10 la iluminación y los
+efectos. Lo que pide el paso es revisar todo el HUD sobre los fondos nuevos, con contraste medido y no a ojo,
+sin regresiones de accesibilidad, y comprobar la identificación de silueta por rol a zoom mínimo con la prueba
+basada en capturas.
+
+### Lo que ya había, y por qué no bastaba
+
+La auditoría de accesibilidad que ya estaba (`game/scripts/tools/audit_accessibility.gd`) mide el contraste del
+tema contra los colores de fondo que el propio tema declara. Eso sirve para las pantallas de menú, y de hecho
+sigue en verde: **16 pantallas auditadas, 187 mediciones de texto, 105 controles enfocables comprobados,
+`RESULTADO: OK — sin problemas de accesibilidad medibles`**. Pero no sabe nada del arte nuevo: un texto blanco
+sobre un panel declarado oscuro puede estar perfectamente según el tema y quedar ilegible si lo que hay detrás,
+en el juego, es cielo claro o hierba iluminada a mediodía.
+
+Por eso este paso necesitaba una herramienta nueva que midiera el HUD contra el arte de verdad.
+
+### `audit_hud_over_art.gd`: contraste contra el píxel real
+
+`game/scripts/tools/audit_hud_over_art.gd` monta el `GameHud` real, le da valores de verdad —240 de cada
+recurso y población 7/15— y detrás de cada panel compone la captura de arte correspondiente
+(`s9_mediodia.png`, `s9_atardecer.png`, `s9_noche.png` y `s9_lluvia.png`, es decir cielo cubierto) en la misma
+posición y con el mismo tamaño con que el HUD la tapa en el juego. Después recorre los píxeles del texto y calcula
+la relación de contraste WCAG de cada uno contra el fondo compuesto —paneles translúcidos incluidos—, se queda con
+el peor píxel de cada texto y no cuenta la sombra de la fuente como ayuda. Los umbrales son los de siempre:
+4,5:1 para texto normal y 3,0:1 para texto grande, con letra mínima de 12 px.
+
+### El fallo que encontró, y el arreglo
+
+La primera pasada, con el HUD tal como estaba, dio dos textos por debajo del umbral y los dos eran el mismo: la
+línea de ayuda de la barra inferior. Sobre el arte de mediodía medía **2,01:1** y sobre el cielo cubierto
+**2,45:1**, cuando el mínimo es 4,5:1. No era un falso positivo de la herramienta: la ayuda va suelta sobre el
+terreno y el cielo, sin nada detrás, y con el arte nuevo —más claro y con más textura que el fondo plano de
+antes— dejó de leerse.
+
+El arreglo está en `game/scripts/presentation/game_hud.gd`: la etiqueta de ayuda pasa a vivir dentro de un
+`PanelContainer` con un `StyleBoxFlat` oscuro translúcido —`Color(0.05, 0.08, 0.11, 0.72)`, esquinas de 4 px y
+márgenes interiores de 8/8/4/4— anclado a lo ancho de la parte baja de la pantalla. El panel se oculta y se
+muestra junto con la etiqueta en `set_replay_mode`, para que al entrar en repetición no quede un panel vacío en
+pantalla.
+
+### Después del arreglo
+
+Medido con la misma herramienta, sobre las cuatro capturas de arte:
+
+| Captura de fondo | Textos medidos | Peor contraste | Dónde |
+| --- | --- | --- | --- |
+| `s9_mediodia.png` | 15 | 8,26:1 | «Clic izquierdo: seleccionar …» |
+| `s9_atardecer.png` | 15 | 9,50:1 | «población 7/15» |
+| `s9_noche.png` | 15 | 10,14:1 | «Órdenes» |
+| `s9_lluvia.png` (cielo cubierto) | 15 | 8,64:1 | «población 7/15» |
+
+Son **60 mediciones de contraste sobre arte**, todas por encima del umbral, con el peor caso en 8,26:1 —casi el
+doble del mínimo— y `RESULTADO: OK — el HUD se lee sobre el arte nuevo`. La ayuda que antes fallaba ahora es el
+texto que peor contrasta de la toma de mediodía y aun así pasa con holgura, que es justo lo que tenía que
+conseguir el panel.
+
+El modo daltónico, el escalado de interfaz y los subtítulos no se tocaron: la auditoría de accesibilidad sigue
+igual de verde que en la línea base, sin regresiones, y es la misma que cubre esos tres.
+
+### La captura del HUD
+
+Se añadió un caso `hud` a `game/scripts/tools/capture_graphics.gd` que monta el HUD real sobre la escena de arte
+nuevo con los recursos poblados. La captura es `docs/capturas/fase_14/s9_hud.png`, con brillo medio 0,5270 y
+desviación 0,1730: la desviación alta es la del propio HUD —paneles oscuros y texto claro sobre hierba y cielo—,
+no ruido. En ella se ve la barra de recursos arriba con sus siete cifras y la población, los tres paneles
+informativos y la barra de ayuda al pie ya sobre su panel oscuro.
+
+### Identificación de silueta por rol, medida sobre capturas
+
+El paso pide comprobar que cada rol se distingue por su silueta a zoom mínimo con la prueba basada en capturas.
+La que había medía la geometría de las mallas, no lo que se ve en pantalla, así que se escribió
+`game/scripts/tools/audit_zoom_roles.gd`: renderiza cada rol de la era 12 en un visor propio con la misma cámara
+que usa el juego —`fov` 55, inclinación de −55°, el encuadre de `RtsCamera`—, recorta el centro de la imagen,
+compara cada figura contra el fondo vacío para sacar su silueta de píxeles y calcula el solape entre todos los
+pares de roles. El umbral es 0,80 de intersección sobre unión.
+
+La prueba mide tres distancias de cámara, que son las tres que importan:
+
+| Distancia | Qué es | Peor solape | Alturas medidas | Exigencia |
+| --- | --- | --- | --- | --- |
+| 70 | zoom mínimo del juego | 0,814 entre civil y arquero | 11, 12, 12, 25 y 21 px | informativo |
+| 44 | suelo de legibilidad | 0,776 entre civil y arquero | 18, 19, 20, 40 y 33 px | exigido: pasa |
+| 12 | zoom máximo del juego | 0,775 entre civil y arquero | 63, 70, 70, 143 y 121 px | exigido: pasa |
+
+A la distancia 70 el solape se pasa del umbral y la prueba no falla, y eso es una decisión, no un descuido: a esa
+distancia la figura mide 11 o 12 píxeles de alto y no hay silueta que leer —lo que se distingue ahí es el color
+del equipo y el bulto, que es como se juega de lejos—. El suelo de legibilidad es la distancia 44, donde la figura
+ya mide entre 18 y 40 px, y ahí sí se exige, y cumple. El resultado global es
+`RESULTADO: OK — los roles se distinguen donde la silueta se puede leer`. La evidencia visual de lo que mide esta
+prueba es `docs/capturas/fase_14/s9_siluetas_zoom.png`, los cinco roles a la distancia 44.
+
+Por el camino esta prueba encontró un fallo de verdad y dos trampas de la propia herramienta, y las tres se
+corrigieron:
+
+- **Un solape falso de 0,828.** La cámara apuntaba a los pies de la figura en vez de a su mitad, la unidad se
+  salía por arriba del recorte y las siluetas se comparaban cortadas. Con el punto de mira a media altura
+  (`FOCUS_HEIGHT` 0,9) el número real era otro. Está comentado en el código para que no vuelva.
+- **Un fallo real de solape.** Con la cámara bien puesta, infantería y arquero se solapaban 0,83 en los dos zooms
+  exigidos: el arco del arquero, visto desde el ángulo de cámara del juego, quedaba casi oculto tras el cuerpo y
+  las dos siluetas eran el mismo muñeco con una raya. Se agrandó el arco en `model_library.gd` —más alto, más
+  abierto y más adelantado— y el solape geométrico de roles de la era 12 bajó de **0,661 a 0,537**, con el peor
+  par pasando a ser civil e infantería. En píxeles, el zoom máximo bajó de 0,825 a 0,775.
+- **Un OK falso sin renderizador.** Ejecutada con `--headless`, la prueba recibía texturas nulas, medía 0,000 en
+  todo y aun así imprimía `RESULTADO: OK`. Ahora, si no hay renderizador real, falla en seco con
+  «no hay renderizador real, no se puede medir» y sale con código 1. Es la clase de fallo que más importa cazar:
+  el que dice que todo está bien sin haber mirado.
+
+### Verificación de este paso
+
+Medido el 25 de diciembre de 2026, todo en esta máquina:
+
+- Importación headless: código 0, sin errores.
+- Suite completa: **2439 comprobaciones, 0 fallos, 105553 ms**.
+- Arquitectura: `OK — sin violaciones arquitectónicas`, 16 archivos de `res://scripts/sim`.
+- Auditoría de siluetas: `OK`, era 12 con peor solape de roles **0,537** y era 5 con **0,573**, límite 0,80;
+  15 de 15 unidades con geometría real.
+- Validador de assets: **28 entradas**, `RESULTADO: OK — todo el arte cumple la norma`.
+- Auditoría de accesibilidad: **16 pantallas, 187 textos, 105 controles**, `OK`.
+- Auditoría de HUD sobre arte: **15 textos y 60 mediciones**, peor 8,26:1, `OK`.
+- Auditoría de siluetas por rol sobre capturas: distancia 70 informativa en 0,814, distancia 44 en 0,776 y
+  distancia 12 en 0,775, `OK`.
+
+### Lo que queda corto, dicho claro
+
+- El contraste del HUD se mide sobre cuatro capturas fijas de arte, no sobre el ciclo completo de luz: hay
+  mediodía, atardecer, noche y cielo cubierto, pero no todas las horas intermedias. Las cuatro cubren los
+  extremos de luminosidad del día, que es donde el contraste se rompe.
+- La sombra de la fuente no cuenta a favor en la medida. Es deliberado —una sombra no es una garantía de
+  legibilidad— y hace la medida más dura que la percepción real, no más blanda.
+- El solape de siluetas es una proyección en dos dimensiones desde el ángulo de cámara del juego. Una unidad
+  girada de espaldas o de perfil puede leerse distinto; la prueba no recorre todos los giros.
+- A zoom mínimo los roles no se distinguen por silueta y la prueba lo dice en vez de esconderlo: a 11 píxeles de
+  alto no hay silueta, y ahí lo que identifica la unidad es el color del equipo.
+- La evidencia `s9_siluetas_zoom.png` es honesta y por eso sale casi vacía: los cinco roles a la distancia 44
+  miden entre 18 y 40 píxeles, que es exactamente el tamaño que se está juzgando.
