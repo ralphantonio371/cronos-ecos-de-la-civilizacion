@@ -1,7 +1,7 @@
 # Estado del proyecto y guía para continuar
 
 Este documento resume dónde está el proyecto, cómo comprobarlo y qué falta, para poder retomarlo
-desde otra sesión sin depender del historial de conversación. Está actualizado al 24 de diciembre de
+desde otra sesión sin depender del historial de conversación. Está actualizado al 25 de diciembre de
 2026, con las mediciones de esa sesión.
 
 ## Dónde está cada cosa
@@ -15,7 +15,7 @@ desde otra sesión sin depender del historial de conversación. Está actualizad
   corrección de la IA en `fase_13_balance_post_fix.csv`.
 - Continuación autónoma: `docs/27_prompt_cierre_total.md` es la instrucción vigente. El anterior
   `docs/26_prompt_autonomo_fases_siguientes.md` queda como histórico.
-- Propuesta gráfica exploratoria: `docs/16_direccion_grafica_fotorrealista.md`; la dirección vigente
+- Propuesta gráfica exploratoria: `docs/16_direccion_grafica_fotorrealista.md` y `docs/17_direccion_visual_realista.md`; la dirección vigente
   del arte sigue siendo `docs/08_graficos_arte_audio.md` y la fase gráfica realista no está adoptada.
 - Pruebas: `game/tests`, ejecutadas por `game/tests/run_tests.gd` en CI.
 
@@ -141,9 +141,9 @@ godot --path game res://scenes/main_menu.tscn   # menú principal
    moderados. La dirección realista de `docs/16` no está adoptada. El bloque 5 y siguientes de
    `docs/27_prompt_cierre_total.md` definen el trabajo pendiente: pipeline PBR, assets con licencia y
    LFS, terreno por capas, unidades y edificios creíbles, iluminación física y efectos persistentes.
-4. **Resolución y presets gráficos.** No existe ningún control de resolución, modo de ventana ni
-   preset de calidad. El viewport está fijo en 1920×1080 con MSAA 2×. Es el bloque 4 del prompt de
-   cierre y es requisito para que el juego se pueda jugar en equipos modestos.
+4. **Resolución y presets gráficos.** Ya existen los presets `LOW`/`MEDIUM`/`HIGH`/`ULTRA` con presupuestos de 8–16 GB RAM y 2–4 GB VRAM (`GraphicsQuality.PRESET_SPECS`), persistencia en `GameSettings`, selector en `SettingsScreen`, aplicación en `main_screen.gd`, `SceneryField` (densidad MultiMesh), `TerrainView` (normales y sombreado PBR por píxel) y `WeatherView` (respeta el preset para no reactivar niebla en `LOW`).
+   Queda pendiente la medición real en GPU y el selector de resolución/modo de ventana si se requiere.
+   
 5. **Lanzamiento.** Windows y Linux están documentados como Release v0.1.0 con instrucciones. Falta
    macOS, que necesita sus plantillas y una máquina o CI de macOS, y la firma de código.
 6. **Relay y NAT.** El relay no atraviesa NAT cerrado: reenvía al puerto del anfitrión, así que este
