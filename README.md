@@ -42,12 +42,12 @@ la IA determinista con cinco dificultades, la capa online con servidor dedicado 
 accesible y localizada, la campaña con tutorial y editor de mapas, y el arte generado por código.
 
 La **fase 13 sigue abierta** y su detalle está en [`docs/progreso/fase_13.md`](docs/progreso/fase_13.md).
-Falta que las partidas del banco de balance se resuelvan con ganador (hoy terminan en tablas al tope de
-9000 ticks), medir el tiempo de cuadro en una GPU real y cerrar el salto gráfico y el empaquetado final.
+El banco de 8 partidas a 20000 ticks sobre mapa 48 (semillas desde 700000) ya registra 4 victorias por eliminación (primera en el tick 8417) y 4 tablas por bajas (ver docs/mediciones/banco_bloque_a/);
+falta equilibrar el balance (el jugador 2 ganó 6 de 8 partidas), medir el tiempo de cuadro en una GPU real y cerrar el salto gráfico y el empaquetado final.
 El 24 de diciembre se corrigieron dos defectos críticos que congelaban la IA: los aldeanos que agotaban
 un nodo con carga encima quedaban parados para siempre, y el ejército se quedaba en dos unidades porque
 la IA insistía en una unidad de legado que no podía pagar. Ambos están corregidos, con prueba de
-regresión y medidos; la IA ya combate, pero las partidas todavía no se resuelven por eliminación.
+regresión y medidos; la IA ya combate y el banco ya resuelve la mitad de las partidas por eliminación.
 
 La suite suma 1978 comprobaciones sin fallos y la comprobación de arquitectura cubre 16 archivos de la
 simulación. El estado completo, los comandos de verificación y lo que queda están en
