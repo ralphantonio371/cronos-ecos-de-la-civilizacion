@@ -28,7 +28,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://scripts/tools/check_architecture.gd
 ```
 
-La suite rápida suma **1975 comprobaciones sin fallos** y tarda unos 85 s en esta máquina. La
+La suite rápida suma **1978 comprobaciones sin fallos** y tarda unos 92 s en esta máquina. La
 comprobación de arquitectura revisa **16 archivos** de `scripts/sim`: prohíbe nodos, presentación,
 aleatoriedad global y relojes del sistema. La CI de GitHub ejecuta lo mismo en cada push a `main`.
 
@@ -121,15 +121,18 @@ godot --path game res://scenes/main_menu.tscn   # menú principal
 - **Fase 13 abierta.** Ver el detalle en `docs/progreso/fase_13.md`. El 24 de diciembre se corrigió el
   defecto crítico que congelaba la IA: los aldeanos que agotaban un nodo con carga encima quedaban
   parados para siempre y la economía se moría. Está localizado, corregido, con prueba de regresión y
-  medido antes y después. Sigue abierta porque las partidas del banco todavía no se resuelven a 9000
-  ticks y porque el tiempo de cuadro no se ha medido en una GPU real.
+  medido antes y después. El mismo día se corrigió un segundo bloqueo: la IA elegía una unidad de legado
+  que no podía pagar y, al fallar la validación, no entrenaba ninguna otra, así que su ejército se
+  congelaba en dos unidades y nunca atacaba. Sigue abierta porque las partidas del banco todavía no se
+  resuelven por eliminación y porque el tiempo de cuadro no se ha medido en una GPU real.
 
 ## Lo que sigue abierto
 
-1. **Balance con partidas resueltas.** Con el bloqueo de la IA corregido, la economía ya no se
-   detiene, pero 6 de 6 partidas del banco siguen en tablas al tope de 9000 ticks. Falta medir con
-   topes más largos, ajustar el ritmo de la agresión y el coste de las eras, y repetir el banco hasta
-   tener ganadores para publicar winrates por civilización y duración media.
+1. **Balance con partidas resueltas.** La IA ya forma ejército y combate: en una partida de 20000
+   ticks hubo primer ataque en el tick 9531 y 7 bajas. Pero el rival no cae dentro del tope y el
+   resultado queda en tablas por bajas. Falta ajustar con mediciones el ritmo de la agresión y el coste
+   de las eras, y repetir el banco hasta tener ganadores para publicar winrates por civilización y
+   duración media.
 2. **Rendimiento en hardware real.** La simulación cumple de sobra, pero el tiempo de cuadro solo se
    midió con renderizado por software (3 a 4 cuadros por segundo en partida real). Sin GPU en la
    máquina de medida, el objetivo de cuadros por segundo no se puede dar por cumplido.
@@ -149,7 +152,8 @@ godot --path game res://scenes/main_menu.tscn   # menú principal
 ## Siguiente paso exacto
 
 Seguir `docs/27_prompt_cierre_total.md` desde el bloque 2: el bloque 1, el defecto de los aldeanos
-ociosos, ya está cerrado y documentado en `docs/progreso/fase_13.md`. El bloque 2 pide conseguir
+ociosos, y el bloqueo del ejército de la IA ya están cerrados y documentados en
+`docs/progreso/fase_13.md`. El bloque 2 pide conseguir
 partidas que se resuelvan y publicar el informe de balance con ganadores. No rehagas la corrección de
 recolección ni la prueba de regresión `game/tests/test_villager_carry.gd`, que ya fijan el
 comportamiento correcto.

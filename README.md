@@ -42,10 +42,12 @@ accesible y localizada, la campaña con tutorial y editor de mapas, y el arte ge
 La **fase 13 sigue abierta** y su detalle está en [`docs/progreso/fase_13.md`](docs/progreso/fase_13.md).
 Falta que las partidas del banco de balance se resuelvan con ganador (hoy terminan en tablas al tope de
 9000 ticks), medir el tiempo de cuadro en una GPU real y cerrar el salto gráfico y el empaquetado final.
-El 24 de diciembre se corrigió el defecto crítico que congelaba la IA: los aldeanos que agotaban un nodo
-con carga encima quedaban parados para siempre; está corregido, con prueba de regresión y medido.
+El 24 de diciembre se corrigieron dos defectos críticos que congelaban la IA: los aldeanos que agotaban
+un nodo con carga encima quedaban parados para siempre, y el ejército se quedaba en dos unidades porque
+la IA insistía en una unidad de legado que no podía pagar. Ambos están corregidos, con prueba de
+regresión y medidos; la IA ya combate, pero las partidas todavía no se resuelven por eliminación.
 
-La suite suma 1975 comprobaciones sin fallos y la comprobación de arquitectura cubre 16 archivos de la
+La suite suma 1978 comprobaciones sin fallos y la comprobación de arquitectura cubre 16 archivos de la
 simulación. El estado completo, los comandos de verificación y lo que queda están en
 [`docs/estado_y_continuacion.md`](docs/estado_y_continuacion.md); la instrucción de trabajo vigente es el
 [prompt de cierre total](docs/27_prompt_cierre_total.md).

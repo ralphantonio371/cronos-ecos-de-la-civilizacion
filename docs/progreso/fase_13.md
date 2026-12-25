@@ -302,16 +302,76 @@ tarea queda en IDLE, la carga se queda en 2 y el jugador recibe 2000 en vez de
   no aparece; lo que falta es que las partidas se decidan dentro del tope de 9000
   ticks.
 
+## Corrección del ejército de la IA (24 de diciembre de 2026)
+
+Con el bloqueo de aldeanos corregido, el banco seguía dando tablas y apareció una
+segunda causa, medida con `game/scripts/tools/diag_ai_army.gd`.
+
+### Qué se midió
+
+Partida de dos jugadores, mapa 48, dificultad normal, cada 2000 ticks: aldeanos,
+militares vivos, población usada y capacidad, cola de producción y qué unidad
+militar elegía la IA.
+
+| tick | aldeanos | militares | población | cola | unidad elegida | validación |
+|---|---|---|---|---|---|---|
+| 2000 | 12 | 1 | 13/20 | 1 | `egipcios_legado_guardia_de_medjay` | no |
+| 4000 | 12 | 2 | 14/20 | 0 | `egipcios_legado_guardia_de_medjay` | no |
+| 6000 | 12 | 2 | 14/20 | 0 | `egipcios_legado_guardia_de_medjay` | no |
+| 16000 | 12 | 2 | 14/20 | 0 | `egipcios_legado_guardia_de_medjay` | no |
+
+En la misma partida, `guerrero` y `lancero` sí pasaban la validación y había
+población y recursos de sobra. El ejército no crecía por otra razón.
+
+### Causa
+
+`_choose_trainable` devolvía una sola unidad militar: la de mejor relación
+ataque/coste. En Egipto esa es la unidad de legado, que puntúa alto pero cuesta
+más de lo que la economía temprana puede pagar. `_append_train` intentaba
+entrenarla, la validación fallaba y la función terminaba sin probar ninguna otra.
+Como la IA volvía a elegir la misma unidad en cada decisión, el ejército quedaba
+congelado en dos unidades toda la partida, muy por debajo del umbral de ataque de
+diez. Ninguna partida podía resolverse porque la IA nunca atacaba.
+
+### Corrección
+
+- `ai_player.gd`: `_military_candidates` devuelve todas las unidades militares
+  entrenables ordenadas por puntuación, con desempate por identificador para que
+  el orden sea total y determinista.
+- `_collect_training_orders` las recorre y se queda con la primera cuyo comando
+  pase la validación real, de modo que una unidad inasequible ya no bloquea la
+  producción.
+- `_append_train` devuelve si consiguió encolar la orden.
+
+### Prueba de regresión
+
+`game/tests/test_ai_army.gd` juega 4000 ticks con dos jugadores y exige que ambos
+formen al menos tres unidades militares. Con el código anterior falla en las dos
+comprobaciones con `militar=2`; con la corrección pasa.
+
+### Medición después del arreglo
+
+- Diagnóstico: el ejército pasa de 1 a 5 unidades entre los ticks 2000 y 4000, y
+  la cola de producción se llena de órdenes militares.
+- Suite completa: **1978 comprobaciones, 0 fallos, 91707 ms** (las 3 nuevas son la
+  prueba de regresión del ejército).
+- Partida de 20000 ticks, dos jugadores, mapa 48: **primer ataque en el tick
+  9531** y **7 bajas**, cuando antes de la corrección no había ni un ataque ni una
+  baja. El resultado sigue siendo tablas por bajas, así que el ritmo de partida
+  continúa abierto: la IA ya combate, pero no elimina al rival dentro del tope.
+
 ## Estado de las condiciones de aceptación
 
-1. **Todas las pruebas pasan: cumplida.** 1975 comprobaciones, 0 fallos, y la
+1. **Todas las pruebas pasan: cumplida.** 1978 comprobaciones, 0 fallos, y la
    comprobación de arquitectura sin violaciones.
 2. **Sin errores críticos conocidos: cumplida tras la corrección del 24 de
    diciembre.** El bloqueo que dejaba a la IA con hasta 39 aldeanos parados y sin
    emitir órdenes está localizado, corregido y fijado por una prueba de regresión;
-   la prueba de larga duración pasa sin bloqueos. Queda abierto, fuera de esta
-   condición, que las partidas del banco no se resuelvan a 9000 ticks: es un
-   problema de ritmo de partida y equilibrio, no un defecto que congele la IA.
+   la prueba de larga duración pasa sin bloqueos. También quedó corregido el
+   bloqueo del ejército, que impedía a la IA atacar. Queda abierto, fuera de esta
+   condición, que las partidas del banco no se resuelvan por eliminación dentro del
+   tope: es un problema de ritmo de partida y equilibrio, no un defecto que
+   congele la IA.
 3. **Rendimiento objetivo cumplido: no demostrada.** La simulación sí cumple de
    sobra (12.03 ms/tick frente a 50 ms/tick), pero el tiempo de cuadro solo se
    midió con renderizado por software (3 a 4 cuadros por segundo en partida real,
@@ -321,10 +381,11 @@ tarea queda en IDLE, la carga se queda en 2 y el jugador recibe 2000 en vez de
 
 Por eso la fase queda **abierta**. Lo que falta para cerrarla:
 
-- Conseguir que las partidas se resuelvan: el bloqueo de la IA ya no congela la
-  economía, pero 6 de 6 partidas siguen en tablas al tope de 9000 ticks. Hay que
-  medir con topes más largos, ajustar el ritmo de la agresión y el coste de las
-  eras, y repetir el banco hasta tener partidas con ganador.
+- Conseguir que las partidas se resuelvan por eliminación: la IA ya forma ejército
+  y combate (primer ataque en el tick 9531 y 7 bajas en una partida de 20000
+  ticks), pero el rival no cae dentro del tope. Hay que ajustar el ritmo de la
+  agresión y el coste de las eras con mediciones, y repetir el banco hasta tener
+  partidas con ganador.
 - Publicar entonces los porcentajes de victoria por civilización, dificultad y
   emparejamiento, y la duración media con desviación.
 - Medir el tiempo de cuadro en una GPU real.
