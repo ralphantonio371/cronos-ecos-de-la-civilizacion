@@ -13,6 +13,15 @@ const COLORBLIND_OFF: StringName = &"ninguno"
 const COLORBLIND_MODES := [&"ninguno", &"deuteranopia", &"protanopia", &"tritanopia"]
 const GRAPHICS_PRESET_DEFAULT: StringName = &"medium"
 const GRAPHICS_PRESETS := [&"low", &"medium", &"high", &"ultra"]
+const WINDOW_MODE_DEFAULT: StringName = &"windowed"
+const WINDOW_MODES := [&"windowed", &"borderless", &"fullscreen"]
+const RESOLUTION_DEFAULT: Vector2i = Vector2i(1920, 1080)
+const RESOLUTIONS: Array[Vector2i] = [
+	Vector2i(1280, 720),
+	Vector2i(1600, 900),
+	Vector2i(1920, 1080),
+	Vector2i(2560, 1440),
+]
 
 ## Teclas por defecto de cada acción reasignable. El orden importa para la
 ## interfaz: se muestra tal cual.
@@ -82,6 +91,8 @@ static var _active_graphics_preset: StringName = GRAPHICS_PRESET_DEFAULT
 var ui_scale: float = 1.0
 var colorblind_mode: StringName = COLORBLIND_OFF
 var graphics_preset: StringName = GRAPHICS_PRESET_DEFAULT
+var window_mode: StringName = WINDOW_MODE_DEFAULT
+var resolution: Vector2i = RESOLUTION_DEFAULT
 var subtitles: bool = true
 var master_volume: int = 80
 var music_volume: int = 70
@@ -107,6 +118,8 @@ func reset() -> void:
 	ui_scale = 1.0
 	colorblind_mode = COLORBLIND_OFF
 	graphics_preset = GRAPHICS_PRESET_DEFAULT
+	window_mode = WINDOW_MODE_DEFAULT
+	resolution = RESOLUTION_DEFAULT
 	subtitles = true
 	master_volume = 80
 	music_volume = 70
@@ -136,6 +149,24 @@ func apply() -> void:
 	_active_colorblind_mode = colorblind_mode
 	_active_graphics_preset = graphics_preset
 	apply_bindings()
+	_apply_display()
+
+
+func _apply_display() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	match window_mode:
+		&"fullscreen":
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		&"borderless":
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+			DisplayServer.window_set_size(resolution)
+		_:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_size(resolution)
 
 
 func _apply_volume(bus_name: StringName, value: int) -> void:
@@ -218,6 +249,21 @@ static func graphics_preset_index(preset_name: StringName = _active_graphics_pre
 	return idx if idx >= 0 else 1
 
 
+static func format_resolution(res: Vector2i) -> String:
+	return "%dx%d" % [res.x, res.y]
+
+
+static func parse_resolution(text: String) -> Vector2i:
+	var parts := text.to_lower().split("x")
+	if parts.size() != 2:
+		return RESOLUTION_DEFAULT
+	var w := int(parts[0].strip_edges())
+	var h := int(parts[1].strip_edges())
+	if w < 640 or h < 360:
+		return RESOLUTION_DEFAULT
+	return Vector2i(w, h)
+
+
 static func palette(mode: StringName) -> Dictionary:
 	return (PALETTES.get(mode, PALETTES[COLORBLIND_OFF]) as Dictionary).duplicate()
 
@@ -230,6 +276,8 @@ func to_dictionary() -> Dictionary:
 		&"ui_scale": ui_scale,
 		&"colorblind_mode": String(colorblind_mode),
 		&"graphics_preset": String(graphics_preset),
+		&"window_mode": String(window_mode),
+		&"resolution": format_resolution(resolution),
 		&"subtitles": subtitles,
 		&"master_volume": master_volume,
 		&"music_volume": music_volume,
@@ -244,6 +292,8 @@ func save_to(path: String = FILE_PATH) -> bool:
 	config.set_value("video", "ui_scale", ui_scale)
 	config.set_value("video", "colorblind_mode", String(colorblind_mode))
 	config.set_value("video", "graphics_preset", String(graphics_preset))
+	config.set_value("video", "window_mode", String(window_mode))
+	config.set_value("video", "resolution", format_resolution(resolution))
 	config.set_value("audio", "subtitles", subtitles)
 	config.set_value("audio", "master_volume", master_volume)
 	config.set_value("audio", "music_volume", music_volume)
@@ -266,6 +316,10 @@ func load_from(path: String = FILE_PATH) -> bool:
 	colorblind_mode = mode if COLORBLIND_MODES.has(mode) else COLORBLIND_OFF
 	var preset := StringName(config.get_value("video", "graphics_preset", String(graphics_preset)))
 	graphics_preset = preset if GRAPHICS_PRESETS.has(preset) else GRAPHICS_PRESET_DEFAULT
+	var mode_w := StringName(config.get_value("video", "window_mode", String(window_mode)))
+	window_mode = mode_w if WINDOW_MODES.has(mode_w) else WINDOW_MODE_DEFAULT
+	var raw_res := String(config.get_value("video", "resolution", format_resolution(resolution)))
+	resolution = parse_resolution(raw_res)
 	subtitles = bool(config.get_value("audio", "subtitles", subtitles))
 	master_volume = clamp_volume(int(config.get_value("audio", "master_volume", master_volume)))
 	music_volume = clamp_volume(int(config.get_value("audio", "music_volume", music_volume)))
