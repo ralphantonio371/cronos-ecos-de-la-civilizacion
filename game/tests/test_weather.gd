@@ -12,6 +12,7 @@ static func run(t: TestContext) -> void:
 	_test_era_coherence(t)
 	_test_variation(t)
 	_test_node(t)
+	_test_graphics_preset(t)
 	_test_no_wall_clock(t)
 
 
@@ -140,6 +141,24 @@ static func _test_node(t: TestContext) -> void:
 		is_equal_approx(light.light_energy, float(WeatherView.evaluate(12, 0)[&"sun_energy"])),
 		"cambiar de era recalcula con la era nueva"
 	)
+	view.free()
+	light.free()
+
+static func _test_graphics_preset(t: TestContext) -> void:
+	t.begin("Clima: respeta el preset gráfico en la niebla")
+	var light := DirectionalLight3D.new()
+	var environment := Environment.new()
+	var view := WeatherView.new()
+	view.setup(light, environment, 5, GraphicsQuality.Preset.LOW)
+	t.ok(not environment.fog_enabled, "Bajo mantiene la niebla desactivada al montar")
+	view.update_from_tick(120)
+	t.ok(not environment.fog_enabled, "Bajo no reactiva la niebla al avanzar el tick")
+	view.set_graphics_preset(GraphicsQuality.Preset.MEDIUM)
+	view.apply(120)
+	t.ok(environment.fog_enabled, "Medio activa la niebla al aplicar el tick")
+	view.set_graphics_preset(GraphicsQuality.Preset.LOW)
+	view.apply(121)
+	t.ok(not environment.fog_enabled, "volver a Bajo apaga la niebla")
 	view.free()
 	light.free()
 
