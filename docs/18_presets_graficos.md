@@ -1,0 +1,71 @@
+# Presets gráficos y presupuestos
+
+Este documento recoge la tabla de presets, los parámetros de entorno y luz que aplica cada uno y su
+presupuesto de memoria. Se separó de `docs/17_direccion_visual_realista.md` el 25 de diciembre de 2026:
+la dirección visual, el pipeline de materiales y los criterios estéticos viven en `docs/17`; aquí solo
+está la escalabilidad técnica que los hace ejecutables en equipos modestos.
+
+La implementación vive en `game/scripts/presentation/graphics_quality.gd` (`GraphicsQuality`), se persiste
+en `GameSettings` y se elige en `SettingsScreen`.
+
+## 1. Presets (`GraphicsQuality.PRESET_SPECS`)
+
+| Preset | Enum / ID | Resolución objetivo | FPS objetivo | RAM (GB) | VRAM (MB) | `render_scale` | Cascadas de sombra | `gi_mode` | Densidad vegetación | `aa_mode` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bajo | `LOW` (`low`) | `1280×720` | 30 | 8 | 1536 | `0.75` | 1 (`SHADOW_ORTHOGONAL`) | `ssao` | `0.35` | `none` |
+| Medio | `MEDIUM` (`medium`) | `1920×1080` | 60 | 8 | 2048 | `1.0` | 2 (`SHADOW_PARALLEL_2_SPLITS`) | `ssao_ssil` | `0.65` | `msaa_2x` |
+| Alto | `HIGH` (`high`) | `2560×1440` | 60 | 16 | 3584 | `1.0` | 4 (`SHADOW_PARALLEL_4_SPLITS`) | `sdfgi` | `0.85` | `taa` |
+| Ultra | `ULTRA` (`ultra`) | `2560×1440` | 60 | 16 | 4096 | `1.0` | 4 (`SHADOW_PARALLEL_4_SPLITS`) | `sdfgi` | `1.0` | `taa_msaa_2x` |
+
+## 2. Parámetros de entorno y luz aplicados
+
+- **SSAO:** activo desde `LOW` (`ssao_radius = 1.0`, `ssao_power = 1.35`, `ssao_light_affect = 0.08`).
+  - `LOW`: intensidad `0.70`, detalle `0.25`.
+  - `MEDIUM`: intensidad `0.90`, detalle `0.35`.
+  - `HIGH`: intensidad `1.15`, detalle `0.45`.
+  - `ULTRA`: intensidad `1.25`, detalle `0.55`.
+- **SSIL, Glow y Niebla:** activados desde `MEDIUM`.
+- **SDFGI:** activado desde `HIGH`.
+- **Ajuste de color:** `adjustment_enabled = true` (`contrast = 1.02` y `saturation = 1.0` en `LOW`; `1.04` y
+  `1.03` en el resto).
+- **Atmósfera por era (`apply_era_atmosphere`):** escala la densidad de niebla según era desde `MEDIUM`
+  (`fog_scale = 0.10` en `MEDIUM`, `0.15` en `HIGH`/`ULTRA`).
+- **Viewport:** escala 3D `0.75` en `LOW` (`1.0` resto); `MSAA_2X` en `MEDIUM`/`ULTRA`; `TAA` en
+  `HIGH`/`ULTRA`.
+
+## 3. Presupuesto de texturas por preset
+
+El presupuesto de VRAM de la tabla es un techo duro: la suma de todas las texturas residentes no puede
+superarlo, y el validador de assets y las pruebas de presupuesto comprueban ese límite. La distribución
+objetivo, que la fase 14 mide y ajusta con números reales, es esta:
+
+| Concepto | Bajo | Medio | Alto | Ultra |
+| --- | --- | --- | --- | --- |
+| Terreno (capas de bioma) | 512 px por capa | 1K por capa | 2K por capa | 2K por capa |
+| Edificios | 512 px | 1K | 2K | 2K |
+| Unidades | 512 px | 1K | 1K | 2K |
+| Agua | 512 px | 1K | 1K | 2K |
+| Singulares (4K permitido) | no | no | sí, contado aparte | sí, contado aparte |
+
+Reglas que acompañan al presupuesto:
+
+- Compresión de textura para GPU en todo lo que pase de 1K, con mipmaps generados.
+- Streaming de texturas: ninguna textura por encima de 1K se carga si su preset no la usa.
+- Las texturas generadas por código se declaran con su receta y su semilla, y cuentan en el presupuesto
+  igual que las importadas.
+
+## 4. Estado de implementación
+
+- `GraphicsQuality` aplica entorno, luz, viewport y atmósfera por era.
+- `GameSettings` persiste `graphics_preset`, resolución y modo de ventana; `SettingsScreen` los ofrece.
+- `main_screen.gd` aplica el preset guardado a entorno, viewport, luz y densidad de vegetación.
+- `SceneryField` filtra la densidad de decoración de forma determinista según el preset.
+- `TerrainView`, `WeatherView` y el resto de vistas respetan el preset para no reactivar efectos costosos
+  en `LOW`.
+
+## 5. Pendientes
+
+1. Medir tiempos de cuadro en GPU real para validar los objetivos de 30/60 FPS. No se puede hacer en una
+   máquina sin GPU: pertenece al bloque B de la fase 13 y aquí solo se documenta el procedimiento.
+2. Ajustar los presupuestos de texturas de la sección 3 con las medidas reales de memoria que produzca la
+   fase 14.

@@ -23,7 +23,8 @@ Contiene la especificación completa y el proyecto jugable en [`game/`](game/), 
 | [`docs/11_apendices_tablas.md`](docs/11_apendices_tablas.md) | Anexo J: tablas de referencia rápida, glosario, decisiones abiertas. |
 | [`docs/12_red_y_conectividad.md`](docs/12_red_y_conectividad.md) | Red y conectividad. |
 | [`docs/13_manual_jugador_red_modding.md`](docs/13_manual_jugador_red_modding.md) | Manual de jugador, red y modding: cómo jugar, montar una partida en red y cambiar los datos del juego. |
-| [`docs/17_direccion_visual_realista.md`](docs/17_direccion_visual_realista.md) | Dirección visual realista.|
+| [`docs/17_direccion_visual_realista.md`](docs/17_direccion_visual_realista.md) | Norma visual vigente: referencia, materiales PBR, pipeline, licencias y criterios de aceptación. |
+| [`docs/18_presets_graficos.md`](docs/18_presets_graficos.md) | Presets Bajo/Medio/Alto/Ultra, parámetros aplicados y presupuesto de memoria y texturas. |
 | [`docs/decisiones/`](docs/decisiones/) | Registros de decisiones de arquitectura (ADR): motor, pruebas, y las que vengan. |
 | [`docs/29_prompt_fase_grafica.md`](docs/29_prompt_fase_grafica.md) | Prompt de fase única para ejecutar el cierre gráfico completo (fase 14) de forma autónoma. |
 | [`game/`](game/) | Proyecto de Godot 4.8 con el código del juego. Ver [`game/README.md`](game/README.md) para comandos. |

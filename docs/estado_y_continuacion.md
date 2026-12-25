@@ -18,8 +18,10 @@ desde otra sesión sin depender del historial de conversación. Está actualizad
   bloques y `docs/26_prompt_autonomo_fases_siguientes.md` como histórico.
 - Fase gráfica aislada: `docs/29_prompt_fase_grafica.md` define la fase 14 (cierre gráfico realista) como
   fase única con su propia definición de terminado, para ejecutarla sin abrir las demás.
-- Propuesta gráfica exploratoria: `docs/16_direccion_grafica_fotorrealista.md` y `docs/17_direccion_visual_realista.md`; la dirección vigente
-  del arte sigue siendo `docs/08_graficos_arte_audio.md` y la fase gráfica realista no está adoptada.
+- Dirección visual: `docs/17_direccion_visual_realista.md` es la norma vigente desde el 25 de diciembre de
+  2026; los presets y presupuestos están en `docs/18_presets_graficos.md`. `docs/08_graficos_arte_audio.md`
+  conserva su vigencia para audio y ergonomía de interfaz, y `docs/16_direccion_grafica_fotorrealista.md`
+  queda como propuesta histórica.
 - Pruebas: `game/tests`, ejecutadas por `game/tests/run_tests.gd` en CI.
 
 ## Cómo comprobar que todo está sano
