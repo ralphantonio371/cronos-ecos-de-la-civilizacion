@@ -95,4 +95,10 @@ static func run(t: TestContext) -> void:
 	t.eq(GameSettings.graphics_preset_index(&"high"), GraphicsQuality.Preset.HIGH, "índice high coincide")
 	t.eq(GameSettings.graphics_preset_index(&"ultra"), GraphicsQuality.Preset.ULTRA, "índice ultra coincide")
 	t.eq(GameSettings.graphics_preset_index(&"invalido"), GraphicsQuality.Preset.MEDIUM, "valor inválido cae a Medio")
-	
+	t.begin("Gráficos: GameSettings valida resolución y modo de ventana")
+	t.eq(settings.window_mode, GameSettings.WINDOW_MODE_DEFAULT, "modo de ventana por defecto es windowed")
+	t.eq(settings.resolution, GameSettings.RESOLUTION_DEFAULT, "resolución por defecto es 1920x1080")
+	t.eq(GameSettings.format_resolution(Vector2i(1280, 720)), "1280x720", "formatea resolución correctamente")
+	t.eq(GameSettings.parse_resolution("1600x900"), Vector2i(1600, 900), "parsea resolución válida")
+	t.eq(GameSettings.parse_resolution("invalida"), GameSettings.RESOLUTION_DEFAULT, "resolución inválida cae al defecto")
+	t.eq(GameSettings.parse_resolution("320x200"), GameSettings.RESOLUTION_DEFAULT, "resolución demasiado pequeña cae al defecto")	
