@@ -8,6 +8,10 @@ extends RefCounted
 
 ## Alcance de ataque de `entity` contra `target`, en unidades crudas. Es la misma
 ## distancia que usa el combate para decidir si ya puede golpear.
+## Búsquedas de camino máximas por llamada a approach_route (cada una es un A*).
+const MAX_ROUTE_TRIES: int = 2
+
+
 static func attack_reach(entity: SimEntity, target: SimEntity) -> int:
 	var reach := maxi(entity.attack_range_raw, entity.radius_raw + target.radius_raw)
 	if target.is_building:
@@ -18,12 +22,15 @@ static func attack_reach(entity: SimEntity, target: SimEntity) -> int:
 	return reach
 
 
-## Distancia, en unidades crudas, de la celda exterior más cercana a la huella
-## de un edificio, medida desde su centro: media huella más media celda.
+## Distancia, en unidades crudas, a la celda exterior más lejana del centro de
+## un edificio que aún toca su huella. La huella no es simétrica (una huella de 4
+## ocupa de -2 a +1 celdas), así que hay que cubrir el lado de -2 más la celda
+## exterior: (mitad de la huella + 1) celdas. Con 2500 el centro urbano del
+## jugador quedaba inalcanzable por el oeste (medido en el banco).
 static func _building_edge_reach_raw(target: SimEntity) -> int:
 	var def := GameData.building(target.type_id)
 	var footprint := 1 if def == null else def.footprint
-	return (footprint * 1000) / 2 + 500
+	return (footprint / 2 + 1) * 1000
 
 
 ## Radio, en celdas, en el que se busca un punto desde el que golpear. Los
@@ -131,7 +138,14 @@ static func approach_route(
 		ring.sort_custom(func(a: Array, b: Array) -> bool:
 			return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
 		)
+		# Como mucho MAX_ROUTE_TRIES búsquedas de camino por llamada: cada una es
+		# un A* completo, y sin tope una unidad sin salida hacía miles por decisión
+		# (medido: una partida del banco tardó 16 minutos).
+		var tries := 0
 		for pair: Array in ring:
+			if tries >= MAX_ROUTE_TRIES:
+				break
+			tries += 1
 			var path := state.pathfinder.find_path(start_cell, pair[1])
 			if not path.is_empty():
 				return path

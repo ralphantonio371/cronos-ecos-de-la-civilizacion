@@ -54,15 +54,17 @@ func _step_gather(state: GameState, entity: SimEntity) -> void:
 		_start_return(state, entity)
 		return
 	if _distance_squared(entity, target) > ADJACENT_RAW * ADJACENT_RAW:
-		if not entity.has_path() and not _path_to_entity(state, entity, target, ADJACENT_RAW):
-			# Sin ruta hasta el nodo el aldeano se quedaba parado para siempre con
-			# la orden puesta (medido: recolectores encerrados junto al centro).
-			# Si lleva carga la entrega; si no, queda libre para reasignarse.
-			entity.clear_path()
-			if entity.is_carrying():
-				_start_return(state, entity)
-			else:
-				entity.clear_task()
+		if not entity.has_path():
+			var routed := _path_to_entity(state, entity, target, ADJACENT_RAW)
+			# Sin ruta, o con una ruta de una sola celda que aun así deja al aldeano
+			# fuera de alcance, no hay forma de llegar: recalcularla cada tick costaba
+			# un A* por tick y aldeano. Si lleva carga la entrega; si no, queda libre.
+			if not routed or entity.path.size() <= 1:
+				entity.clear_path()
+				if entity.is_carrying():
+					_start_return(state, entity)
+				else:
+					entity.clear_task()
 		return
 	entity.clear_path()
 	entity.gather_progress += 1

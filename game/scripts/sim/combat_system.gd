@@ -41,6 +41,12 @@ func _step_attack(state: GameState, entity: SimEntity) -> void:
 				state, entity, target, reach, PathHelper.attack_radius(target), not target.is_building
 			):
 				entity.clear_task()
+			elif entity.path.size() <= 1:
+				# Ya está en la única celda desde la que podría golpear y aun así
+				# queda fuera de alcance: recalcular cada tick costaba un A* por
+				# tick y unidad (medido: 16 minutos por partida). Se suelta la orden.
+				entity.clear_path()
+				entity.clear_task()
 		return
 	entity.clear_path()
 	if entity.attack_cooldown_remaining > 0:
