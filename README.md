@@ -27,6 +27,7 @@ Contiene la especificación completa y el proyecto jugable en [`game/`](game/), 
 | [`docs/18_presets_graficos.md`](docs/18_presets_graficos.md) | Presets Bajo/Medio/Alto/Ultra, parámetros aplicados y presupuesto de memoria y texturas. |
 | [`docs/decisiones/`](docs/decisiones/) | Registros de decisiones de arquitectura (ADR): motor, pruebas, y las que vengan. |
 | [`docs/29_prompt_fase_grafica.md`](docs/29_prompt_fase_grafica.md) | Prompt de fase única para ejecutar el cierre gráfico completo (fase 14) de forma autónoma. |
+| [`docs/35_pipeline_sprites_horneados.md`](docs/35_pipeline_sprites_horneados.md) | Pipeline de sprites horneados: cómo convertir un modelo en sprites direccionales y activarlos en el juego. |
 | [`game/`](game/) | Proyecto de Godot 4.8 con el código del juego. Ver [`game/README.md`](game/README.md) para comandos. |
 
 ## Cómo empezar

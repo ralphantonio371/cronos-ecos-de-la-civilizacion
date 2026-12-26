@@ -15,6 +15,10 @@ jobs:
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v4
+        with:
+          ## Los atlas de sprites viven en Git LFS: sin esto la CI recibe
+          ## punteros de texto y las pruebas de arte no pueden abrirlos.
+          lfs: true
 
       - name: Descargar Godot headless
         run: |
