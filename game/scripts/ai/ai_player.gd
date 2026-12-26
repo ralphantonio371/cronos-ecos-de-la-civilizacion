@@ -16,8 +16,9 @@ extends RefCounted
 const COMMAND_DELAY_TICKS: int = 2
 const MAX_GATHER_ORDERS: int = 4
 const MAX_ATTACK_ORDERS: int = 12
-const MAX_REACH_CHECKS: int = 4
+const MAX_REACH_CHECKS: int = 24
 const MAX_SCOUT_ORDERS: int = 1
+const MAX_SCOUT_ORDERS_READY: int = 12
 const DEFAULT_DIFFICULTY: StringName = &"normal"
 
 ## Cada dificultad define comportamiento, no ventajas. Los valores son enteros
@@ -148,6 +149,7 @@ const RESEARCH_SURPLUS: int = 60
 ## Vivienda básica: la única construcción que la IA levanta por ahora. Sube el
 ## tope de población, que es lo que la deja crecer más allá del inicial.
 const HOUSE_ID: StringName = &"casa"
+const TOWN_CENTER_ID: StringName = &"centro_urbano"
 const HOUSE_SEARCH_RADIUS: int = 12
 const HOUSE_CELLS_PER_RING: int = 48
 const FREE_POPULATION_MARGIN: int = 3
@@ -803,7 +805,19 @@ func _visible_enemy(state: GameState, from: SimEntity) -> SimEntity:
 	candidates.sort_custom(func(a: Array, b: Array) -> bool:
 		return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
 	)
+	# El centro urbano rival decide la partida: si está a la vista y se puede
+	# llegar, el ejército va a por él antes que a cualquier otro enemigo.
 	var checks := 0
+	for pair: Array in candidates:
+		var center: SimEntity = state.entities[pair[1]]
+		if center.type_id != TOWN_CENTER_ID:
+			continue
+		if checks >= MAX_REACH_CHECKS:
+			break
+		checks += 1
+		if PathHelper.can_reach(state, from, center):
+			return center
+	checks = 0
 	for pair: Array in candidates:
 		if checks >= MAX_REACH_CHECKS:
 			break
@@ -852,9 +866,14 @@ func _collect_scout_orders(state: GameState, units: Array, commands: Array) -> v
 		return
 	if _has_visible_enemy(state):
 		return
+	# Con ejército listo se explora en grupo: un explorador por decisión dejaba al
+	# resto esperando en casa y el ataque no llegaba a encontrar al rival.
+	var max_orders := MAX_SCOUT_ORDERS
+	if _count_role(state, units, false) >= attack_threshold:
+		max_orders = MAX_SCOUT_ORDERS_READY
 	var orders := 0
 	for entity: SimEntity in units:
-		if orders >= MAX_SCOUT_ORDERS:
+		if orders >= max_orders:
 			return
 		if entity.attack <= 0:
 			continue
