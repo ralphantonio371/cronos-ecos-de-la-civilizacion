@@ -971,7 +971,7 @@ Los once puntos de `docs/29_prompt_fase_grafica.md`, comprobados uno a uno desde
 | 10 | `docs/progreso/fase_14.md` con cada paso medido antes y después, bloques D a I del registro en su estado real, estado del proyecto y README actualizados | Este documento, `docs/progreso/cierre_total.md`, `docs/estado_y_continuacion.md` y `README.md`, actualizados en el mismo commit que este cierre | Cumplido |
 | 11 | Suite sin fallos, arquitectura sin violaciones, CI en verde y todo subido a `main` | La verificación de abajo, y la CI del último push | Cumplido |
 
-El punto 9 es el único que queda en parcial y no se disimula: la fase tiene 26 capturas comparativas, pero no
+El punto 9 es el único que queda en parcial y no se disimula: la fase tiene 25 capturas comparativas, pero no
 cubren todas las combinaciones que el punto enumera. Hacer una parrilla de biomas, presets y eras pediría
 escenas de captura nuevas y no se hizo. Lo que sí hay está medido y con su comando.
 
