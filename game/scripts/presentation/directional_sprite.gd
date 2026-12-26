@@ -11,11 +11,13 @@ extends Sprite3D
 signal animacion_terminada(nombre: StringName)
 
 const SHADER := "res://shaders/sprite_direccional.gdshader"
+## Ritmo que se usa cuando ni quien llama ni el atlas dicen nada.
+const FPS_POR_DEFECTO := 12.0
 
 var atlas: SpriteAtlas
 var animacion: StringName = &"idle"
 var rumbo: int = 0
-var fps: float = 12.0
+var fps: float = FPS_POR_DEFECTO
 var bucle: bool = true
 var indice: int = 0
 
@@ -59,8 +61,12 @@ func reproducir(nombre: StringName, velocidad: float = -1.0, repetir: bool = tru
 		indice = 0
 		_acumulado = 0.0
 	animacion = nombre
-	if velocidad > 0.0:
-		fps = velocidad
+	## El ritmo lo manda quien llama; si no dice nada, lo dicta el atlas, que
+	## guarda el fps de cada animación; y si el atlas es antiguo y no lo trae,
+	## se usa el valor por defecto. Así el paso puede durar 0.600 s exactos sin
+	## que quien reproduce tenga que conocer los tiempos de la simulación.
+	var ritmo := velocidad if velocidad > 0.0 else atlas.fps(nombre)
+	fps = ritmo if ritmo > 0.0 else FPS_POR_DEFECTO
 	bucle = repetir
 	_aplicar_fotograma()
 

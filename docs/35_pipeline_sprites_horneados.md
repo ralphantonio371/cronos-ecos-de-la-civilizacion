@@ -8,7 +8,7 @@ CRONOS puede dibujar unidades con sprites direccionales pre-renderizados, igual 
 
 | Pieza | Ruta | Función |
 |---|---|---|
-| Cargador de atlas | `game/scripts/presentation/sprite_atlas.gd` | Lee `atlas.json`, recorta fotogramas y elige rumbo |
+| Cargador de atlas | `game/scripts/presentation/sprite_atlas.gd` | Lee `atlas.json`, recorta fotogramas, elige rumbo y ritmo |
 | Nodo direccional | `game/scripts/presentation/directional_sprite.gd` | Sprite3D con animación por reloj y color de jugador |
 | Biblioteca | `game/scripts/presentation/sprite_library.gd` | Descubre atlas por era, civilización y rol |
 | Shader | `game/shaders/sprite_direccional.gdshader` | Tiñe las zonas de la máscara de color |
@@ -34,8 +34,11 @@ xvfb-run -a godot --path game --rendering-driver opengl3 --script res://scripts/
 2. Empaquetar los fotogramas. La carpeta debe contener todas las animaciones juntas, con nombres `<animacion>_<rumbo>_<fotograma>.png`:
 
 ```bash
-python3 plantillas/quantize_and_atlas.py /tmp/frames game/assets/sprites/unidad_infanteria_era3
+python3 plantillas/quantize_and_atlas.py /tmp/frames game/assets/sprites/unidad_infanteria_era3 \
+    --fps idle=8 --fps walk=13.33
 ```
+
+Cada animación declara su propio ritmo con `--fps`, repetible. El dato viaja en `atlas.json` y el nodo lo usa al reproducir, así que el paso puede durar los 0.600 s que espera la simulación sin que nadie tenga que pasarlo por código. Si un atlas no declara ritmo, se usa el valor por defecto de 12 fps: los atlas anteriores siguen funcionando sin tocarlos.
 
 3. Activar el modo sprite en `project.godot`:
 

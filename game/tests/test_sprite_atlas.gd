@@ -10,6 +10,7 @@ static func run(t: TestContext) -> void:
 	_test_atlas_en_memoria(t)
 	_test_fotogramas_fuera_de_rango(t)
 	_test_animaciones(t)
+	_test_fps(t)
 	_test_sprite(t)
 	_test_biblioteca(t)
 
@@ -83,6 +84,64 @@ static func _test_animaciones(t: TestContext) -> void:
 	t.eq(lista, ["idle", "walk"] as Array[String], "las animaciones salen ordenadas")
 	t.eq(atlas.primera_animacion(), &"idle", "la primera animación es la de reposo")
 	t.eq(atlas.duracion(&"walk"), 2.0, "la duración usa la animación más larga")
+
+
+static func _atlas_con_fps() -> SpriteAtlas:
+	## Atlas en el formato actual: cada animación declara su ritmo y sus rumbos.
+	var imagen := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	imagen.fill(Color(0, 1, 0, 1))
+	var textura := ImageTexture.create_from_image(imagen)
+	var datos := {
+		"rumbos": [0, 1],
+		"animaciones": {
+			"walk": {"fps": 13.33, "rumbos": {"0": ["walk_00_000", "walk_00_001"]}},
+			"idle": {"fps": 8.0, "rumbos": {"0": ["idle_00_000"]}},
+			"ataque": {"rumbos": {"0": ["walk_00_000"]}},
+		},
+		"rects": {
+			"walk_00_000": {"x": 0, "y": 0, "w": 16, "h": 16},
+			"walk_00_001": {"x": 16, "y": 0, "w": 16, "h": 16},
+			"idle_00_000": {"x": 16, "y": 16, "w": 16, "h": 16},
+		},
+	}
+	return SpriteAtlas.desde_datos(textura, datos)
+
+
+static func _test_fps(t: TestContext) -> void:
+	t.begin("Sprites: fps por animación")
+	var atlas := _atlas_con_fps()
+	t.ok(absf(atlas.fps(&"walk") - 13.33) < 0.01, "el atlas declara el ritmo del paso")
+	t.ok(absf(atlas.fps(&"idle") - 8.0) < 0.01, "cada animación tiene su propio ritmo")
+	t.eq(atlas.fps(&"ataque"), 0.0, "una animación sin ritmo declarado devuelve cero")
+	t.eq(atlas.fotogramas(&"walk", 0), 2, "el formato con ritmo no pierde fotogramas")
+	t.eq(atlas.rect_fotograma(&"walk", 0, 1), Rect2(16, 0, 16, 16),
+		"el recorte sigue funcionando con el formato nuevo")
+	t.eq(_atlas_de_prueba().fps(&"walk"), 0.0, "un atlas antiguo no inventa ritmo")
+
+	var sprite := DirectionalSprite.new()
+	sprite.configurar(atlas, &"walk")
+	t.ok(absf(sprite.fps - 13.33) < 0.01, "el nodo adopta el ritmo del atlas al montarse")
+	sprite.reproducir(&"idle")
+	t.ok(absf(sprite.fps - 8.0) < 0.01, "cambiar de animación cambia el ritmo")
+	sprite.reproducir(&"walk", 20.0)
+	t.ok(absf(sprite.fps - 20.0) < 0.01, "quien reproduce puede imponer su ritmo")
+	sprite.reproducir(&"walk")
+	t.ok(absf(sprite.fps - 13.33) < 0.01, "sin ritmo explícito vuelve al del atlas")
+	sprite.free()
+
+	var antiguo := DirectionalSprite.new()
+	antiguo.configurar(_atlas_de_prueba(), &"walk")
+	t.ok(absf(antiguo.fps - DirectionalSprite.FPS_POR_DEFECTO) < 0.01,
+		"un atlas sin ritmo usa el valor por defecto")
+	antiguo.free()
+
+	var reloj := DirectionalSprite.new()
+	reloj.configurar(atlas, &"walk")
+	reloj.avanzar(0.08)
+	t.eq(reloj.indice, 1, "a 13.33 fps, 0.08 s avanza un fotograma")
+	reloj.avanzar(0.08)
+	t.eq(reloj.indice, 0, "el ciclo de dos fotogramas vuelve al principio")
+	reloj.free()
 
 
 static func _test_sprite(t: TestContext) -> void:
