@@ -16,7 +16,8 @@ extends RefCounted
 const COMMAND_DELAY_TICKS: int = 2
 const MAX_GATHER_ORDERS: int = 4
 const MAX_ATTACK_ORDERS: int = 12
-const MAX_REACH_CHECKS: int = 24
+const MAX_REACH_CHECKS: int = 8
+const MAX_NODE_REACH_CHECKS: int = 4
 const MAX_SCOUT_ORDERS: int = 1
 const MAX_SCOUT_ORDERS_READY: int = 12
 const DEFAULT_DIFFICULTY: StringName = &"normal"
@@ -109,6 +110,7 @@ var _last_decision_tick: int = -1
 ## rechazaría al ejecutarse).
 var _last_research_tick: int = -100000
 var _sequence: int = 0
+var _node_reach_checks: int = 0
 ## Último tick en que esta IA emitió gasto (construir, entrenar, investigar) y
 ## último en que emitió una orden de era. Sirven para no dejar la era sin pagar.
 var _last_spend_tick: int = -100000
@@ -151,6 +153,10 @@ const RESEARCH_SURPLUS: int = 60
 const HOUSE_ID: StringName = &"casa"
 const TOWN_CENTER_ID: StringName = &"centro_urbano"
 const HOUSE_SEARCH_RADIUS: int = 12
+## Una casa a radio 3 ocupa el anillo por el que los aldeanos y el ejército
+## llegan al centro urbano (huella 4): cerrado ese anillo, el centro queda
+## intacto pero inalcanzable, y ni se entrega ni se ataca. Medido en el banco.
+const HOUSE_MIN_RADIUS: int = 5
 const HOUSE_CELLS_PER_RING: int = 48
 const FREE_POPULATION_MARGIN: int = 3
 
@@ -269,6 +275,7 @@ func _distance_sq(a: SimEntity, b: SimEntity) -> int:
 
 
 func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> void:
+	_node_reach_checks = 0
 	var orders := 0
 	var villager_total := 0
 	var kind_counts := {}
@@ -343,6 +350,12 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 ## Verdadero si el aldeano tiene ruta hasta el nodo, con el mismo radio que usa
 ## el sistema de recolección para acercarse.
 func _can_reach_node(state: GameState, entity: SimEntity, node: SimEntity) -> bool:
+	# Tope por decisión: cada comprobación es una búsqueda de ruta, y un aldeano
+	# encerrado se comprobaba en cada decisión (medido: partidas de 5 veces más
+	# tiempo). Lo que no se comprueba espera a la siguiente decisión.
+	if _node_reach_checks >= MAX_NODE_REACH_CHECKS:
+		return false
+	_node_reach_checks += 1
 	return not PathHelper.approach_route(
 		state, entity, node, GatherSystem.ADJACENT_RAW, 3
 	).is_empty()
@@ -561,7 +574,7 @@ func _find_build_cell(state: GameState, origin: int) -> Vector2i:
 	var probe := BuildCommand.new()
 	probe.building_id = HOUSE_ID
 	probe.player_id = player_id
-	for radius: int in range(3, HOUSE_SEARCH_RADIUS + 1):
+	for radius: int in range(HOUSE_MIN_RADIUS, HOUSE_SEARCH_RADIUS + 1):
 		var step: int = maxi(1, (radius * 8) / HOUSE_CELLS_PER_RING)
 		for offset: int in range(-radius, radius + 1, step):
 			for candidate: Vector2i in [
