@@ -270,13 +270,14 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 	var orders := 0
 	var villager_total := 0
 	var kind_counts := {}
+	# Cuenta a todo aldeano asignado a un nodo, esté recolectando o volviendo con
+	# carga: si solo contara a los que van sin carga, el reparto no vería la
+	# comida que ya llega al centro y seguiría sin asignar madera.
 	for entity: SimEntity in units:
 		var def := GameData.unit(entity.type_id)
 		if def == null or not def.can_gather:
 			continue
 		villager_total += 1
-		if entity.task != SimEntity.Task.GATHER or entity.carry_amount > 0:
-			continue
 		var current: SimEntity = state.get_entity(entity.gather_target_id)
 		if current == null or not current.is_alive() or current.resource_amount <= 0:
 			continue
@@ -291,12 +292,39 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 		if entity.task == SimEntity.Task.RETURN:
 			# Está volviendo con la carga: interrumpirlo perdería el viaje.
 			continue
-		if entity.task == SimEntity.Task.GATHER:
-			var current: SimEntity = state.get_entity(entity.gather_target_id)
-			if current != null and current.is_alive() and current.resource_amount > 0:
+		var held: SimEntity = state.get_entity(entity.gather_target_id)
+		var holds_node := held != null and held.is_alive() and held.resource_amount > 0
+		if entity.task == SimEntity.Task.GATHER and holds_node:
+			if entity.carry_amount > 0:
 				continue
+			# Sin carga, el aldeano puede cambiar de nodo sin perder nada. Se le
+			# quita de su recurso actual para que el reparto decida si lo cambia.
+			var held_kind: StringName = held.resource_kind
+			kind_counts[held_kind] = int(kind_counts.get(held_kind, 0)) - 1
+			var wanted_now := _pick_resource_kind(state, kind_counts, villager_total)
+			if wanted_now == held_kind:
+				kind_counts[held_kind] = int(kind_counts.get(held_kind, 0)) + 1
+				continue
+			var moved := _best_resource(state, entity, unit_def, wanted_now)
+			if moved != null and not _can_reach_node(state, entity, moved):
+				moved = null
+			if moved == null or moved.id == held.id or moved.resource_kind != wanted_now:
+				kind_counts[held_kind] = int(kind_counts.get(held_kind, 0)) + 1
+				continue
+			kind_counts[wanted_now] = int(kind_counts.get(wanted_now, 0)) + 1
+			var switch := GatherCommand.new()
+			switch.entity_id = entity.id
+			switch.target_id = moved.id
+			_new_command(switch, state)
+			if switch.validate(state):
+				commands.append(switch)
+				orders += 1
+			continue
 		var wanted := _pick_resource_kind(state, kind_counts, villager_total)
 		var target := _best_resource(state, entity, unit_def, wanted)
+		if target != null and not _can_reach_node(state, entity, target):
+			# Un nodo sin ruta dejaba al aldeano parado con la orden: se busca otro.
+			target = null
 		if target != null:
 			kind_counts[wanted] = int(kind_counts.get(wanted, 0)) + 1
 		if target == null:
@@ -308,6 +336,14 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 		if command.validate(state):
 			commands.append(command)
 			orders += 1
+
+
+## Verdadero si el aldeano tiene ruta hasta el nodo, con el mismo radio que usa
+## el sistema de recolección para acercarse.
+func _can_reach_node(state: GameState, entity: SimEntity, node: SimEntity) -> bool:
+	return not PathHelper.approach_route(
+		state, entity, node, GatherSystem.ADJACENT_RAW, 3
+	).is_empty()
 
 
 ## Elige el recurso que más falta para el reparto deseado, en unidades de tanto
@@ -463,7 +499,7 @@ func _collect_training_orders(
 			_append_train(state, player, buildings, villager_id, commands)
 			return
 	var army := _count_role(state, units, false) + _queued_count(player, false)
-	if army >= army_target:
+	if army >= _army_cap(player):
 		return
 	if villagers * 2 < villager_target:
 		# Primero la economía: sin aldeanos el ejército no se sostiene.
@@ -493,7 +529,7 @@ func _collect_build_orders(
 	## el mismo coste y necesita terreno libre, igual que el jugador humano.
 	if state.map == null or buildings.is_empty():
 		return
-	if player.population_capacity >= population_target:
+	if player.population_capacity >= _population_cap(player):
 		return
 	if player.population_free() > FREE_POPULATION_MARGIN:
 		return
@@ -566,7 +602,41 @@ func _saving_for_era(state: GameState, player: PlayerState) -> bool:
 	var era_def := GameData.era(player.era)
 	if era_def == null or era_def.is_final():
 		return false
+	# Una era que cuesta algo que la IA no puede recolectar (conocimiento, fe) no
+	# se alcanza ahorrando: guardar para ella dejaba de entrenar tropas para
+	# siempre, con miles de comida y madera sin usar. Medido en el banco.
+	if not _era_cost_is_gatherable(era_def):
+		return false
 	return not player.can_afford(era_def.advance_cost)
+
+
+## Verdadero si todo el costo de la era sale de la recolección de la IA.
+func _era_cost_is_gatherable(era_def: EraDef) -> bool:
+	for kind: Variant in era_def.advance_cost.keys():
+		if not GATHER_PRIORITY.has(kind):
+			return false
+	return true
+
+
+## Con excedente de recursos la IA sigue produciendo por encima de su objetivo
+## normal. Antes se quedaba con miles de comida sin gastar en cuanto llegaba al
+## tope, así que nunca reunía un ejército capaz de destruir al rival.
+const SURPLUS_FOOD: int = 600
+const SURPLUS_WOOD: int = 400
+const SURPLUS_ARMY_BONUS: int = 12
+const SURPLUS_POPULATION_BONUS: int = 20
+
+
+func _has_surplus(player: PlayerState) -> bool:
+	return player.get_resource(&"food") >= SURPLUS_FOOD and player.get_resource(&"wood") >= SURPLUS_WOOD
+
+
+func _army_cap(player: PlayerState) -> int:
+	return army_target + (SURPLUS_ARMY_BONUS if _has_surplus(player) else 0)
+
+
+func _population_cap(player: PlayerState) -> int:
+	return population_target + (SURPLUS_POPULATION_BONUS if _has_surplus(player) else 0)
 
 
 func _has_economy_reserve(player: PlayerState) -> bool:
