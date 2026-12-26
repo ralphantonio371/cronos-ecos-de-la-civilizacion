@@ -177,6 +177,9 @@ static func _test_biblioteca(t: TestContext) -> void:
 	SpriteLibrary.limpiar_cache()
 	t.ok(not SpriteLibrary.activo(), "el modo sprite llega apagado por defecto")
 	t.ok(FileAccess.file_exists(SpriteLibrary.ATLAS_EJEMPLO), "el atlas de ejemplo existe en el repositorio")
+	t.ok(FileAccess.file_exists("res://scripts/tools/bake_sprites.gd"), "el horneador de sprites vive en el repositorio")
+	t.ok(FileAccess.file_exists("res://scripts/tools/quantize_and_atlas.py"),
+		"el empaquetador de sprites vive junto al horneador")
 	t.ok(SpriteLibrary.hay_arte(3, &"", &"infanteria"), "encuentra el atlas horneado de infantería")
 	t.ok(not SpriteLibrary.hay_arte(3, &"", &"caballeria"), "no inventa arte que no existe")
 	var primero := SpriteLibrary.atlas_unidad(3, &"", &"infanteria")

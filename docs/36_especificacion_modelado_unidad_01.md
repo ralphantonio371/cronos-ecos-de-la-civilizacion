@@ -116,7 +116,7 @@ godot --path game --rendering-driver opengl3 --script res://scripts/tools/bake_s
 3. Empaquetar con la máscara de color de jugador activada:
 
 ```bash
-python3 plantillas/quantize_and_atlas.py /tmp/guerrero game/assets/sprites/unidad_infanteria_era3_griegos \
+python3 game/scripts/tools/quantize_and_atlas.py /tmp/guerrero game/assets/sprites/unidad_infanteria_era3_griegos \
     --player-color "#0000FF" --tolerancia 24
 ```
 
