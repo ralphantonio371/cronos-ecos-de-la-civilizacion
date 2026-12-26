@@ -29,7 +29,7 @@ func _step_attack(state: GameState, entity: SimEntity) -> void:
 		entity.clear_task()
 		entity.clear_path()
 		return
-	var reach := maxi(entity.attack_range_raw, entity.radius_raw + target.radius_raw)
+	var reach := PathHelper.attack_reach(entity, target)
 	var dx := target.position.x.raw - entity.position.x.raw
 	var dy := target.position.y.raw - entity.position.y.raw
 	var distance_squared := dx * dx + dy * dy

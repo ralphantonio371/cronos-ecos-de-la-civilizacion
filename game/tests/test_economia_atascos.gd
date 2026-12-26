@@ -37,6 +37,32 @@ static func run(t: TestContext) -> void:
 	_test_build_blocked_by_unit_inside_footprint(t)
 	_test_build_blocked_by_unit_path_through_footprint(t)
 	_test_gatherer_without_route_is_released(t)
+	_test_melee_reaches_town_center(t)
+
+
+static func _test_melee_reaches_town_center(t: TestContext) -> void:
+	var world := _build_world()
+	var state: GameState = world["state"]
+	var map: MapDef = world["map"]
+	state.add_player(2, "Dos")
+	var loop := GameLoop.new()
+	loop.setup(state)
+	loop.add_system(MovementSystem.new())
+	loop.add_system(CombatSystem.new())
+	loop.add_system(VisionSystem.new())
+	var center := Spawner.spawn_building(state, 2, &"centro_urbano", _cell_position(map, 20, 20))
+	var warrior := Spawner.spawn_unit(state, 1, &"guerrero", _cell_position(map, 14, 20))
+	var start_hp := center.hp
+	var command := AttackCommand.new()
+	command.player_id = 1
+	command.entity_id = warrior.id
+	command.target_id = center.id
+	command.sequence = 1
+	command.tick = 0
+	loop.command_queue.schedule(command, 0)
+	loop.advance_ticks(400)
+	t.ok(center.hp < start_hp,
+		"un guerrero cuerpo a cuerpo llega a dañar un centro urbano")
 
 
 static func _test_build_blocked_by_unit_inside_footprint(t: TestContext) -> void:

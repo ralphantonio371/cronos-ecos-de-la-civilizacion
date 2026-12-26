@@ -9,7 +9,21 @@ extends RefCounted
 ## Alcance de ataque de `entity` contra `target`, en unidades crudas. Es la misma
 ## distancia que usa el combate para decidir si ya puede golpear.
 static func attack_reach(entity: SimEntity, target: SimEntity) -> int:
-	return maxi(entity.attack_range_raw, entity.radius_raw + target.radius_raw)
+	var reach := maxi(entity.attack_range_raw, entity.radius_raw + target.radius_raw)
+	if target.is_building:
+		# El alcance se mide desde el centro del edificio, y la celda más cercana
+		# fuera de su huella queda a media celda del borde. Sin esto un cuerpo a
+		# cuerpo no tenía ningún punto válido contra un edificio y nunca lo atacaba.
+		reach = maxi(reach, _building_edge_reach_raw(target))
+	return reach
+
+
+## Distancia, en unidades crudas, de la celda exterior más cercana a la huella
+## de un edificio, medida desde su centro: media huella más media celda.
+static func _building_edge_reach_raw(target: SimEntity) -> int:
+	var def := GameData.building(target.type_id)
+	var footprint := 1 if def == null else def.footprint
+	return (footprint * 1000) / 2 + 500
 
 
 ## Radio, en celdas, en el que se busca un punto desde el que golpear. Los
