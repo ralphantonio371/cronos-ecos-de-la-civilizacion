@@ -29,3 +29,7 @@ window/stretch/mode="canvas_items"
 [rendering]
 
 anti_aliasing/quality/msaa_3d=2
+
+[visual]
+
+sprites_horneados=false

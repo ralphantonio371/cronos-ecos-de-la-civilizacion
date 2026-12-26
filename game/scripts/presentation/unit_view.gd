@@ -41,6 +41,9 @@ var _contact_shadow: MeshInstance3D
 ## su nodo para poder girarla en el paso y en el golpe. Cuando hay cuerpo
 ## articulado, la malla de una pieza queda oculta.
 var _rig: Node3D
+## Sprite direccional horneado. Cuando existe, sustituye a la malla y al
+## cuerpo articulado: la imagen ya trae la luz y la sombra cocidas.
+var _sprite: DirectionalSprite
 ## Piezas del cuerpo por nombre, con su posición de reposo. La pose se aplica
 ## como un giro sobre esa posición, así que hace falta recordarla: el vaivén del
 ## paso se suma a la altura de reposo, no la sustituye.
@@ -144,6 +147,15 @@ func apply_era_style(era: int, civilization: StringName, role: StringName = &"")
 	style_era = era
 	style_civilization = civilization
 	style_role = safe_role
+	## Si hay arte horneado para esta unidad y el modo sprite está encendido, se
+	## usa el sprite direccional: es el aspecto de Age of Empires II, con la luz
+	## ya cocida en la imagen. Si no hay atlas, se sigue con la malla de siempre.
+	if not _is_building and SpriteLibrary.activo():
+		var atlas := SpriteLibrary.atlas_unidad(era, civilization, safe_role)
+		if atlas != null:
+			_montar_sprite(atlas, era, safe_role)
+			return
+	_limpiar_sprite()
 	var material := ModelLibrary.material(era, civilization, _is_building, wear_factor())
 	material.albedo_color = base_color.lerp(material.albedo_color, STYLE_BLEND)
 	_material = material
@@ -168,6 +180,43 @@ func apply_era_style(era: int, civilization: StringName, role: StringName = &"")
 		_mesh.visible = true
 		_mesh.mesh = ModelLibrary.unit_mesh(era, civilization, style_role)
 	_setup_lods(era, material, civilization)
+
+
+func _montar_sprite(atlas: SpriteAtlas, era: int, role: StringName) -> void:
+	## Monta el sprite direccional y oculta la malla procedural. La altura sale
+	## de la tabla de modelos para que el sprite ocupe lo mismo que la malla a la
+	## que sustituye: si midiera distinto, las unidades parecerían de otra escala.
+	if _sprite == null:
+		_sprite = DirectionalSprite.new()
+		add_child(_sprite)
+	_clear_rig()
+	_clear_banner()
+	_mesh.visible = false
+	for lod: MeshInstance3D in _lod_meshes:
+		lod.visible = false
+	var altura := ModelLibrary.unit_height(era)
+	if ModelLibrary.ROLE_HEIGHT.has(role):
+		altura *= float(ModelLibrary.ROLE_HEIGHT[role])
+	_sprite.configurar(atlas, _animacion_inicial(atlas))
+	_sprite.ajustar_altura(altura)
+	_sprite.fijar_color_jugador(base_color)
+	_sprite.visible = true
+	_sprite.fijar_rumbo(0)
+
+
+func _limpiar_sprite() -> void:
+	## Apaga el sprite cuando la unidad vuelve a la malla procedural.
+	if _sprite != null:
+		_sprite.visible = false
+	for lod: MeshInstance3D in _lod_meshes:
+		lod.visible = true
+
+
+func _animacion_inicial(atlas: SpriteAtlas) -> StringName:
+	## Prefiere la animación de reposo; si el atlas no la trae, usa la primera.
+	if atlas.tiene_animacion(&"idle"):
+		return &"idle"
+	return atlas.primera_animacion()
 
 
 ## Desgaste de esta unidad, entre 0 y casi 1, sacado de su identificador. Es
@@ -474,7 +523,20 @@ func update_from(entity: SimEntity, delta: float, tick: int = -1) -> void:
 		var desired_yaw := atan2(velocity.x, velocity.y)
 		rotation.y = lerp_angle(rotation.y, desired_yaw, clampf(delta * 10.0, 0.0, 1.0))
 	var moving := velocity.length_squared() > 0.01
-	if _rig != null and tick >= 0:
+	if _sprite != null and _sprite.visible:
+		## El sprite se elige por la dirección de avance y se anima con el reloj
+		## real, no con el tick: la imagen ya viene horneada a pocos fotogramas.
+		if moving:
+			_sprite.fijar_direccion(Vector3(velocity.x, 0.0, velocity.y))
+			if _sprite.atlas.tiene_animacion(&"walk"):
+				_sprite.reproducir(&"walk")
+		elif _sprite.atlas.tiene_animacion(&"idle"):
+			_sprite.reproducir(&"idle")
+		_sprite.avanzar(delta)
+		## El nodo gira para mirar hacia donde camina, pero el sprite ya trae el
+		## rumbo dibujado: se contrarresta el giro para que no se tuerza.
+		_sprite.rotation.y = -rotation.y
+	elif _rig != null and tick >= 0:
 		_animate_rig(entity, tick, moving)
 	elif _mesh != null and tick >= 0:
 		# Animación procedural: sale del tick de simulación, no del reloj real.
