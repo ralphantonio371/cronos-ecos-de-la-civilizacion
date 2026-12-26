@@ -54,6 +54,35 @@ godot --headless --path game --script res://scripts/tools/check_architecture.gd
 
 Falla si `scripts/sim/` usa nodos 3D, presentación, aleatoriedad global o relojes del sistema.
 
+## Herramientas
+
+Las herramientas de arte siguen un orden fijo: primero se hornea el modelo, después se empaqueta el atlas y al final se audita el resultado. Cambiar ese orden deja fotogramas sin metadatos o atlas sin validar.
+
+| Herramienta | Para qué sirve |
+|---|---|
+| `scripts/tools/bake_sprites.gd` | Hornea un modelo del juego a sprites direccionales con cámara ortográfica y luz fija. Escribe un PNG por rumbo y fotograma. |
+| `scripts/tools/quantize_and_atlas.py` | Empaqueta esos PNG en un atlas con metadatos, ritmo por animación y capas de color de jugador. Requiere Python con Pillow y numpy. |
+| `scripts/tools/audit_silhouette.gd` | Rasteriza los modelos y mide el solape de silueta entre eras: dos eras que se parezcan se leen igual. |
+| `scripts/tools/audit_zoom_roles.gd` | Mide la lectura de los roles a zoom mínimo sobre capturas reales. |
+| `scripts/tools/audit_hud_over_art.gd` | Mide el HUD contra el mundo dibujado que tiene detrás, no contra su propio panel. |
+| `scripts/tools/capture_graphics.gd` | Capturas comparativas del arte con medidas sobre la imagen. |
+| `scripts/tools/bench_render.gd` | Mide el tiempo por cuadro para comparar cambios de arte o de técnica con números. |
+| `scripts/tools/validate_assets.gd` | Valida el manifiesto de arte contra la norma visual y sale con código 1 si algo incumple. |
+| `scripts/tools/check_architecture.gd` | Verifica que `scripts/sim/` no use nodos, presentación, azar global ni relojes. |
+| `scripts/tools/audit_accessibility.gd` | Mide contraste, tamaño de letra y recortes sobre las pantallas construidas de verdad. |
+| `scripts/tools/capture_ui.gd` | Captura la interfaz con render real y detecta lo que se sale de pantalla al escalar. |
+| `scripts/tools/audit_campaign.gd` | Auditoría de punta a punta de las misiones de la campaña sobre los datos reales. |
+| `scripts/tools/audit_campaign_flow.gd` | Recorre la campaña por la interfaz, pulsando los botones de verdad. |
+| `scripts/tools/balance_match.gd` | Partida de balance IA contra IA sin presentación, pensada para medirse. |
+| `scripts/tools/balance_sim.gd` | Banco de balance con semillas fijas que escribe una fila por partida. |
+| `scripts/tools/profile_sim.gd` | Perfila la simulación contra el presupuesto de 50 ms por tick a 20 Hz. |
+| `scripts/tools/soak_test.gd` | Partida acelerada de larga duración que vigila lo que rompen las sesiones largas. |
+| `scripts/tools/check_connectivity.gd` | Diagnóstico de conectividad antes de abrir una partida por internet. |
+| `scripts/tools/relay_register.gd` | Registra al anfitrión en un relay y mantiene el registro vivo con latidos. |
+| `scripts/tools/diag_ai_army.gd` | Diagnóstico de la formación de ejército de la IA. |
+| `scripts/tools/diag_ai_idle.gd` | Diagnóstico de los bloqueos de la IA. |
+| `scripts/tools/diag_map_connectivity.gd` | Comprueba que los mapas generados tengan ruta entre sus puntos clave. |
+
 ## Estructura
 
 | Ruta | Contenido |
@@ -62,7 +91,7 @@ Falla si `scripts/sim/` usa nodos 3D, presentación, aleatoriedad global o reloj
 | `scripts/sim/` | Sistemas de simulación puros (sin nodos) |
 | `scripts/main/` | Escena principal jugable |
 | `scripts/presentation/` | Terreno, unidades, cámara y HUD |
-| `scripts/tools/` | Herramientas de desarrollo y CI |
+| `scripts/tools/` | Herramientas de desarrollo y CI, incluidas las de arte |
 | `tests/` | Pruebas headless con ejecutor propio |
 | `scenes/main/` | Escena principal |
 

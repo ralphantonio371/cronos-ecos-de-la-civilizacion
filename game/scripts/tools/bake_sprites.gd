@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Hornea un modelo del juego a sprites direccionales con la cámara ortográfica
 ## y la luz fija que usa Age of Empires II. Escribe un PNG por rumbo y
-## fotograma, listos para empaquetar con plantillas/quantize_and_atlas.py.
+## fotograma, listos para empaquetar con quantize_and_atlas.py, que vive en
+## esta misma carpeta.
 ##
 ## Uso:
 ##   godot --path game --rendering-driver opengl3 --script res://scripts/tools/bake_sprites.gd -- \
