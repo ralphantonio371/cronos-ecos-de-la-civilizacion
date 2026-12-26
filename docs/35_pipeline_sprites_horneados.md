@@ -15,6 +15,17 @@ CRONOS puede dibujar unidades con sprites direccionales pre-renderizados, igual 
 | Horneador | `game/scripts/tools/bake_sprites.gd` | Renderiza un modelo a N rumbos y fotogramas |
 | Empaquetador | `game/scripts/tools/quantize_and_atlas.py` | Une los PNG en atlas, recorta, escribe ritmos y genera capas |
 
+## Convención de nombres
+
+Cada pieza de arte tiene un nombre único y estable, y ese nombre es también el de su carpeta de atlas dentro de `game/assets/sprites/`:
+
+- Unidades: `unidad_<id>_era<era>`, por ejemplo `unidad_guerrero_era3`.
+- Edificios: `edificio_<id>_era<era>`, por ejemplo `edificio_centro_urbano_era3`.
+
+El `<id>` es el identificador de `game_data.gd` —`guerrero`, `aldeano`, `arquero`, `lancero`, `explorador`, `centro_urbano`, `casa`—, no el nombre visible ni el rol. La `<era>` va del 1 al 15 sin ceros a la izquierda. La lista completa de nombres, en orden de producción, está en `docs/arte/registro_sprites.md`.
+
+Hoy la biblioteca resuelve por rol, así que el atlas de ejemplo se llama `unidad_infanteria_era3`, con el rol en lugar del identificador. La búsqueda por identificador de unidad es el paso P1 del plan `docs/37_prompt_arte_completo.md`; hasta que exista, un atlas nuevo solo se encuentra si su carpeta lleva el nombre del rol.
+
 ## Flujo completo
 
 1. Hornear el modelo. Con GPU normal:
