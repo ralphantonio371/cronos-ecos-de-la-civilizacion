@@ -146,10 +146,11 @@ La unidad está terminada cuando se cumple todo esto, medido y no estimado:
 
 ## Requisito previo en el motor
 
-Hay dos huecos que hay que cerrar antes de que este arte luzca como debe, y son de código, no de modelado:
+Queda un hueco de código antes de que este arte luzca como debe:
 
-- **Fps por animación.** El formato de atlas no guarda la velocidad; `DirectionalSprite` usa 12 fps por defecto. `walk` necesita 13.33 para clavar los 0.600 s. Hay que añadir `fps` a cada animación en `atlas.json` y que el nodo lo respete, o el trote patinará un 11 %.
 - **Luz del ciclo de día.** El shader de sprites es unshaded: el sprite no se entera de la hora del juego y a medianoche se verá tan iluminado como a mediodía, mientras el terreno se oscurece. Hay que multiplicar el color del sprite por el tinte ambiental de la escena. Es un uniforme y unas líneas, pero sin eso la unidad nueva desentona con el mundo.
+
+El ritmo ya no es un problema: cada animación declara su `fps` en `atlas.json`, el empaquetador lo escribe con `--fps` y `DirectionalSprite` lo aplica al reproducir. Los tiempos de la tabla de animaciones se hornearán con ese dato, sin ajustes por código.
 
 ## Estimación y siguiente paso
 

@@ -88,6 +88,15 @@ func duracion(nombre: StringName) -> float:
 	return float(maxima)
 
 
+func fps(nombre: StringName) -> float:
+	## Velocidad propia de la animación, en fotogramas por segundo. Cero si el
+	## atlas no la declara: el nodo decide entonces con su valor por defecto.
+	## Cada animación tiene su ritmo porque cada una está atada a un tiempo de
+	## la simulación distinto, y usar el mismo para todas desincroniza los pies.
+	var entrada := _entrada(nombre)
+	return float(entrada.get(&"fps", 0.0))
+
+
 func textura_fotograma(nombre: StringName, rumbo: int, indice: int) -> AtlasTexture:
 	## Devuelve el AtlasTexture del fotograma pedido, con caché. Si el rumbo o
 	## el índice se salen de rango, cae al primero disponible: un sprite mal
@@ -119,12 +128,30 @@ func rect_fotograma(nombre: StringName, rumbo: int, indice: int) -> Rect2:
 
 
 func _claves(nombre: StringName, rumbo: int) -> Array:
-	var animaciones: Dictionary = datos.get("animaciones", {})
-	var por_anim: Dictionary = animaciones.get(String(nombre), {})
-	var lista: Variant = por_anim.get(str(rumbo), [])
+	var entrada := _entrada(nombre)
+	var por_rumbo: Dictionary = entrada.get(&"rumbos", {})
+	var lista: Variant = por_rumbo.get(str(rumbo), [])
 	if lista is Array:
 		return lista
 	return []
+
+
+func _entrada(nombre: StringName) -> Dictionary:
+	## Normaliza la animación venga en el formato con `fps` y `rumbos` o en el
+	## anterior, que era directamente el mapa de rumbos. Los atlas ya horneados
+	## siguen funcionando sin tocarlos.
+	var animaciones: Dictionary = datos.get("animaciones", {})
+	var crudo: Variant = animaciones.get(String(nombre), {})
+	if not (crudo is Dictionary):
+		return {}
+	var entrada: Dictionary = crudo
+	if not entrada.has("rumbos"):
+		return {&"fps": 0.0, &"rumbos": entrada}
+	var mapa: Variant = entrada.get("rumbos", {})
+	return {
+		&"fps": float(entrada.get("fps", 0.0)),
+		&"rumbos": mapa if mapa is Dictionary else {},
+	}
 
 
 static func rumbo_para(direccion: Vector3, cantidad: int) -> int:
