@@ -53,7 +53,30 @@ func _cells_are_free(state: GameState) -> bool:
 		for offset_x: int in range(-half, footprint - half):
 			if not state.map.is_walkable_xy(cell_x + offset_x, cell_y + offset_y):
 				return false
-	return true
+	# Una unidad dentro de la huella quedaría encerrada en una celda que deja de
+	# ser transitable: medido con aldeanos atrapados bajo una casa que no volvían
+	# a entregar nunca. Por eso una unidad viva también bloquea la construcción.
+	return not _footprint_has_unit(state, footprint, half)
+
+
+func _footprint_has_unit(state: GameState, footprint: int, half: int) -> bool:
+	var cells := {}
+	for offset_y: int in range(-half, footprint - half):
+		for offset_x: int in range(-half, footprint - half):
+			cells[state.map.index(cell_x + offset_x, cell_y + offset_y)] = true
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_building or not entity.is_alive():
+			continue
+		var occupied := state.map.cell_at_raw(entity.position.x.raw, entity.position.y.raw)
+		if occupied >= 0 and cells.has(occupied):
+			return true
+		# Una ruta ya calculada que cruza la huella dejaría a la unidad atrapada
+		# dentro al pisarla: la casa se pone en otro sitio en lugar de eso.
+		for index: int in range(entity.path_index, entity.path.size()):
+			if cells.has(entity.path[index]):
+				return true
+	return false
 
 
 func _footprint() -> int:

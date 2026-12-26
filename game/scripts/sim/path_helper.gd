@@ -88,9 +88,12 @@ static func approach_route(
 	var target_x := state.map.cell_x(target_cell)
 	var target_y := state.map.cell_y(target_cell)
 	var stop_squared := stop_distance * stop_distance
-	var best_cell := -1
-	var best_distance := 0x7FFFFFFFFFFFFFFF
 	for radius: int in range(first_radius, max_radius + 1):
+		# Todas las celdas válidas del anillo, ordenadas por distancia a la unidad.
+		# Solo probar la más cercana dejaba a la unidad sin ruta cuando esa celda
+		# quedaba en un bolsillo separado del resto del mapa (medido con los
+		# aldeanos de un centro urbano rodeado de casas: volvían sin entregar).
+		var ring: Array = []
 		for offset_y: int in range(-radius, radius + 1):
 			for offset_x: int in range(-radius, radius + 1):
 				if maxi(absi(offset_x), absi(offset_y)) != radius:
@@ -107,14 +110,16 @@ static func approach_route(
 					continue
 				var dx := center.x - entity.position.x.raw
 				var dy := center.y - entity.position.y.raw
-				var distance := dx * dx + dy * dy
-				if distance < best_distance:
-					best_distance = distance
-					best_cell = candidate_cell
-		if best_cell >= 0:
-			# El primer anillo con celdas válidas ya es el más cercano al
-			# objetivo, así que no hace falta seguir ampliando.
-			break
-	if best_cell < 0:
-		return empty
-	return state.pathfinder.find_path(start_cell, best_cell)
+				ring.append([dx * dx + dy * dy, candidate_cell])
+		if ring.is_empty():
+			continue
+		# El orden por (distancia, celda) mantiene el resultado determinista.
+		ring.sort_custom(func(a: Array, b: Array) -> bool:
+			return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
+		)
+		for pair: Array in ring:
+			var path := state.pathfinder.find_path(start_cell, pair[1])
+			if not path.is_empty():
+				return path
+		# Este anillo tiene celdas válidas pero ninguna alcanzable: se amplía.
+	return empty
