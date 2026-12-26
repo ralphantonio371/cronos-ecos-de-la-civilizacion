@@ -13,7 +13,7 @@ CRONOS puede dibujar unidades con sprites direccionales pre-renderizados, igual 
 | Biblioteca | `game/scripts/presentation/sprite_library.gd` | Descubre atlas por era, civilización y rol |
 | Shader | `game/shaders/sprite_direccional.gdshader` | Tiñe las zonas de la máscara de color |
 | Horneador | `game/scripts/tools/bake_sprites.gd` | Renderiza un modelo a N rumbos y fotogramas |
-| Empaquetador | `plantillas/quantize_and_atlas.py` | Une los PNG en atlas, recorta y genera capas |
+| Empaquetador | `game/scripts/tools/quantize_and_atlas.py` | Une los PNG en atlas, recorta, escribe ritmos y genera capas |
 
 ## Flujo completo
 
@@ -34,11 +34,11 @@ xvfb-run -a godot --path game --rendering-driver opengl3 --script res://scripts/
 2. Empaquetar los fotogramas. La carpeta debe contener todas las animaciones juntas, con nombres `<animacion>_<rumbo>_<fotograma>.png`:
 
 ```bash
-python3 plantillas/quantize_and_atlas.py /tmp/frames game/assets/sprites/unidad_infanteria_era3 \
+python3 game/scripts/tools/quantize_and_atlas.py /tmp/frames game/assets/sprites/unidad_infanteria_era3 \
     --fps idle=8 --fps walk=13.33
 ```
 
-Cada animación declara su propio ritmo con `--fps`, repetible. El dato viaja en `atlas.json` y el nodo lo usa al reproducir, así que el paso puede durar los 0.600 s que espera la simulación sin que nadie tenga que pasarlo por código. Si un atlas no declara ritmo, se usa el valor por defecto de 12 fps: los atlas anteriores siguen funcionando sin tocarlos.
+El empaquetador vive junto al horneador, dentro del proyecto, y necesita Pillow y numpy (`pip install pillow numpy`). Cada animación declara su propio ritmo con `--fps`, repetible. El dato viaja en `atlas.json` y el nodo lo usa al reproducir, así que el paso puede durar los 0.600 s que espera la simulación sin que nadie tenga que pasarlo por código. Si un atlas no declara ritmo, se usa el valor por defecto de 12 fps: los atlas anteriores siguen funcionando sin tocarlos.
 
 3. Activar el modo sprite en `project.godot`:
 
