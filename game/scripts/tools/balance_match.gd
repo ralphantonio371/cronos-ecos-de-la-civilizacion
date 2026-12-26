@@ -93,6 +93,7 @@ static func run(
 		&"resultado": outcome[0],
 		&"ganador": outcome[1],
 		&"ticks": ended_at,
+		&"rechazos_avance_era": int(loop.rejected_by_type.get(GameCommand.Type.ADVANCE_ERA, 0)),
 		&"era_1": state.get_player(1).era,
 		&"era_2": state.get_player(2).era,
 		&"tick_era_2_1": int(stats[1][&"tick_era"]),

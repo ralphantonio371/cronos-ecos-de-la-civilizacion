@@ -11,6 +11,9 @@ const TICK_DELTA_MS: int = 50
 
 var state: GameState
 var command_queue: CommandQueue
+## Comandos rechazados al ejecutarse, contados por tipo. Sirve para medir
+## órdenes que la IA emite y que nunca llegan a aplicarse.
+var rejected_by_type: Dictionary = {}
 
 var _accumulator_ms: int = 0
 var _realtime_accumulator_ms: float = 0.0
@@ -67,6 +70,7 @@ func _advance_tick() -> void:
 		if command.validate(state):
 			command.apply(state)
 		else:
+			rejected_by_type[command.type] = int(rejected_by_type.get(command.type, 0)) + 1
 			push_warning("Comando rechazado en tick %d: tipo %d, jugador %d" % [state.tick, command.type, command.player_id])
 	for system: RefCounted in _systems:
 		system.step(state)

@@ -108,6 +108,10 @@ var _last_decision_tick: int = -1
 ## rechazaría al ejecutarse).
 var _last_research_tick: int = -100000
 var _sequence: int = 0
+## Último tick en que esta IA emitió gasto (construir, entrenar, investigar) y
+## último en que emitió una orden de era. Sirven para no dejar la era sin pagar.
+var _last_spend_tick: int = -100000
+var _era_order_tick: int = -100000
 
 ## Mercancías que la IA intenta mantener en reserva antes de gastar en ejército.
 const ECONOMY_RESERVE := {
@@ -202,10 +206,18 @@ func decide(state: GameState) -> Array:
 	if units.is_empty() and buildings.is_empty():
 		return commands
 	_collect_gather_orders(state, units, commands)
-	_collect_build_orders(state, player, buildings, commands)
-	_collect_training_orders(state, player, units, buildings, commands)
-	_collect_research_orders(state, player, commands)
+	# La era va antes que el gasto: si se puede pagar, tiene prioridad. Las órdenes
+	# se ejecutan COMMAND_DELAY_TICKS después, así que mientras una era está en
+	# vuelo no se emite gasto nuevo: lo dejaría sin recursos al ejecutarse.
 	_collect_era_order(state, player, buildings, commands)
+	var first_spend := commands.size()
+	if not _era_order_pending(state):
+		_collect_build_orders(state, player, buildings, commands)
+		_collect_training_orders(state, player, units, buildings, commands)
+		_collect_research_orders(state, player, commands)
+	for index: int in range(first_spend, commands.size()):
+		if _is_spending(commands[index]):
+			_last_spend_tick = state.tick
 	_collect_attack_orders(state, units, commands)
 	_collect_scout_orders(state, units, commands)
 	return commands
@@ -665,10 +677,25 @@ func _collect_research_orders(state: GameState, player: PlayerState, commands: A
 			return
 
 
+## Verdadero mientras una orden de era de esta IA todavía puede estar en vuelo.
+func _era_order_pending(state: GameState) -> bool:
+	return state.tick - _era_order_tick <= COMMAND_DELAY_TICKS
+
+
+## Gasto que reduce los recursos al ejecutarse: construir, entrenar e investigar.
+func _is_spending(command: GameCommand) -> bool:
+	return command.type in [
+		GameCommand.Type.BUILD, GameCommand.Type.TRAIN_UNIT, GameCommand.Type.RESEARCH_TECH,
+	]
+
+
 func _collect_era_order(
 	state: GameState, player: PlayerState, buildings: Array, commands: Array
 ) -> void:
 	if not era_enabled or player.is_advancing_era():
+		return
+	# Un gasto en vuelo deja la era sin pagar: se espera a que se ejecute.
+	if state.tick - _last_spend_tick <= COMMAND_DELAY_TICKS:
 		return
 	var era_def := GameData.era(player.era)
 	if era_def == null or era_def.is_final():
@@ -682,6 +709,7 @@ func _collect_era_order(
 		_new_command(command, state)
 		if command.validate(state):
 			commands.append(command)
+			_era_order_tick = state.tick
 			return
 
 
