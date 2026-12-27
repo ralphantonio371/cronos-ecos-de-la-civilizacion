@@ -532,7 +532,7 @@ func _collect_training_orders(
 		return
 	# Se prueban las candidatas en orden hasta que una pase la validación real:
 	# así una unidad inasequible no bloquea toda la producción militar.
-	for unit_id: StringName in _military_candidates(state, player, buildings):
+	for unit_id: StringName in _military_candidates(state, player, buildings, _naval_due(state)):
 		if _append_train(state, player, buildings, unit_id, commands):
 			return
 
@@ -578,27 +578,31 @@ func _collect_military_building_orders(
 		return
 	if _saving_for_era(state, player) or not _has_economy_reserve(player):
 		return
-	if _owned_military_buildings(state, player) >= MILITARY_BUILDING_BASE + player.era / 3:
-		return
-	var candidate := _next_military_building(state, player)
-	if candidate == &"":
-		return
-	var def := GameData.building(candidate)
-	if def == null or not player.can_afford(def.cost):
-		return
+	# El tope cuenta solo edificios de tierra. Un puerto o un aeródromo no compite
+	# con ellos por ese cupo: se levanta uno de cada, aparte.
+	var over_cap := _owned_military_buildings(state, player) >= MILITARY_BUILDING_BASE + player.era / 3
 	var origin := _entity_cell(state, buildings[0])
 	if origin < 0:
 		return
-	var cell := _find_build_cell(state, origin, candidate, def.footprint)
-	if cell.x < 0:
+	# Se prueba en orden de era. Si el primero no tiene sitio (un puerto sin costa
+	# cerca, por ejemplo) se pasa al siguiente en vez de bloquear toda la cadena.
+	for candidate: StringName in _military_building_candidates(state, player):
+		var def := GameData.building(candidate)
+		if over_cap and _is_land_military(def):
+			continue
+		if def == null or not player.can_afford(def.cost):
+			continue
+		var cell := _find_build_cell(state, origin, candidate, def.footprint)
+		if cell.x < 0:
+			continue
+		var command := BuildCommand.new()
+		command.building_id = candidate
+		command.cell_x = cell.x
+		command.cell_y = cell.y
+		_new_command(command, state)
+		if command.validate(state):
+			commands.append(command)
 		return
-	var command := BuildCommand.new()
-	command.building_id = candidate
-	command.cell_x = cell.x
-	command.cell_y = cell.y
-	_new_command(command, state)
-	if command.validate(state):
-		commands.append(command)
 
 
 static func _is_military_building(definition: BuildingDef) -> bool:
@@ -615,33 +619,70 @@ func _owned_military_buildings(state: GameState, player: PlayerState) -> int:
 	var count := 0
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.entities[entity_id]
-		if entity.is_building and entity.owner_id == player_id and _is_military_building(GameData.building(entity.type_id)):
+		if entity.is_building and entity.owner_id == player_id and _is_land_military(GameData.building(entity.type_id)):
 			count += 1
 	return count
 
 
+## Militar de tierra: entrena algo de combate que no es naval ni aéreo.
+static func _is_land_military(definition: BuildingDef) -> bool:
+	if not _is_military_building(definition) or definition.requires_water:
+		return false
+	for unit_id: StringName in definition.trains:
+		var unit := GameData.unit(unit_id)
+		if unit != null and unit.domain == Domains.AEREO:
+			return false
+	return true
+
+
 ## Primer edificio militar de la era del jugador que aún no tiene, por era y luego por id.
 func _next_military_building(state: GameState, player: PlayerState) -> StringName:
+	var candidates := _military_building_candidates(state, player)
+	return candidates[0] if not candidates.is_empty() else &""
+
+
+## Edificios militares que el jugador aún puede levantar, por era y luego por id.
+## Un edificio que entrena navales solo cuenta si hay agua cerca de la base.
+func _military_building_candidates(state: GameState, player: PlayerState) -> Array:
 	var owned := {}
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.entities[entity_id]
 		if entity.is_building and entity.owner_id == player_id:
 			owned[entity.type_id] = true
-	var best: StringName = &""
-	var best_era := 999
+	var coast := _coast_near_base(state)
+	var found: Array = []
 	var ids: Array = GameData.buildings().keys()
-	ids.sort()
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool:
+		var era_a := GameData.building(a).era
+		var era_b := GameData.building(b).era
+		return era_a < era_b or (era_a == era_b and String(a) < String(b))
+	)
 	for building_id: StringName in ids:
 		var def := GameData.building(building_id)
 		if not _is_military_building(def) or owned.has(building_id):
 			continue
-		if def.era > player.era or def.era >= best_era:
+		if def.era > player.era:
 			continue
 		if def.civilization != &"" and def.civilization != player.civilization:
 			continue
-		best = building_id
-		best_era = def.era
-	return best
+		if def.requires_water and not coast:
+			continue
+		found.append(building_id)
+	return found
+
+
+## ¿Hay agua a menos de 12 celdas de algún edificio propio?
+func _coast_near_base(state: GameState) -> bool:
+	if state.map == null:
+		return false
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if not entity.is_building or entity.owner_id != player_id:
+			continue
+		var cell := _entity_cell(state, entity)
+		if cell >= 0 and Domains.nearest_water_cell(state.map, cell, 12) >= 0:
+			return true
+	return false
 
 
 func _find_build_cell(state: GameState, origin: int, building_id: StringName, footprint: int) -> Vector2i:
@@ -744,7 +785,7 @@ func _choose_trainable(
 	state: GameState, player: PlayerState, buildings: Array, gathering: bool
 ) -> StringName:
 	if not gathering:
-		var military := _military_candidates(state, player, buildings)
+		var military := _military_candidates(state, player, buildings, _naval_due(state))
 		return military[0] if not military.is_empty() else &""
 	var candidates: Array = []
 	for unit_id: StringName in GameData.units().keys():
@@ -768,7 +809,9 @@ func _choose_trainable(
 ## ejército: la unidad de mejor puntuación puede ser una de legado que el jugador
 ## todavía no puede pagar, y antes ese único intento fallido la dejaba sin
 ## producir nada durante el resto de la partida.
-func _military_candidates(state: GameState, player: PlayerState, buildings: Array) -> Array:
+func _military_candidates(
+	state: GameState, player: PlayerState, buildings: Array, prefer_naval: bool = false
+) -> Array:
 	var scored: Array = []
 	for unit_id: StringName in GameData.units().keys():
 		var unit_def := GameData.unit(unit_id)
@@ -788,10 +831,34 @@ func _military_candidates(state: GameState, player: PlayerState, buildings: Arra
 			return int(a[0]) > int(b[0])
 		return String(a[1]) < String(b[1])
 	)
-	var result: Array = []
+	# Con la cuota naval pendiente, las navales van primero (sin romper el orden).
+	var naval_first: Array = []
+	var others: Array = []
 	for entry: Array in scored:
-		result.append(entry[1])
-	return result
+		var def := GameData.unit(entry[1])
+		if prefer_naval and def != null and def.domain == Domains.NAVAL:
+			naval_first.append(entry[1])
+		else:
+			others.append(entry[1])
+	return naval_first + others
+
+
+## Con puerto y costa la IA quiere que uno de cada tres soldados sea naval. Sin
+## esta cuota la puntuación ataque/coste nunca elegía un barco y el puerto no servía.
+func _naval_due(state: GameState) -> bool:
+	var naval := 0
+	var army := 0
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_building or not entity.is_alive() or entity.owner_id != player_id:
+			continue
+		var unit_def := GameData.unit(entity.type_id)
+		if unit_def == null or unit_def.can_gather or unit_def.attack <= 0:
+			continue
+		army += 1
+		if unit_def.domain == Domains.NAVAL:
+			naval += 1
+	return naval * 3 < army
 
 
 func _has_producer(state: GameState, buildings: Array, unit_id: StringName) -> bool:
@@ -888,7 +955,7 @@ func _visible_enemy(state: GameState, from: SimEntity) -> SimEntity:
 	var candidates: Array = []
 	for entity_id: int in state.sorted_entity_ids():
 		var target: SimEntity = state.entities[entity_id]
-		if not _is_enemy(state, target):
+		if not _is_enemy(state, target) or not CombatRules.can_attack(state, from, target):
 			continue
 		var cell := _entity_cell(state, target)
 		if cell < 0 or not state.is_visible_to(player_id, cell):
@@ -928,6 +995,8 @@ func _remembered_enemy_building(state: GameState, from: SimEntity) -> SimEntity:
 	for entity_id: int in state.sorted_entity_ids():
 		var building: SimEntity = state.entities[entity_id]
 		if not building.is_building or not _is_enemy(state, building):
+			continue
+		if not CombatRules.can_attack(state, from, building):
 			continue
 		var cell := _entity_cell(state, building)
 		if cell < 0 or not state.is_explored_by(player_id, cell):
@@ -994,7 +1063,7 @@ func _collect_scout_orders(state: GameState, units: Array, commands: Array) -> v
 	for entity: SimEntity in units:
 		if orders >= max_orders:
 			return
-		if entity.attack <= 0:
+		if entity.attack <= 0 or entity.domain == Domains.NAVAL:
 			continue
 		if entity.task != SimEntity.Task.IDLE:
 			continue

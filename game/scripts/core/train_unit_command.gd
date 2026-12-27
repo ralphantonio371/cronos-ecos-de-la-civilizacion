@@ -30,6 +30,9 @@ func validate(state: GameState) -> bool:
 		return false
 	if player.production.size() >= MAX_QUEUE:
 		return false
+	if player.era < unit_def.era:
+		# La unidad de una era posterior no se entrena antes de llegar a ella.
+		return false
 	if unit_def.civilization != &"" and player.civilization != unit_def.civilization:
 		# Las unidades únicas solo las entrena su civilización.
 		return false

@@ -28,6 +28,17 @@ static func bonus_percent(bonus_vs: Dictionary, defender_category: StringName) -
 	return best
 
 
+## -100 o menos en la tabla bloquea el ataque contra esa categoría.
+static func is_blocked(bonus_vs: Dictionary, defender_key: StringName) -> bool:
+	return bonus_vs.has(defender_key) and int(bonus_vs[defender_key]) <= -100
+
+
+## La tabla declara capacidad contra esa categoría (un valor por encima de -100).
+## Los objetivos aéreos y navales solo los golpea quien lo declara.
+static func declares(bonus_vs: Dictionary, defender_key: StringName) -> bool:
+	return bonus_vs.has(defender_key) and int(bonus_vs[defender_key]) > -100
+
+
 static func damage_per_hit(
 	attack: int,
 	veteran_bonus_percent: int,

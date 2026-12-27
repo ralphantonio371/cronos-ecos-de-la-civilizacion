@@ -54,6 +54,8 @@ func _nearest_enemy_unit_in_range(state: GameState, tower: SimEntity) -> SimEnti
 			continue
 		if candidate.owner_id == tower.owner_id:
 			continue
+		if not CombatRules.can_attack(state, tower, candidate):
+			continue
 		var dx := candidate.position.x.raw - tower.position.x.raw
 		var dy := candidate.position.y.raw - tower.position.y.raw
 		var distance_squared := dx * dx + dy * dy
@@ -69,6 +71,12 @@ func _nearest_enemy_unit_in_range(state: GameState, tower: SimEntity) -> SimEnti
 func _step_attack(state: GameState, entity: SimEntity) -> void:
 	var target: SimEntity = state.get_entity(entity.attack_target_id)
 	if target == null or not target.is_alive() or target.owner_id == entity.owner_id:
+		entity.clear_task()
+		entity.clear_path()
+		return
+	if not CombatRules.can_attack(state, entity, target):
+		# Un naval con el objetivo tierra adentro, o un terrestre contra un avión:
+		# la orden no se puede cumplir, así que se suelta.
 		entity.clear_task()
 		entity.clear_path()
 		return
@@ -100,10 +108,9 @@ func _step_attack(state: GameState, entity: SimEntity) -> void:
 
 
 func _apply_hit(state: GameState, attacker: SimEntity, defender: SimEntity) -> void:
-	var attacker_def := GameData.unit(attacker.type_id)
-	var bonus := 0
-	if attacker_def != null:
-		bonus = CombatMath.bonus_percent(attacker_def.bonus_vs, defender.category)
+	var bonus := CombatMath.bonus_percent(
+		CombatRules.bonus_table(attacker), CombatRules.defender_key(defender)
+	)
 	var attacker_modifiers := state.modifiers_for(attacker.owner_id)
 	var defender_modifiers := state.modifiers_for(defender.owner_id)
 	var effective := CombatMath.attack_with_modifiers(

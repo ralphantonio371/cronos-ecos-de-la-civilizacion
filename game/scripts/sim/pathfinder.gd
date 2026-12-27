@@ -43,7 +43,12 @@ func bind(p_map: MapDef) -> void:
 	_heap_count = 0
 
 
-func find_path(start_cell: int, goal_cell: int, max_expansions: int = DEFAULT_MAX_EXPANSIONS) -> PackedInt32Array:
+func find_path(
+	start_cell: int,
+	goal_cell: int,
+	max_expansions: int = DEFAULT_MAX_EXPANSIONS,
+	passable: PackedByteArray = PackedByteArray()
+) -> PackedInt32Array:
 	## A* con heurística octil ponderada al 105%. La ponderación reduce mucho
 	## las expansiones a cambio de rutas hasta un 5% más largas: en un RTS eso
 	## no se nota, y el criterio de rendimiento sí. Sigue siendo determinista.
@@ -51,7 +56,8 @@ func find_path(start_cell: int, goal_cell: int, max_expansions: int = DEFAULT_MA
 	expansions = 0
 	if map == null:
 		return empty
-	var walkable := map.walkable
+	# Sin máscara se busca por tierra; naval y aéreo pasan la suya (MapDef.passable_mask).
+	var walkable := passable if passable.size() == map.cell_count() else map.walkable
 	var width := map.width
 	var height := map.height
 	var size := width * height

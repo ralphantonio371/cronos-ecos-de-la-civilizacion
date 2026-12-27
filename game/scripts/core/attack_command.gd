@@ -25,7 +25,7 @@ func validate(state: GameState) -> bool:
 		return false
 	if target.owner_id == player_id:
 		return false
-	return true
+	return CombatRules.can_attack(state, entity, target)
 
 
 func apply(state: GameState) -> void:

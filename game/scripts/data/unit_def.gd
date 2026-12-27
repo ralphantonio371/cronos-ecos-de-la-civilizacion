@@ -22,6 +22,11 @@ var can_build: bool = false
 ## Combate (Fase 4). Todos los valores son enteros: el daño se calcula sin coma
 ## flotante para que la simulación sea reproducible bit a bit.
 var category: StringName = &"civil"
+## Dominio de movimiento: tierra, naval (solo agua) o aereo (vuela). Ver Domains.
+var domain: StringName = &"tierra"
+## Era mínima para entrenarla, según el diseño (docs/02): aunque el edificio exista,
+## la unidad de una era posterior no sale antes de tiempo.
+var era: int = 1
 var attack: int = 0
 var armor: int = 0
 var attack_range_raw: int = 900
@@ -65,6 +70,12 @@ func validate() -> PackedStringArray:
 		errors.append("UnitDef '%s' con gather_ticks_per_unit no positivo" % id)
 	if category == &"":
 		errors.append("UnitDef '%s' sin categoría de combate" % id)
+	if era < 1 or era > 15:
+		errors.append("UnitDef '%s' con era fuera de rango: %d" % [id, era])
+	if not Domains.is_valid(domain):
+		errors.append("UnitDef '%s' con dominio desconocido: %s" % [id, domain])
+	if (domain == Domains.NAVAL) != (category == &"naval") or (domain == Domains.AEREO) != (category == &"aereo"):
+		errors.append("UnitDef '%s': el dominio %s no coincide con la categoría %s" % [id, domain, category])
 	if attack < 0:
 		errors.append("UnitDef '%s' con ataque negativo" % id)
 	if armor < 0:
@@ -80,8 +91,11 @@ func validate() -> PackedStringArray:
 	for target_category: StringName in bonus_vs.keys():
 		if target_category == &"":
 			errors.append("UnitDef '%s' tiene un bonus sin categoría" % id)
-		if int(bonus_vs[target_category]) <= 0:
-			errors.append("UnitDef '%s' tiene un bonus no positivo contra %s" % [id, target_category])
+		# Porcentaje de daño: -100 bloquea el ataque (no puede golpear a esa categoría),
+		# entre -99 y 0 es castigo, por encima de 0 es ventaja.
+		var value := int(bonus_vs[target_category])
+		if value < -100 or value > 400:
+			errors.append("UnitDef '%s' tiene un bonus fuera de rango contra %s: %d" % [id, target_category, value])
 	return errors
 
 

@@ -51,6 +51,8 @@ var route_retry_tick: int = 0
 
 ## Combate (Fase 4).
 var category: StringName = &"civil"
+## Dominio de movimiento (tierra, naval o aereo); ver Domains.
+var domain: StringName = &"tierra"
 var attack: int = 0
 var armor: int = 0
 var attack_range_raw: int = 900

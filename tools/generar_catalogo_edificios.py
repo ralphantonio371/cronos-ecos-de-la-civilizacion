@@ -174,9 +174,61 @@ ARCHETYPES = {
 }
 
 
+## Dominio de cada arquetipo: tierra, naval (solo agua) o aereo (vuela).
+## Naval y aéreo son categorías propias; el dominio sale de ellas (ver domain_for).
+ARCHETYPES["naval"] = {"cost": {"wood": 120, "gold": 40}, "build_ticks": 420, "hp": 260,
+                       "speed_raw": 2000, "attack": 12, "armor": 3, "attack_range_raw": 4000,
+                       "attack_cooldown_ticks": 45, "projectile_speed_raw": 7000, "sight_raw": 8000}
+ARCHETYPES["aereo"] = {"cost": {"wood": 100, "gold": 60}, "build_ticks": 480, "hp": 150,
+                       "speed_raw": 4000, "attack": 14, "armor": 0, "attack_range_raw": 1500,
+                       "attack_cooldown_ticks": 35, "projectile_speed_raw": 0, "sight_raw": 9000}
+
+# Tabla de bonus de cada categoría naval o aérea (porcentaje de daño; -100 bloquea).
+# Extracto normativo de docs/04 §2.1. Las categorías terrestres no necesitan
+# filas: no declaran nada contra aéreos ni navales, y eso ya les impide golpearlos.
+# Naval contra naval y aéreo contra naval no aparecen en el diseño: son valores
+# de partida provisionales (ver docs/31).
+COMBAT_ROWS = {
+    "naval": {"naval": 0, "edificio": -40, "infanteria": -100, "arquero": -100,
+              "caballeria": -100, "asedio": -100, "aereo": -100},
+    "aereo": {"infanteria": 60, "arquero": 40, "caballeria": 50, "asedio": 80,
+              "edificio": 50, "naval": 60, "aereo": 0},
+}
+# Fila «Artillería antiaérea» del diseño: la usan los antiaéreos terrestres y el búnker.
+ANTI_AIR_ROW = {"infanteria": -40, "arquero": -50, "caballeria": -60, "asedio": -50,
+                "edificio": -20, "naval": -30, "aereo": 200}
+# Edificios que disparan a aéreos (docs/04: el búnker es antiaéreo y terrestre).
+AIR_DEFENSE_BUILDINGS = {"bunker"}
+
+
+def is_anti_air(name, notes):
+    text = (name + " " + notes).lower()
+    return "antiaér" in text or "antiaereo" in text
+
+
+def domain_for(archetype):
+    return {"naval": "naval", "aereo": "aereo"}.get(archetype, "tierra")
+
+
+def combat_table(archetype, anti_air):
+    """Tabla de bonus de una unidad: la de su categoría, o la antiaérea si lo es."""
+    if anti_air:
+        if archetype == "asedio":
+            return dict(ANTI_AIR_ROW)
+        # Un naval antiaéreo (fragata moderna) conserva su fila y suma la ventaja aérea.
+        table = dict(COMBAT_ROWS.get(archetype, {}))
+        table["aereo"] = ANTI_AIR_ROW["aereo"]
+        return table
+    return dict(COMBAT_ROWS.get(archetype, {}))
+
+
 def archetype_for(unit_type):
     """Categoría de combate según el tipo de la tabla del diseño."""
     t = unit_type.lower()
+    if t == "naval":
+        return "naval"
+    if t.startswith("aéreo") or t.startswith("aereo"):
+        return "aereo"
     if t.startswith("arquero"):
         return "arquero"
     if t.startswith("caballería"):
@@ -219,8 +271,12 @@ def collect_era_units():  # noqa: D103
         uid = slug(cells[0])
         if not uid or uid in UNIT_ALREADY_IN_GAME or any(u["id"] == uid for u in units):
             continue
+        notes = cells[2] if len(cells) > 2 else ""
+        archetype = archetype_for(cells[1])
         units.append({"id": uid, "name": cells[0], "type": cells[1], "era": era,
-                      "archetype": archetype_for(cells[1])})
+                      "archetype": archetype, "notes": notes,
+                      "anti_air": is_anti_air(cells[0], notes),
+                      "no_attack": "sin ataque" in notes.lower()})
     return units
 
 
@@ -478,6 +534,8 @@ def emit_buildings(entries, trains_by_building):
         '\t\tdef.drop_off_kinds = entry["drop"]',
         "\t\tdef.trains = entry[\"trains\"].duplicate()",
         "\t\tdef.era = entry[\"era\"]",
+        '\t\tdef.bonus_vs = entry["bonus_vs"].duplicate()',
+        '\t\tdef.requires_water = entry["water"]',
         "\t\tbuildings[id] = def",
         "",
         "const _ENTRIES: Array = [",
@@ -493,7 +551,8 @@ def emit_buildings(entries, trains_by_building):
             f'"civ": &{gd_string(x["civ"])}, "footprint": {x["footprint"]}, '
             f'"cost": {cost}, "hp": {x["hp"] or 0}, "drop": {drop}, "pop": {x["pop"]}, '
             f'"era": {x["era"]}, "trains": {trains}, "attack": {d["attack"]}, '
-            f'"range": {d["range"]}, "cooldown": {d["cooldown"]}, "sight": {d["sight"]}}},{tag}'
+            f'"range": {d["range"]}, "cooldown": {d["cooldown"]}, "sight": {d["sight"]}, '
+            f'"water": {"true" if x["water"] else "false"}, "bonus_vs": {gd_dict(x["bonus"])}}},{tag}'
         )
     out.append("]")
     OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -527,6 +586,9 @@ def emit_units(units):
         '\t\tdef.attack_cooldown_ticks = entry["attack_cooldown_ticks"]',
         '\t\tdef.projectile_speed_raw = entry["projectile_speed_raw"]',
         '\t\tdef.sight_raw = entry["sight_raw"]',
+        '\t\tdef.domain = entry["domain"]',
+        '\t\tdef.era = entry["era"]',
+        '\t\tdef.bonus_vs = entry["bonus_vs"].duplicate()',
         "\t\tdef.population_cost = 1",
         "\t\tdef.radius_raw = 300",
         "\t\tunits[id] = def",
@@ -542,7 +604,8 @@ def emit_units(units):
             f'"speed_raw": {st["speed_raw"]}, "attack": {st["attack"]}, "armor": {st["armor"]}, '
             f'"attack_range_raw": {st["attack_range_raw"]}, '
             f'"attack_cooldown_ticks": {st["attack_cooldown_ticks"]}, '
-            f'"projectile_speed_raw": {st["projectile_speed_raw"]}, "sight_raw": {st["sight_raw"]}}},'
+            f'"projectile_speed_raw": {st["projectile_speed_raw"]}, "sight_raw": {st["sight_raw"]}, '
+            f'"domain": &{gd_string(u["domain"])}, "bonus_vs": {gd_dict(u["bonus"])}}},'
         )
     out.append("]")
     UNIT_OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -557,6 +620,11 @@ def main():
     units = collect_era_units()
     for u in units:
         u["stats"] = era_scaled(ARCHETYPES[u["archetype"]], u["era"])
+        if u["no_attack"]:
+            # Transporte o reconocimiento: sin arma, pero conserva cuerpo y visión.
+            u["stats"]["attack"] = 0
+        u["domain"] = domain_for(u["archetype"])
+        u["bonus"] = combat_table(u["archetype"], u["anti_air"])
     unit_ids = {u["id"] for u in units}
     building_ids = {b["id"] for b in entries}
 
@@ -575,6 +643,11 @@ def main():
     trains = {}
     for uid, bid in UNIT_BUILDING.items():
         trains.setdefault(bid, []).append(uid)
+    # Un edificio que entrena navales debe tocar el agua (BuildCommand lo exige).
+    naval_ids = {u["id"] for u in units if u["domain"] == "naval"}
+    for x in entries:
+        x["water"] = any(uid in naval_ids for uid in trains.get(x["id"], []))
+        x["bonus"] = dict(ANTI_AIR_ROW) if x["id"] in AIR_DEFENSE_BUILDINGS else {}
 
     emit_units(units)
     emit_buildings(entries, trains)

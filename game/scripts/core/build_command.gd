@@ -31,6 +31,11 @@ func validate(state: GameState) -> bool:
 		return false
 	if not _cells_are_free(state):
 		return false
+	# Un puerto sin agua al lado no puede botar sus barcos.
+	if building_def.requires_water and not Domains.touches_water(
+		state.map, cell_x, cell_y, building_def.footprint
+	):
+		return false
 	return player.can_afford(building_def.cost)
 
 

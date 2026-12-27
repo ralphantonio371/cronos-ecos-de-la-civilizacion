@@ -109,6 +109,8 @@ static func approach_route(
 	var target_x := state.map.cell_x(target_cell)
 	var target_y := state.map.cell_y(target_cell)
 	var stop_squared := stop_distance * stop_distance
+	# Cada dominio camina por sus celdas: naval por el agua, aéreo por todas.
+	var passable := state.map.passable_mask(entity.domain)
 	for radius: int in range(first_radius, max_radius + 1):
 		# Todas las celdas válidas del anillo, ordenadas por distancia a la unidad.
 		# Solo probar la más cercana dejaba a la unidad sin ruta cuando esa celda
@@ -121,9 +123,11 @@ static func approach_route(
 					continue
 				var x := target_x + offset_x
 				var y := target_y + offset_y
-				if not state.map.is_walkable_xy(x, y):
+				if not state.map.in_bounds(x, y):
 					continue
 				var candidate_cell := state.map.index(x, y)
+				if passable[candidate_cell] != 1:
+					continue
 				var center := state.map.world_center_raw(candidate_cell)
 				var to_target_x := center.x - target.position.x.raw
 				var to_target_y := center.y - target.position.y.raw
@@ -146,7 +150,7 @@ static func approach_route(
 			if tries >= MAX_ROUTE_TRIES:
 				break
 			tries += 1
-			var path := state.pathfinder.find_path(start_cell, pair[1])
+			var path := state.pathfinder.find_path(start_cell, pair[1], Pathfinder.DEFAULT_MAX_EXPANSIONS, passable)
 			if not path.is_empty():
 				return path
 		# Este anillo tiene celdas válidas pero ninguna alcanzable: se amplía.

@@ -24,6 +24,12 @@ var era: int = 1
 var attack: int = 0
 var attack_range_raw: int = 0
 var attack_cooldown_ticks: int = 40
+## Tabla de bonificaciones del ataque del edificio (igual que UnitDef.bonus_vs).
+## El búnker la lleva para disparar a aéreos.
+var bonus_vs: Dictionary = {}
+## Los edificios que entrenan unidades navales (puertos, astilleros) deben tocar el
+## agua: sin ella no hay dónde botar el barco.
+var requires_water: bool = false
 
 
 func validate(unit_ids: Array) -> PackedStringArray:
