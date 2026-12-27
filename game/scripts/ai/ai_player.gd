@@ -917,6 +917,33 @@ func _visible_enemy(state: GameState, from: SimEntity) -> SimEntity:
 		var target: SimEntity = state.entities[pair[1]]
 		if PathHelper.can_reach(state, from, target):
 			return target
+	return _remembered_enemy_building(state, from)
+
+
+## Sin enemigo visible alcanzable, el ejército va a un edificio rival ya explorado.
+## Antes el ejército se quedaba en casa para siempre: con el mapa explorado no
+## había exploración y nada estaba a la vista. Medido en la semilla 807919.
+func _remembered_enemy_building(state: GameState, from: SimEntity) -> SimEntity:
+	var known: Array = []
+	for entity_id: int in state.sorted_entity_ids():
+		var building: SimEntity = state.entities[entity_id]
+		if not building.is_building or not _is_enemy(state, building):
+			continue
+		var cell := _entity_cell(state, building)
+		if cell < 0 or not state.is_explored_by(player_id, cell):
+			continue
+		known.append([_distance_sq(from, building), building.id])
+	known.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
+	)
+	var checks := 0
+	for pair: Array in known:
+		if checks >= MAX_REACH_CHECKS:
+			break
+		checks += 1
+		var target: SimEntity = state.entities[pair[1]]
+		if PathHelper.can_reach(state, from, target):
+			return target
 	return null
 
 

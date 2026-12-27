@@ -71,3 +71,12 @@ static func run(t: TestContext) -> void:
 	shot_loop.advance_ticks(20)
 	t.eq(target.hp, after_first, "dentro de la cadencia no hay un segundo disparo")
 	t.ok(shot_tower.attack_cooldown_remaining > 0, "la torre queda recargando tras disparar")
+
+	t.begin("Muros: ocupan su celda y la liberan al destruirse")
+	var wall_world := _world()
+	var wall_state: GameState = wall_world["state"]
+	var wall_map: MapDef = wall_world["map"]
+	var wall := Spawner.spawn_building(wall_state, 1, &"muralla_de_piedra", _at(wall_map, 30, 30))
+	t.ok(not wall_map.is_walkable_xy(30, 30), "un muro bloquea el paso por su celda")
+	wall_state.kill_entity(wall.id, 0)
+	t.ok(wall_map.is_walkable_xy(30, 30), "al destruirse el muro vuelve a dejar pasar")

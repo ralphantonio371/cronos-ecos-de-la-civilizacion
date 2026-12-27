@@ -51,3 +51,22 @@ static func run(t: TestContext) -> void:
 	var next_id := owned_first._next_military_building(late, late_player)
 	t.ok(next_id != &"", "con la era 1 ya cubierta, la IA pasa al siguiente edificio militar")
 	t.ok(GameData.building(next_id).era <= 3, "el siguiente edificio militar no supera la era 3 (%s)" % next_id)
+
+	t.begin("IA: ataca un edificio rival explorado aunque no lo vea")
+	var raid := _state_with_centro(1)
+	var rival := raid.add_player(2, "Rival")
+	rival.civilization = &"griegos"
+	var raid_map: MapDef = raid.map
+	var rival_center := raid_map.world_center_raw(raid_map.index(40, 40))
+	var rival_building := Spawner.spawn_building(raid, 2, &"centro_urbano", FixedVec2.from_raw(rival_center.x, rival_center.y))
+	var rival_cell := raid_map.cell_at_raw(rival_building.position.x.raw, rival_building.position.y.raw)
+	var explored_layer := PackedByteArray()
+	explored_layer.resize(raid_map.cell_count())
+	explored_layer[rival_cell] = 1
+	raid.explored[1] = explored_layer
+	var home := raid_map.world_center_raw(raid_map.index(24, 24))
+	var scout := Spawner.spawn_unit(raid, 1, &"arquero", FixedVec2.from_raw(home.x, home.y))
+	var raider := AIPlayer.new()
+	raider.setup(1, &"normal")
+	var picked := raider._visible_enemy(raid, scout)
+	t.ok(picked != null and picked.id == rival_building.id, "sin enemigos a la vista, la IA va al centro rival explorado")
