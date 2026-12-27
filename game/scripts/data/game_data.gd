@@ -113,6 +113,8 @@ static func _ensure_loaded() -> void:
 	_define_eras()
 	_define_techs()
 	_define_civilizations()
+	# Al final: los edificios ya definidos a mano conservan su versión.
+	BuildingCatalog.register(_buildings)
 
 
 static func _define_units() -> void:
