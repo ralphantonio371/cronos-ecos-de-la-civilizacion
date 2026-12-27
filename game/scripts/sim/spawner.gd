@@ -100,6 +100,9 @@ static func spawn_building(
 	entity.immovable = true
 	entity.is_building = true
 	entity.sight_raw = building_def.sight_raw
+	entity.attack = building_def.attack
+	entity.attack_range_raw = building_def.attack_range_raw
+	entity.attack_cooldown_ticks = building_def.attack_cooldown_ticks
 	if state.map != null:
 		var cell := state.map.cell_at_raw(position.x.raw, position.y.raw)
 		if cell >= 0:

@@ -231,6 +231,10 @@ static func _define_buildings() -> void:
 	centro.trains = [&"aldeano", &"explorador", &"guerrero", &"arquero", &"lancero"]
 	centro.population_provided = 10
 	centro.radius_raw = 1400
+	# Dispara flechas (docs/02). Valores provisionales: ataque 3, alcance de 6 celdas.
+	centro.attack = 3
+	centro.attack_range_raw = 6000
+	centro.attack_cooldown_ticks = 40
 	_buildings[centro.id] = centro
 
 	var casa := BuildingDef.new()

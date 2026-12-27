@@ -20,6 +20,10 @@ var civilization: StringName = &""
 ## Era mínima para construirlo, según el diseño (docs/02 y docs/03). Los edificios
 ## iniciales del juego son de era 1.
 var era: int = 1
+## Ataque a distancia de los edificios defensivos (torres, castillos, fuertes). 0 = no dispara.
+var attack: int = 0
+var attack_range_raw: int = 0
+var attack_cooldown_ticks: int = 40
 
 
 func validate(unit_ids: Array) -> PackedStringArray:
@@ -28,6 +32,10 @@ func validate(unit_ids: Array) -> PackedStringArray:
 		errors.append("BuildingDef '%s' no lleva el prefijo de su civilización" % id)
 	if id == &"":
 		errors.append("BuildingDef sin id")
+	if attack < 0:
+		errors.append("BuildingDef '%s' con ataque negativo" % id)
+	if attack > 0 and (attack_range_raw <= 0 or attack_cooldown_ticks <= 0):
+		errors.append("BuildingDef '%s' dispara sin alcance o cadencia" % id)
 	if era < 1 or era > 15:
 		errors.append("BuildingDef '%s' con era fuera de rango: %d" % [id, era])
 	if display_name.is_empty():

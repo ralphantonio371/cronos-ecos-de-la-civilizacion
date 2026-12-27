@@ -14,6 +14,7 @@ const CLOSING_MARGIN_RAW: int = 200
 
 
 func step(state: GameState) -> void:
+	_step_towers(state)
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.get_entity(entity_id)
 		if entity == null or not entity.is_alive() or entity.is_building:
@@ -21,6 +22,45 @@ func step(state: GameState) -> void:
 		if entity.task != SimEntity.Task.ATTACK:
 			continue
 		_step_attack(state, entity)
+
+
+## Edificios defensivos: disparan a la unidad enemiga más cercana dentro de su
+## alcance, con su cadencia. Usan el mismo cálculo de daño que las unidades.
+func _step_towers(state: GameState) -> void:
+	for entity_id: int in state.sorted_entity_ids():
+		var tower: SimEntity = state.get_entity(entity_id)
+		if tower == null or not tower.is_alive() or not tower.is_building or tower.attack <= 0:
+			continue
+		if tower.attack_cooldown_remaining > 0:
+			tower.attack_cooldown_remaining -= 1
+			continue
+		var target := _nearest_enemy_unit_in_range(state, tower)
+		if target == null:
+			continue
+		_apply_hit(state, tower, target)
+		tower.attack_cooldown_remaining = tower.attack_cooldown_ticks
+
+
+## Unidad viva enemiga más cercana al edificio dentro de su alcance; empate por id.
+func _nearest_enemy_unit_in_range(state: GameState, tower: SimEntity) -> SimEntity:
+	var best: SimEntity = null
+	var best_distance := 0x7FFFFFFFFFFFFFFF
+	for entity_id: int in state.sorted_entity_ids():
+		var candidate: SimEntity = state.get_entity(entity_id)
+		if candidate == null or not candidate.is_alive() or candidate.is_building:
+			continue
+		if candidate.owner_id == tower.owner_id:
+			continue
+		var dx := candidate.position.x.raw - tower.position.x.raw
+		var dy := candidate.position.y.raw - tower.position.y.raw
+		var distance_squared := dx * dx + dy * dy
+		var reach := tower.attack_range_raw + candidate.radius_raw
+		if distance_squared > reach * reach:
+			continue
+		if distance_squared < best_distance:
+			best_distance = distance_squared
+			best = candidate
+	return best
 
 
 func _step_attack(state: GameState, entity: SimEntity) -> void:

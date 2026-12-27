@@ -146,6 +146,12 @@ UNIT_BUILDING = {
 
 # Unidades del diseño que ya existen en el juego (o son aldeanos y exploradores,
 # que ya están cubiertos): no se crean de nuevo.
+# Edificios defensivos que disparan (docs/02): ataque, alcance y visión provisionales.
+DEFENSIVE_BUILDINGS = {
+    "torre_de_vigilancia", "torre_de_arqueros", "torre_del_homenaje", "castillo", "bastion",
+    "fuerte_de_tierra", "fuerte_de_hormigon", "bunker", "muralla_con_torres",
+}
+
 UNIT_ALREADY_IN_GAME = {"recolector", "aldeano", "pastor", "explorador", "arquero"}
 
 # Arquetipos de combate: valores de partida por categoría (mismos que _make_civ_unit).
@@ -420,6 +426,14 @@ def write_locale(units):
     LOCALE_PATH.write_text("".join(out), encoding="utf-8")
 
 
+def defense_stats(era_n, bid):
+    """Valores de partida de un edificio defensivo: ataque 3 + era, alcance de 5 celdas + 1 cada 3 eras."""
+    if bid not in DEFENSIVE_BUILDINGS:
+        return {"attack": 0, "range": 0, "cooldown": 40, "sight": 7000}
+    sight = 8000 if bid.startswith("torre") else 7000
+    return {"attack": 3 + era_n, "range": (5 + era_n // 3) * 1000, "cooldown": 40, "sight": sight}
+
+
 def gd_dict(d):
     return "{" + ", ".join(f'&"{k}": {v}' for k, v in d.items()) + "}"
 
@@ -456,7 +470,10 @@ def emit_buildings(entries, trains_by_building):
         "\t\tdef.hp = hp",
         "\t\tdef.build_ticks = 200 * footprint",
         "\t\tdef.radius_raw = 300 * footprint + 100",
-        "\t\tdef.sight_raw = 7000",
+        '\t\tdef.sight_raw = entry["sight"]',
+        '\t\tdef.attack = entry["attack"]',
+        '\t\tdef.attack_range_raw = entry["range"]',
+        '\t\tdef.attack_cooldown_ticks = entry["cooldown"]',
         '\t\tdef.population_provided = entry["pop"]',
         '\t\tdef.drop_off_kinds = entry["drop"]',
         "\t\tdef.trains = entry[\"trains\"].duplicate()",
@@ -469,12 +486,14 @@ def emit_buildings(entries, trains_by_building):
         cost = gd_dict(x["cost"])
         drop = "[" + ", ".join(f'&"{d}"' for d in x["drop"]) + "]"
         trains = "[" + ", ".join(f'&"{u}"' for u in trains_by_building.get(x["id"], [])) + "]"
+        d = defense_stats(x["era"], x["id"])
         tag = " # PROVISIONAL" if x["provisional"] else ""
         out.append(
             f'\t{{"id": &{gd_string(x["id"])}, "name": {gd_string(x["name"])}, '
             f'"civ": &{gd_string(x["civ"])}, "footprint": {x["footprint"]}, '
             f'"cost": {cost}, "hp": {x["hp"] or 0}, "drop": {drop}, "pop": {x["pop"]}, '
-            f'"era": {x["era"]}, "trains": {trains}}},{tag}'
+            f'"era": {x["era"]}, "trains": {trains}, "attack": {d["attack"]}, '
+            f'"range": {d["range"]}, "cooldown": {d["cooldown"]}, "sight": {d["sight"]}}},{tag}'
         )
     out.append("]")
     OUT.write_text("\n".join(out) + "\n", encoding="utf-8")

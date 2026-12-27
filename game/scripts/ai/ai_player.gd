@@ -157,6 +157,8 @@ const HOUSE_SEARCH_RADIUS: int = 12
 ## llegan al centro urbano (huella 4): cerrado ese anillo, el centro queda
 ## intacto pero inalcanzable, y ni se entrega ni se ataca. Medido en el banco.
 const HOUSE_MIN_RADIUS: int = 5
+## Edificios militares que la IA mantiene desde la era 1, más uno cada tres eras.
+const MILITARY_BUILDING_BASE: int = 1
 const HOUSE_CELLS_PER_RING: int = 48
 const FREE_POPULATION_MARGIN: int = 3
 
@@ -221,6 +223,7 @@ func decide(state: GameState) -> Array:
 	var first_spend := commands.size()
 	if not _era_order_pending(state):
 		_collect_build_orders(state, player, buildings, commands)
+		_collect_military_building_orders(state, player, buildings, commands)
 		_collect_training_orders(state, player, units, buildings, commands)
 		_collect_research_orders(state, player, commands)
 	for index: int in range(first_spend, commands.size()):
@@ -554,7 +557,7 @@ func _collect_build_orders(
 	var origin := _entity_cell(state, buildings[0])
 	if origin < 0:
 		return
-	var cell := _find_build_cell(state, origin)
+	var cell := _find_build_cell(state, origin, HOUSE_ID, 2)
 	if cell.x < 0:
 		return
 	var command := BuildCommand.new()
@@ -566,15 +569,91 @@ func _collect_build_orders(
 		commands.append(command)
 
 
-func _find_build_cell(state: GameState, origin: int) -> Vector2i:
+## Edificios militares de era: la IA construye uno de cada tipo que su era permite,
+## con un tope que crece con la era. Así obtiene las unidades de esa era.
+func _collect_military_building_orders(
+	state: GameState, player: PlayerState, buildings: Array, commands: Array
+) -> void:
+	if state.map == null or buildings.is_empty():
+		return
+	if _saving_for_era(state, player) or not _has_economy_reserve(player):
+		return
+	if _owned_military_buildings(state, player) >= MILITARY_BUILDING_BASE + player.era / 3:
+		return
+	var candidate := _next_military_building(state, player)
+	if candidate == &"":
+		return
+	var def := GameData.building(candidate)
+	if def == null or not player.can_afford(def.cost):
+		return
+	var origin := _entity_cell(state, buildings[0])
+	if origin < 0:
+		return
+	var cell := _find_build_cell(state, origin, candidate, def.footprint)
+	if cell.x < 0:
+		return
+	var command := BuildCommand.new()
+	command.building_id = candidate
+	command.cell_x = cell.x
+	command.cell_y = cell.y
+	_new_command(command, state)
+	if command.validate(state):
+		commands.append(command)
+
+
+static func _is_military_building(definition: BuildingDef) -> bool:
+	if definition == null or definition.id == HOUSE_ID or definition.id == TOWN_CENTER_ID:
+		return false
+	for unit_id: StringName in definition.trains:
+		var unit := GameData.unit(unit_id)
+		if unit != null and unit.attack > 0:
+			return true
+	return false
+
+
+func _owned_military_buildings(state: GameState, player: PlayerState) -> int:
+	var count := 0
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_building and entity.owner_id == player_id and _is_military_building(GameData.building(entity.type_id)):
+			count += 1
+	return count
+
+
+## Primer edificio militar de la era del jugador que aún no tiene, por era y luego por id.
+func _next_military_building(state: GameState, player: PlayerState) -> StringName:
+	var owned := {}
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_building and entity.owner_id == player_id:
+			owned[entity.type_id] = true
+	var best: StringName = &""
+	var best_era := 999
+	var ids: Array = GameData.buildings().keys()
+	ids.sort()
+	for building_id: StringName in ids:
+		var def := GameData.building(building_id)
+		if not _is_military_building(def) or owned.has(building_id):
+			continue
+		if def.era > player.era or def.era >= best_era:
+			continue
+		if def.civilization != &"" and def.civilization != player.civilization:
+			continue
+		best = building_id
+		best_era = def.era
+	return best
+
+
+func _find_build_cell(state: GameState, origin: int, building_id: StringName, footprint: int) -> Vector2i:
 	## Anillos alrededor del primer edificio propio, en orden fijo: la misma
-	## partida coloca siempre la casa en el mismo sitio.
+	## partida coloca siempre el edificio en el mismo sitio.
 	var origin_x := state.map.cell_x(origin)
 	var origin_y := state.map.cell_y(origin)
 	var probe := BuildCommand.new()
-	probe.building_id = HOUSE_ID
+	probe.building_id = building_id
 	probe.player_id = player_id
-	for radius: int in range(HOUSE_MIN_RADIUS, HOUSE_SEARCH_RADIUS + 1):
+	var min_radius := maxi(HOUSE_MIN_RADIUS, footprint + 1)
+	for radius: int in range(min_radius, HOUSE_SEARCH_RADIUS + 1):
 		var step: int = maxi(1, (radius * 8) / HOUSE_CELLS_PER_RING)
 		for offset: int in range(-radius, radius + 1, step):
 			for candidate: Vector2i in [
