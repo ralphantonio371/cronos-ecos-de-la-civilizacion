@@ -35,6 +35,189 @@ CIVS = {"Egipcios": "egipcios", "Romanos": "romanos", "Griegos": "griegos", "Per
         "Rusos": "rusos", "Estadounidenses": "estadounidenses", "Zulúes": "zulues"}
 
 
+# Edificio que entrena cada unidad de era. El diseño (docs/02) no indica el
+# edificio en todos los casos; los marcados con "supuesto" se eligieron por el
+# tipo de unidad y la era, y se pueden cambiar aquí.
+UNIT_BUILDING = {
+    # Era 1
+    "cazador": "puesto_de_caza",
+    "guerrero_de_lanza_de_silex": "taller_de_silex",  # supuesto
+    "hendedor": "taller_de_silex",  # supuesto
+    # Era 2
+    "hondero": "centro_de_aldea",  # supuesto
+    "guerrero_de_maza": "centro_de_aldea",  # supuesto
+    "lancero_tribal": "centro_de_aldea",  # supuesto
+    "canoa": "puerto_primitivo",
+    # Era 3
+    "lancero_de_bronce": "cuartel",
+    "espadachin": "cuartel",
+    "carro_de_guerra": "cuartel",  # supuesto
+    "galera": "puerto",
+    "mercader": "gremio_de_mercaderes",
+    # Era 4
+    "espadachin_de_hierro": "cuartel",
+    "lancero_pesado": "cuartel",
+    "arquero_compuesto": "cuartel",
+    "caballeria_ligera": "establo",
+    "ariete": "taller_de_asedio",
+    "jefe_de_guerra": "cuartel",  # supuesto
+    # Era 5
+    "falangista": "cuartel",
+    "legionario": "cuartel",
+    "arquero_de_elite": "cuartel",  # supuesto
+    "catafracto": "establo",
+    "onagro": "taller_de_asedio",
+    "trirreme": "carena",
+    "elefante_de_guerra": "establo",  # supuesto
+    # Era 6
+    "caballero": "castillo",
+    "sargento": "cuartel",
+    "arquero_largo": "cuartel",  # supuesto
+    "ballestero": "cuartel",  # supuesto
+    "monje": "monasterio",
+    "ariete_pesado": "taller_de_asedio",
+    "dromon": "carena",  # supuesto
+    # Era 7
+    "caballero_pesado": "castillo",  # supuesto
+    "ballestero_de_elite": "cuartel",  # supuesto
+    "arcabucero_temprano": "cuartel",  # supuesto
+    "bombarda": "fundicion_de_canones",
+    "carraca": "puerto",  # supuesto
+    # Era 8
+    "mosquetero": "cuartel",  # supuesto
+    "piquero": "cuartel",  # supuesto
+    "coracero": "establo",  # supuesto
+    "artilleria_de_campana": "arsenal",
+    "galeon": "puerto",  # supuesto
+    "ingeniero": "academia",  # supuesto
+    # Era 9
+    "fusilero_de_linea": "cuartel_moderno",
+    "dragon": "cuartel_moderno",
+    "canon_de_campana": "arsenal",  # supuesto
+    "fragata": "puerto",  # supuesto
+    "oficial": "escuela_militar",
+    "ingeniero_de_minas": "academia_de_ciencias",  # supuesto
+    # Era 10
+    "fusilero": "cuartel_industrial",  # supuesto
+    "rifleman": "cuartel_industrial",  # supuesto
+    "canon_de_retrocarga": "arsenal_industrial",
+    "tren_blindado": "fabrica",  # supuesto
+    "ironclad": "puerto",  # supuesto
+    "ametralladora_gatling": "arsenal_industrial",
+    # Era 11
+    "infanteria_colonial": "cuartel_industrial",  # supuesto
+    "caballeria_de_exploracion": "establo",  # supuesto
+    "artilleria_de_sitio": "arsenal_industrial",  # supuesto
+    "acorazado": "academia_naval",
+    "ametralladora_pesada": "arsenal_industrial",  # supuesto
+    "globo_de_observacion": "aerodromo",  # supuesto
+    # Era 12
+    "infanteria_de_trinchera": "cuartel_industrial",  # supuesto
+    "ametralladora_de_escuadra": "arsenal_industrial",  # supuesto
+    "tanque_ligero": "fabrica_de_tanques",
+    "tanque_pesado": "fabrica_de_tanques",
+    "caza": "aerodromo",
+    "bombardero": "aerodromo",
+    "submarino": "puerto_moderno",  # supuesto
+    "artilleria_de_largo_alcance": "arsenal_industrial",  # supuesto
+    # Era 13
+    "infanteria_motorizada": "cuartel_industrial",  # supuesto
+    "tanque_principal": "fabrica_de_tanques",
+    "helicoptero": "aerodromo",  # supuesto
+    "caza_a_reaccion": "aerodromo",  # supuesto
+    "bombardero_estrategico": "base_aerea_moderna",  # supuesto
+    "submarino_nuclear": "puerto_moderno",  # supuesto
+    "misil_tactico": "base_de_misiles",
+    # Era 14
+    "infanteria_mecanizada": "cuartel_industrial",  # supuesto
+    "vehiculo_blindado": "fabrica_automatizada",  # supuesto
+    "dron_de_reconocimiento": "fabrica_automatizada",  # supuesto
+    "caza_furtivo": "base_aerea_moderna",  # supuesto
+    "misil_de_crucero": "base_de_misiles",  # supuesto
+    "fragata_moderna": "puerto_moderno",  # supuesto
+    # Era 15
+    "infanteria_de_elite": "cuartel_industrial",  # supuesto
+    "dron_armado": "fabrica_de_drones",
+    "caza_de_sexta_generacion": "base_aerea_moderna",  # supuesto
+    "sistema_antiaereo": "centro_de_mando",  # supuesto
+    "vehiculo_autonomo": "fabrica_automatizada",  # supuesto
+    "operador_ciber": "centro_de_ciberseguridad_avanzado",  # supuesto
+}
+
+# Unidades del diseño que ya existen en el juego (o son aldeanos y exploradores,
+# que ya están cubiertos): no se crean de nuevo.
+UNIT_ALREADY_IN_GAME = {"recolector", "aldeano", "pastor", "explorador", "arquero"}
+
+# Arquetipos de combate: valores de partida por categoría (mismos que _make_civ_unit).
+ARCHETYPES = {
+    "arquero": {"cost": {"wood": 45, "gold": 15}, "build_ticks": 300, "hp": 60, "speed_raw": 2400,
+                "attack": 8, "armor": 0, "attack_range_raw": 4800, "attack_cooldown_ticks": 38,
+                "projectile_speed_raw": 9000, "sight_raw": 7500},
+    "caballeria": {"cost": {"food": 80, "gold": 30}, "build_ticks": 340, "hp": 120, "speed_raw": 3200,
+                   "attack": 12, "armor": 1, "attack_range_raw": 900, "attack_cooldown_ticks": 30,
+                   "projectile_speed_raw": 0, "sight_raw": 8000},
+    "asedio": {"cost": {"wood": 120, "gold": 60}, "build_ticks": 420, "hp": 150, "speed_raw": 1600,
+               "attack": 25, "armor": 0, "attack_range_raw": 3500, "attack_cooldown_ticks": 60,
+               "projectile_speed_raw": 7000, "sight_raw": 6000},
+    "civil": {"cost": {"food": 50}, "build_ticks": 240, "hp": 40, "speed_raw": 2600,
+              "attack": 3, "armor": 0, "attack_range_raw": 800, "attack_cooldown_ticks": 40,
+              "projectile_speed_raw": 0, "sight_raw": 6000},
+    "infanteria": {"cost": {"food": 60, "wood": 20}, "build_ticks": 280, "hp": 100, "speed_raw": 2500,
+                   "attack": 10, "armor": 2, "attack_range_raw": 950, "attack_cooldown_ticks": 30,
+                   "projectile_speed_raw": 0, "sight_raw": 6500},
+}
+
+
+def archetype_for(unit_type):
+    """Categoría de combate según el tipo de la tabla del diseño."""
+    t = unit_type.lower()
+    if t.startswith("arquero"):
+        return "arquero"
+    if t.startswith("caballería"):
+        return "caballeria"
+    if t.startswith(("asedio", "misil", "artillería")):
+        return "asedio"
+    if t in ("economía", "soporte"):
+        return "civil"
+    return "infanteria"
+
+
+def era_scaled(stats, era):
+    """Escala de partida por era: costo +20 % por era desde la 2, vida +10 %, ataque +1 cada 3 eras."""
+    factor = 1 + 0.2 * (era - 1)
+    out = dict(stats)
+    out["cost"] = {k: max(5, int(round(v * factor / 5.0)) * 5) for k, v in stats["cost"].items()}
+    out["hp"] = int(round(stats["hp"] * (1 + 0.1 * (era - 1))))
+    out["attack"] = stats["attack"] + (era - 1) // 3
+    return out
+
+
+def collect_era_units():  # noqa: D103
+    units, era, mode = [], 0, None
+    for line in DOC2:
+        m = re.match(r"## Era (\d+)", line)
+        if m:
+            era = int(m.group(1))
+            mode = None
+            continue
+        if line.startswith("### Unidades nuevas"):
+            mode = "u"
+            continue
+        if line.startswith("### "):
+            mode = None
+        if mode != "u" or not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 2 or cells[0] in ("Unidad",) or set(cells[0]) <= {"-", " "}:
+            continue
+        uid = slug(cells[0])
+        if not uid or uid in UNIT_ALREADY_IN_GAME or any(u["id"] == uid for u in units):
+            continue
+        units.append({"id": uid, "name": cells[0], "type": cells[1], "era": era,
+                      "archetype": archetype_for(cells[1])})
+    return units
+
+
 def slug(text):
     t = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-zA-Z0-9]+", "_", t.lower()).strip("_")
@@ -145,7 +328,7 @@ def collect_unique_buildings(seen, era_buildings):
             continue
         seen.add(bid)
         entries.append({
-            "id": bid, "name": name, "civ": civ, "footprint": fp,
+            "id": bid, "name": name, "civ": civ, "era": era_n, "footprint": fp,
             "cost": provisional_cost(fp, era_n, era_buildings),
             "hp": parse_hp(funcion), "drop": parse_drop(funcion),
             "pop": parse_pop(funcion), "provisional": True,
@@ -157,7 +340,91 @@ def gd_string(s):
     return '"' + s.replace('"', '\\"') + '"'
 
 
-def emit(entries):
+UNIT_OUT = ROOT / "game" / "scripts" / "data" / "unit_catalog.gd"
+
+
+# Nombres en inglés de las unidades del diseño (las claves en español salen del diseño).
+UNIT_NAME_EN = {
+    "cazador": "Hunter", "guerrero_de_lanza_de_silex": "Flint-spear warrior", "hendedor": "Cleaver",
+    "hondero": "Slinger", "guerrero_de_maza": "Mace warrior", "lancero_tribal": "Tribal spearman",
+    "canoa": "Canoe", "lancero_de_bronce": "Bronze spearman", "espadachin": "Swordsman",
+    "carro_de_guerra": "War chariot", "galera": "Galley", "mercader": "Merchant",
+    "espadachin_de_hierro": "Iron swordsman", "lancero_pesado": "Heavy spearman",
+    "arquero_compuesto": "Composite archer", "caballeria_ligera": "Light cavalry",
+    "ariete": "Battering ram", "jefe_de_guerra": "War chief", "falangista": "Phalangite",
+    "legionario": "Legionary", "arquero_de_elite": "Elite archer", "catafracto": "Cataphract",
+    "onagro": "Onager", "trirreme": "Trireme", "elefante_de_guerra": "War elephant",
+    "caballero": "Knight", "sargento": "Sergeant", "arquero_largo": "Longbowman",
+    "ballestero": "Crossbowman", "monje": "Monk", "ariete_pesado": "Heavy ram", "dromon": "Dromon",
+    "caballero_pesado": "Heavy knight", "ballestero_de_elite": "Elite crossbowman",
+    "arcabucero_temprano": "Early arquebusier", "bombarda": "Bombard", "carraca": "Carrack",
+    "mosquetero": "Musketeer", "piquero": "Pikeman", "coracero": "Cuirassier",
+    "artilleria_de_campana": "Field artillery", "galeon": "Galleon", "ingeniero": "Engineer",
+    "fusilero_de_linea": "Line rifleman", "dragon": "Dragoon", "canon_de_campana": "Field cannon",
+    "fragata": "Frigate", "oficial": "Officer", "ingeniero_de_minas": "Mine engineer",
+    "fusilero": "Rifleman", "rifleman": "Sharpshooter", "canon_de_retrocarga": "Breech-loading cannon",
+    "tren_blindado": "Armored train", "ironclad": "Ironclad", "ametralladora_gatling": "Gatling gun",
+    "infanteria_colonial": "Colonial infantry", "caballeria_de_exploracion": "Scout cavalry",
+    "artilleria_de_sitio": "Siege artillery", "acorazado": "Battleship",
+    "ametralladora_pesada": "Heavy machine gun", "globo_de_observacion": "Observation balloon",
+    "infanteria_de_trinchera": "Trench infantry", "ametralladora_de_escuadra": "Squad machine gun",
+    "tanque_ligero": "Light tank", "tanque_pesado": "Heavy tank", "caza": "Fighter",
+    "bombardero": "Bomber", "submarino": "Submarine", "artilleria_de_largo_alcance": "Long-range artillery",
+    "infanteria_motorizada": "Motorized infantry", "tanque_principal": "Main battle tank",
+    "helicoptero": "Helicopter", "caza_a_reaccion": "Jet fighter",
+    "bombardero_estrategico": "Strategic bomber", "submarino_nuclear": "Nuclear submarine",
+    "misil_tactico": "Tactical missile", "infanteria_mecanizada": "Mechanized infantry",
+    "vehiculo_blindado": "Armored vehicle", "dron_de_reconocimiento": "Reconnaissance drone",
+    "caza_furtivo": "Stealth fighter", "misil_de_crucero": "Cruise missile",
+    "fragata_moderna": "Modern frigate", "infanteria_de_elite": "Elite infantry",
+    "dron_armado": "Armed drone", "caza_de_sexta_generacion": "Sixth-generation fighter",
+    "sistema_antiaereo": "Anti-aircraft system", "vehiculo_autonomo": "Autonomous vehicle",
+    "operador_ciber": "Cyber operator",
+}
+
+LOCALE_PATH = ROOT / "game" / "scripts" / "core" / "locale.gd"
+LOCALE_BEGIN = "\t\t# BEGIN unidades del diseño (generado)"
+LOCALE_END = "\t\t# END unidades del diseño (generado)"
+
+
+def locale_rows(units, lang):
+    rows = []
+    for u in units:
+        value = u["name"] if lang == "es" else UNIT_NAME_EN[u["id"]]
+        rows.append(f'\t\t&{gd_string("data.unit." + u["id"])}: {gd_string(value)},')
+    return rows
+
+
+def write_locale(units):
+    """Reescribe los dos bloques generados (ES y EN) de nombres de unidad en locale.gd."""
+    text = LOCALE_PATH.read_text(encoding="utf-8")
+    missing = [u["id"] for u in units if u["id"] not in UNIT_NAME_EN]
+    if missing:
+        raise SystemExit("faltan nombres en inglés: " + ", ".join(missing))
+    out, pos, index = [], 0, 0
+    langs = ["es", "en"]
+    while True:
+        begin = text.find(LOCALE_BEGIN, pos)
+        if begin < 0:
+            out.append(text[pos:])
+            break
+        if index >= len(langs):
+            raise SystemExit("locale.gd tiene más de dos bloques generados")
+        end = text.index(LOCALE_END, begin)
+        out.append(text[pos:begin])
+        out.append(LOCALE_BEGIN + "\n" + "\n".join(locale_rows(units, langs[index])) + "\n")
+        pos = end
+        index += 1
+    if index != 2:
+        raise SystemExit("locale.gd debe tener dos bloques generados de unidades")
+    LOCALE_PATH.write_text("".join(out), encoding="utf-8")
+
+
+def gd_dict(d):
+    return "{" + ", ".join(f'&"{k}": {v}' for k, v in d.items()) + "}"
+
+
+def emit_buildings(entries, trains_by_building):
     out = [
         "class_name BuildingCatalog",
         "extends RefCounted",
@@ -165,14 +432,15 @@ def emit(entries):
         "## Catálogo generado por tools/generar_catalogo_edificios.py desde",
         "## docs/02_las_15_eras.md (edificios de era) y docs/03_civilizaciones.md",
         "## (edificios únicos). No editar a mano: cambiar los documentos y regenerar.",
-        "## Los edificios únicos no traen costo, vida ni tiempo de construcción en el",
-        "## documento: su costo es provisional (promedio de los edificios de era con la",
-        "## misma huella y era no mayor) y su vida y tiempo son provisionales. Están marcados con PROVISIONAL.",
+        "## Costo, vida y tiempo de los edificios únicos son provisionales (PROVISIONAL).",
+        "## Las unidades que entrena cada edificio vienen de UNIT_BUILDING en el generador.",
         "",
         "static func register(buildings: Dictionary) -> void:",
         "\tfor entry: Dictionary in _ENTRIES:",
         '\t\tvar id: StringName = entry["id"]',
         "\t\tif buildings.has(id):",
+        "\t\t\tif entry[\"civ\"] != &\"\":",
+        "\t\t\t\tbuildings[id].era = entry[\"era\"]",
         "\t\t\tcontinue",
         '\t\tvar footprint: int = entry["footprint"]',
         '\t\tvar cost: Dictionary = entry["cost"]',
@@ -191,30 +459,109 @@ def emit(entries):
         "\t\tdef.sight_raw = 7000",
         '\t\tdef.population_provided = entry["pop"]',
         '\t\tdef.drop_off_kinds = entry["drop"]',
+        "\t\tdef.trains = entry[\"trains\"].duplicate()",
+        "\t\tdef.era = entry[\"era\"]",
         "\t\tbuildings[id] = def",
         "",
         "const _ENTRIES: Array = [",
     ]
     for x in entries:
-        cost = "{" + ", ".join(f'&"{k}": {v}' for k, v in x["cost"].items()) + "}"
+        cost = gd_dict(x["cost"])
         drop = "[" + ", ".join(f'&"{d}"' for d in x["drop"]) + "]"
+        trains = "[" + ", ".join(f'&"{u}"' for u in trains_by_building.get(x["id"], [])) + "]"
         tag = " # PROVISIONAL" if x["provisional"] else ""
         out.append(
             f'\t{{"id": &{gd_string(x["id"])}, "name": {gd_string(x["name"])}, '
             f'"civ": &{gd_string(x["civ"])}, "footprint": {x["footprint"]}, '
-            f'"cost": {cost}, "hp": {x["hp"] or 0}, "drop": {drop}, "pop": {x["pop"]}}},{tag}'
+            f'"cost": {cost}, "hp": {x["hp"] or 0}, "drop": {drop}, "pop": {x["pop"]}, '
+            f'"era": {x["era"]}, "trains": {trains}}},{tag}'
         )
     out.append("]")
     OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
+def emit_units(units):
+    out = [
+        "class_name UnitCatalog",
+        "extends RefCounted",
+        "",
+        "## Catálogo generado por tools/generar_catalogo_edificios.py desde la tabla",
+        "## «Unidades nuevas» de cada era en docs/02_las_15_eras.md. Las estadísticas son",
+        "## de partida: categoría de combate + escala por era. No editar a mano.",
+        "",
+        "static func register(units: Dictionary) -> void:",
+        "\tfor entry: Dictionary in _ENTRIES:",
+        '\t\tvar id: StringName = entry["id"]',
+        "\t\tif units.has(id):",
+        "\t\t\tcontinue",
+        "\t\tvar def := UnitDef.new()",
+        "\t\tdef.id = id",
+        '\t\tdef.display_name = entry["name"]',
+        '\t\tdef.category = entry["category"]',
+        '\t\tdef.cost = entry["cost"].duplicate()',
+        '\t\tdef.build_ticks = entry["build_ticks"]',
+        '\t\tdef.hp = entry["hp"]',
+        '\t\tdef.speed_raw = entry["speed_raw"]',
+        '\t\tdef.attack = entry["attack"]',
+        '\t\tdef.armor = entry["armor"]',
+        '\t\tdef.attack_range_raw = entry["attack_range_raw"]',
+        '\t\tdef.attack_cooldown_ticks = entry["attack_cooldown_ticks"]',
+        '\t\tdef.projectile_speed_raw = entry["projectile_speed_raw"]',
+        '\t\tdef.sight_raw = entry["sight_raw"]',
+        "\t\tdef.population_cost = 1",
+        "\t\tdef.radius_raw = 300",
+        "\t\tunits[id] = def",
+        "",
+        "const _ENTRIES: Array = [",
+    ]
+    for u in units:
+        st = u["stats"]
+        out.append(
+            f'\t{{"id": &{gd_string(u["id"])}, "name": {gd_string(u["name"])}, '
+            f'"category": &{gd_string(u["archetype"])}, "era": {u["era"]}, '
+            f'"cost": {gd_dict(st["cost"])}, "build_ticks": {st["build_ticks"]}, "hp": {st["hp"]}, '
+            f'"speed_raw": {st["speed_raw"]}, "attack": {st["attack"]}, "armor": {st["armor"]}, '
+            f'"attack_range_raw": {st["attack_range_raw"]}, '
+            f'"attack_cooldown_ticks": {st["attack_cooldown_ticks"]}, '
+            f'"projectile_speed_raw": {st["projectile_speed_raw"]}, "sight_raw": {st["sight_raw"]}}},'
+        )
+    out.append("]")
+    UNIT_OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
 def main():
-    era = collect_era_buildings()
-    seen = {x["id"] for x in era}
-    unique = collect_unique_buildings(seen, era)
-    entries = era + unique
-    emit(entries)
-    print(f"era: {len(era)}  civ: {len(unique)}  total: {len(entries)}  -> {OUT.relative_to(ROOT)}")
+    era_b = collect_era_buildings()
+    seen = {x["id"] for x in era_b}
+    unique = collect_unique_buildings(seen, era_b)
+    entries = era_b + unique
+
+    units = collect_era_units()
+    for u in units:
+        u["stats"] = era_scaled(ARCHETYPES[u["archetype"]], u["era"])
+    unit_ids = {u["id"] for u in units}
+    building_ids = {b["id"] for b in entries}
+
+    errors = []
+    for uid, bid in UNIT_BUILDING.items():
+        if uid not in unit_ids:
+            errors.append(f"unidad sin definir en el diseño: {uid}")
+        if bid not in building_ids:
+            errors.append(f"edificio de {uid} no existe: {bid}")
+    for u in units:
+        if u["id"] not in UNIT_BUILDING:
+            errors.append(f"unidad sin edificio asignado: {u['id']}")
+    if errors:
+        raise SystemExit("\n".join(errors))
+
+    trains = {}
+    for uid, bid in UNIT_BUILDING.items():
+        trains.setdefault(bid, []).append(uid)
+
+    emit_units(units)
+    emit_buildings(entries, trains)
+    write_locale(units)
+    print(f"edificios: {len(entries)} (era {len(era_b)}, únicos {len(unique)}); "
+          f"unidades: {len(units)}; edificios que entrenan: {len(trains)}")
 
 
 if __name__ == "__main__":

@@ -113,6 +113,9 @@ static func _ensure_loaded() -> void:
 	_define_eras()
 	_define_techs()
 	_define_civilizations()
+	# Unidades del diseño que aún no tienen definición a mano (antes que edificios,
+	# porque los edificios las referencian en su lista de entrenamiento).
+	UnitCatalog.register(_units)
 	# Al final: los edificios ya definidos a mano conservan su versión.
 	BuildingCatalog.register(_buildings)
 

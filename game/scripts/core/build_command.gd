@@ -25,6 +25,8 @@ func validate(state: GameState) -> bool:
 		return false
 	if building_def.civilization != &"" and building_def.civilization != player.civilization:
 		return false
+	if player.era < building_def.era:
+		return false
 	if state.map == null:
 		return false
 	if not _cells_are_free(state):

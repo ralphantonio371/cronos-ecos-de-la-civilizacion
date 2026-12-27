@@ -17,6 +17,9 @@ var radius_raw: int = 900
 var sight_raw: int = 7000
 ## Civilización exclusiva del edificio (Fase 6). Vacío significa común.
 var civilization: StringName = &""
+## Era mínima para construirlo, según el diseño (docs/02 y docs/03). Los edificios
+## iniciales del juego son de era 1.
+var era: int = 1
 
 
 func validate(unit_ids: Array) -> PackedStringArray:
@@ -25,6 +28,8 @@ func validate(unit_ids: Array) -> PackedStringArray:
 		errors.append("BuildingDef '%s' no lleva el prefijo de su civilización" % id)
 	if id == &"":
 		errors.append("BuildingDef sin id")
+	if era < 1 or era > 15:
+		errors.append("BuildingDef '%s' con era fuera de rango: %d" % [id, era])
 	if display_name.is_empty():
 		errors.append("BuildingDef '%s' sin nombre visible" % id)
 	if hp <= 0:

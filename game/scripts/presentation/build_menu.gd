@@ -90,6 +90,7 @@ func _update_states(player: PlayerState) -> void:
 		var definition := GameData.building(building_id)
 		if definition == null:
 			continue
+		button.visible = definition.era <= player.era
 		button.disabled = not player.can_afford(definition.cost)
 
 

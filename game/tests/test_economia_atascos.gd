@@ -38,6 +38,7 @@ static func run(t: TestContext) -> void:
 	_test_build_blocked_by_unit_path_through_footprint(t)
 	_test_gatherer_without_route_is_released(t)
 	_test_melee_reaches_town_center(t)
+	_test_building_needs_its_era(t)
 
 
 static func _test_melee_reaches_town_center(t: TestContext) -> void:
@@ -113,3 +114,18 @@ static func _test_gatherer_without_route_is_released(t: TestContext) -> void:
 	t.ok(villager.task == SimEntity.Task.IDLE,
 		"sin ruta al nodo el aldeano queda libre para reasignarse")
 	t.ok(not villager.has_path(), "no queda una ruta pendiente que nunca se recorre")
+
+
+static func _test_building_needs_its_era(t: TestContext) -> void:
+	var world := _build_world()
+	var state: GameState = world["state"]
+	var player := state.get_player(1)
+	var command := BuildCommand.new()
+	command.player_id = 1
+	command.building_id = &"cuartel"
+	command.cell_x = 10
+	command.cell_y = 10
+	player.era = 1
+	t.ok(not command.validate(state), "un cuartel de era 3 no se puede construir en era 1")
+	player.era = 3
+	t.ok(command.validate(state), "con era 3 el cuartel ya se puede construir")
