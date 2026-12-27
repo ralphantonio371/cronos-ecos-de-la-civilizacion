@@ -74,9 +74,81 @@ static func _start_cell(map: MapDef, index: int, total: int) -> int:
 					continue
 				var x := ideal_x + offset_x
 				var y := ideal_y + offset_y
-				if map.is_walkable_xy(x, y):
+				if map.is_walkable_xy(x, y) and not _footprint_cuts_region(
+					map, map.index(x, y), _start_footprint()
+				):
 					return map.index(x, y)
 	return map.index(center_x, center_y)
+
+
+static func _start_footprint() -> int:
+	var def := GameData.building(&"centro_urbano")
+	return 4 if def == null else def.footprint
+
+
+## Verdadero si el edificio inicial, al ocupar su huella, deja fuera de su propia
+## región a parte de lo que alcanza con la huella abierta. Medido con la semilla
+## 807919: el centro quedaba en el único paso de una sala sin recursos, y esa
+## base nunca consiguió comida (la partida quedaba en tablas).
+static func _footprint_cuts_region(map: MapDef, center_cell: int, footprint: int) -> bool:
+	var half := footprint / 2
+	var footprint_cells := PackedInt32Array()
+	for offset_y: int in range(-half, footprint - half):
+		for offset_x: int in range(-half, footprint - half):
+			var x := map.cell_x(center_cell) + offset_x
+			var y := map.cell_y(center_cell) + offset_y
+			if not map.in_bounds(x, y) or not map.is_walkable_xy(x, y):
+				return true
+			footprint_cells.append(map.index(x, y))
+	var open_count := _flood_count(map, center_cell)
+	var ring_cell := -1
+	for cell: int in footprint_cells:
+		for direction: int in range(4):
+			var nx := map.cell_x(cell) + (1 if direction == 0 else (-1 if direction == 1 else 0))
+			var ny := map.cell_y(cell) + (1 if direction == 2 else (-1 if direction == 3 else 0))
+			if not map.in_bounds(nx, ny):
+				continue
+			var neighbor := map.index(nx, ny)
+			if not footprint_cells.has(neighbor) and map.is_walkable_index(neighbor):
+				ring_cell = neighbor
+				break
+		if ring_cell >= 0:
+			break
+	if ring_cell < 0:
+		return true
+	var saved := PackedByteArray()
+	for cell: int in footprint_cells:
+		saved.append(map.walkable[cell])
+		map.walkable[cell] = 0
+	var blocked_count := _flood_count(map, ring_cell)
+	for index: int in range(footprint_cells.size()):
+		map.walkable[footprint_cells[index]] = saved[index]
+	return blocked_count < open_count - footprint_cells.size()
+
+
+## Número de celdas transitables alcanzables desde `start` (4 direcciones).
+static func _flood_count(map: MapDef, start: int) -> int:
+	var seen := PackedByteArray()
+	seen.resize(map.cell_count())
+	seen.fill(0)
+	var stack := PackedInt32Array([start])
+	seen[start] = 1
+	var count := 0
+	while not stack.is_empty():
+		var current := stack[stack.size() - 1]
+		stack.remove_at(stack.size() - 1)
+		count += 1
+		for direction: int in range(4):
+			var nx := map.cell_x(current) + (1 if direction == 0 else (-1 if direction == 1 else 0))
+			var ny := map.cell_y(current) + (1 if direction == 2 else (-1 if direction == 3 else 0))
+			if not map.in_bounds(nx, ny):
+				continue
+			var neighbor := map.index(nx, ny)
+			if seen[neighbor] == 1 or not map.is_walkable_index(neighbor):
+				continue
+			seen[neighbor] = 1
+			stack.append(neighbor)
+	return count
 
 
 static func _spawn_company(state: GameState, map: MapDef, player_id: int, origin_cell: int) -> void:

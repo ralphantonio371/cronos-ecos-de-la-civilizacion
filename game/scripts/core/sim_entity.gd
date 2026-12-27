@@ -45,6 +45,9 @@ var gather_ticks_per_unit: int = 20
 var gather_target_id: int = 0
 var gather_progress: int = 0
 var task: int = Task.IDLE
+## Tick antes del que no se vuelve a buscar ruta de entrega. Evita un A* por tick
+## cuando el punto de entrega no tiene camino.
+var route_retry_tick: int = 0
 
 ## Combate (Fase 4).
 var category: StringName = &"civil"

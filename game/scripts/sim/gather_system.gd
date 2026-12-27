@@ -7,6 +7,8 @@ extends RefCounted
 
 const ADJACENT_RAW: int = 1900
 const DEPOSIT_RAW: int = 2600
+## Espera antes de volver a buscar una ruta de entrega que ya falló.
+const ROUTE_RETRY_TICKS: int = 20
 
 
 func step(state: GameState) -> void:
@@ -88,7 +90,8 @@ func _start_return(state: GameState, entity: SimEntity) -> void:
 		entity.clear_task()
 		return
 	entity.task = SimEntity.Task.RETURN
-	_path_to_entity(state, entity, drop_off, DEPOSIT_RAW)
+	if not _path_to_entity(state, entity, drop_off, _deposit_reach(drop_off)):
+		entity.route_retry_tick = state.tick + ROUTE_RETRY_TICKS
 
 
 func _step_return(state: GameState, entity: SimEntity) -> void:
@@ -96,9 +99,11 @@ func _step_return(state: GameState, entity: SimEntity) -> void:
 	if drop_off == null:
 		entity.clear_task()
 		return
-	if _distance_squared(entity, drop_off) > DEPOSIT_RAW * DEPOSIT_RAW:
-		if not entity.has_path():
-			_path_to_entity(state, entity, drop_off, DEPOSIT_RAW)
+	var reach := _deposit_reach(drop_off)
+	if _distance_squared(entity, drop_off) > reach * reach:
+		if not entity.has_path() and state.tick >= entity.route_retry_tick:
+			if not _path_to_entity(state, entity, drop_off, reach):
+				entity.route_retry_tick = state.tick + ROUTE_RETRY_TICKS
 		return
 	var player := state.get_player(entity.owner_id)
 	if player != null and entity.is_carrying():
@@ -107,6 +112,16 @@ func _step_return(state: GameState, entity: SimEntity) -> void:
 	entity.carry_kind = &""
 	entity.clear_path()
 	entity.task = SimEntity.Task.GATHER
+
+
+## Distancia desde la que un aldeano puede entregar. Se mide desde el borde del
+## edificio, no desde su centro: la huella no es simétrica (una huella de 4 ocupa
+## de -2 a +1 celdas), y con el radio fijo de 2,6 celdas solo una celda exterior
+## quedaba en alcance, y esa no tenía camino. Así los aldeanos no volvían nunca.
+static func _deposit_reach(drop_off: SimEntity) -> int:
+	var def := GameData.building(drop_off.type_id)
+	var footprint := 1 if def == null else def.footprint
+	return maxi(DEPOSIT_RAW, (footprint / 2 + 1) * 1000)
 
 
 func _find_drop_off(state: GameState, entity: SimEntity) -> SimEntity:

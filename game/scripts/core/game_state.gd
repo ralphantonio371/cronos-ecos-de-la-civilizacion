@@ -252,6 +252,7 @@ func compute_hash() -> int:
 		# puntero y la celda final, que es lo que delata una desincronización.
 		buffer.put_32(entity.path.size())
 		buffer.put_32(entity.path_index)
+		buffer.put_32(entity.route_retry_tick)
 		buffer.put_32(entity.current_target_cell())
 		buffer.put_8(1 if entity.is_building else 0)
 		buffer.put_utf8_string(String(entity.resource_kind))

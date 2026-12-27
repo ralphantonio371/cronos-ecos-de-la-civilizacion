@@ -39,6 +39,8 @@ static func run(t: TestContext) -> void:
 	_test_gatherer_without_route_is_released(t)
 	_test_melee_reaches_town_center(t)
 	_test_building_needs_its_era(t)
+	_test_villager_deposits_from_building_edge(t)
+	_test_start_building_does_not_cut_base(t)
 
 
 static func _test_melee_reaches_town_center(t: TestContext) -> void:
@@ -129,3 +131,42 @@ static func _test_building_needs_its_era(t: TestContext) -> void:
 	t.ok(not command.validate(state), "un cuartel de era 3 no se puede construir en era 1")
 	player.era = 3
 	t.ok(command.validate(state), "con era 3 el cuartel ya se puede construir")
+
+
+static func _test_villager_deposits_from_building_edge(t: TestContext) -> void:
+	## Un aldeano que vuelve con comida a un centro urbano por el lado que la huella
+	## deja lejos del centro debe poder entregar. Antes el radio de entrega era fijo
+	## desde el centro y ese lado no tenía ninguna celda válida: el aldeano nunca volvía.
+	var world := _build_world()
+	var state: GameState = world["state"]
+	var map: MapDef = world["map"]
+	var player := state.get_player(1)
+	var center_def := GameData.building(&"centro_urbano")
+	var footprint := center_def.footprint
+	var center := Spawner.spawn_building(state, 1, &"centro_urbano", _cell_position(map, 20, 20))
+	var edge_x := 20 - (footprint / 2 + 1)
+	var villager := Spawner.spawn_unit(state, 1, &"aldeano", _cell_position(map, edge_x, 20))
+	villager.carry_kind = &"food"
+	villager.carry_amount = 10
+	villager.carry_capacity = 12
+	villager.task = SimEntity.Task.RETURN
+	var food_before := player.get_resource(&"food")
+	var loop := GameLoop.new()
+	loop.setup(state)
+	loop.add_system(GatherSystem.new())
+	loop.add_system(MovementSystem.new())
+	loop.advance_ticks(600)
+	t.ok(villager.carry_amount == 0, "un aldeano entrega la comida en el lado del centro urbano que estaba fuera del radio fijo")
+	t.ok(player.get_resource(&"food") >= food_before + 10, "la comida entregada llega al jugador")
+	t.ok(center.is_alive(), "el centro sigue en pie durante la entrega")
+
+
+static func _test_start_building_does_not_cut_base(t: TestContext) -> void:
+	## Semilla 807919, mapa 48: la posición ideal del primer jugador queda en el único
+	## paso de su sala, y su centro urbano la cerraba: sin comida, la partida no avanzaba.
+	var map := MapGenerator.generate(48, 48, 807919)
+	t.ok(MatchBuilder._footprint_cuts_region(map, map.index(12, 12), 4),
+		"la posición ideal de la semilla 807919 sí queda cortada por la huella del centro")
+	var chosen := MatchBuilder._start_cell(map, 0, 2)
+	t.ok(not MatchBuilder._footprint_cuts_region(map, chosen, 4),
+		"el punto de inicio elegido no deja fuera de la base a ningún recurso")
