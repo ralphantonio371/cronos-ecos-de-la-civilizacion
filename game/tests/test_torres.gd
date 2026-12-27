@@ -43,6 +43,18 @@ static func run(t: TestContext) -> void:
 	t.ok(far.hp == far_start, "el enemigo fuera de alcance no recibe daño")
 	t.ok(ally.hp == ally_start, "la torre no dispara a sus aliados")
 
+	t.begin("Torres: no disparan a los nodos de recursos")
+	var node_world := _world()
+	var node_state: GameState = node_world["state"]
+	var node_map: MapDef = node_world["map"]
+	Spawner.spawn_building(node_state, 1, &"centro_urbano", _at(node_map, 20, 20))
+	var node := Spawner.spawn_resource_node(node_state, &"stone", _at(node_map, 22, 20), 800)
+	var node_loop := GameLoop.new()
+	node_loop.setup(node_state)
+	node_loop.add_system(CombatSystem.new())
+	node_loop.advance_ticks(200)
+	t.ok(node.is_alive() and node.resource_amount == 800, "un nodo de piedra cerca del centro sigue intacto")
+
 	t.begin("Torres: la cadencia limita los disparos")
 	var one_shot := _world()
 	var shot_state: GameState = one_shot["state"]

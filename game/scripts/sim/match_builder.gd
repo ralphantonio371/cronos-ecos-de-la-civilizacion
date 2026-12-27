@@ -23,6 +23,11 @@ const RESOURCE_PLAN := [
 	{&"kind": &"wood", &"amount": 1200},
 	{&"kind": &"stone", &"amount": 800},
 	{&"kind": &"gold", &"amount": 600},
+	# Madera extra al final del plan: los nodos anteriores conservan su celda.
+	# Medido en el banco: con solo tres árboles por base la IA se quedaba sin
+	# madera para la era 2 en la semilla 715838 y ninguna partida avanzaba.
+	{&"kind": &"wood", &"amount": 1200},
+	{&"kind": &"wood", &"amount": 1200},
 ]
 ## Posiciones relativas alrededor del centro del mapa. Se usan enteros y una
 ## tabla fija para que el reparto sea idéntico en cualquier plataforma.

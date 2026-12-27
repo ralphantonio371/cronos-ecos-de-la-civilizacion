@@ -47,7 +47,10 @@ func _nearest_enemy_unit_in_range(state: GameState, tower: SimEntity) -> SimEnti
 	var best_distance := 0x7FFFFFFFFFFFFFFF
 	for entity_id: int in state.sorted_entity_ids():
 		var candidate: SimEntity = state.get_entity(entity_id)
+		# Los nodos de recursos (owner 0) no son enemigos: la torre no los destruye.
 		if candidate == null or not candidate.is_alive() or candidate.is_building:
+			continue
+		if candidate.resource_kind != &"" or candidate.owner_id == 0:
 			continue
 		if candidate.owner_id == tower.owner_id:
 			continue
