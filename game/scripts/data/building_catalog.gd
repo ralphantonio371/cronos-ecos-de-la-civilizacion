@@ -1,11 +1,11 @@
 class_name BuildingCatalog
 extends RefCounted
 
-## Catálogo generado desde docs/02_las_15_eras.md (edificios de era) y
-## docs/03_civilizaciones.md (edificios únicos). No editar a mano: regenerar.
+## Catálogo generado por tools/generar_catalogo_edificios.py desde
+## docs/02_las_15_eras.md (edificios de era) y docs/03_civilizaciones.md
+## (edificios únicos). No editar a mano: cambiar los documentos y regenerar.
 ## Los edificios únicos no traen costo, vida ni tiempo de construcción en el
 ## documento: sus valores son provisionales y están marcados con PROVISIONAL.
-
 
 static func register(buildings: Dictionary) -> void:
 	for entry: Dictionary in _ENTRIES:
