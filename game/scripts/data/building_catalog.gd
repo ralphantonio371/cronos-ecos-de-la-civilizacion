@@ -5,7 +5,8 @@ extends RefCounted
 ## docs/02_las_15_eras.md (edificios de era) y docs/03_civilizaciones.md
 ## (edificios únicos). No editar a mano: cambiar los documentos y regenerar.
 ## Los edificios únicos no traen costo, vida ni tiempo de construcción en el
-## documento: sus valores son provisionales y están marcados con PROVISIONAL.
+## documento: su costo es provisional (promedio de los edificios de era con la
+## misma huella y era no mayor) y su vida y tiempo son provisionales. Están marcados con PROVISIONAL.
 
 static func register(buildings: Dictionary) -> void:
 	for entry: Dictionary in _ENTRIES:
@@ -125,53 +126,53 @@ const _ENTRIES: Array = [
 	{"id": &"centro_de_ciberseguridad_avanzado", "name": "Centro de ciberseguridad avanzado", "civ": &"", "footprint": 5, "cost": {&"wood": 700, &"gold": 600, &"data": 450}, "hp": 0, "drop": [], "pop": 0},
 	{"id": &"base_aerea_moderna", "name": "Base aérea moderna", "civ": &"", "footprint": 6, "cost": {&"wood": 800, &"gold": 700, &"energy": 400}, "hp": 0, "drop": [], "pop": 0},
 	{"id": &"centro_logistico_autonomo", "name": "Centro logístico autónomo", "civ": &"", "footprint": 5, "cost": {&"wood": 750, &"gold": 650, &"energy": 450}, "hp": 0, "drop": [], "pop": 0},
-	{"id": &"egipcios_cantera_real", "name": "Cantera real", "civ": &"egipcios", "footprint": 3, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"egipcios_templo_funerario", "name": "Templo funerario", "civ": &"egipcios", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"romanos_castrum", "name": "Castrum", "civ": &"romanos", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"romanos_calzada_romana", "name": "Calzada romana", "civ": &"romanos", "footprint": 1, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"egipcios_cantera_real", "name": "Cantera real", "civ": &"egipcios", "footprint": 3, "cost": {&"food": 5, &"gold": 5, &"stone": 10, &"wood": 115}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"egipcios_templo_funerario", "name": "Templo funerario", "civ": &"egipcios", "footprint": 4, "cost": {&"gold": 50, &"stone": 10, &"wood": 175}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"romanos_castrum", "name": "Castrum", "civ": &"romanos", "footprint": 5, "cost": {&"gold": 100, &"stone": 200, &"wood": 400}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"romanos_calzada_romana", "name": "Calzada romana", "civ": &"romanos", "footprint": 1, "cost": {&"stone": 15, &"wood": 5}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
 	{"id": &"griegos_acropolis", "name": "Acrópolis", "civ": &"griegos", "footprint": 6, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"griegos_gimnasio", "name": "Gimnasio", "civ": &"griegos", "footprint": 3, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"persas_camino_real", "name": "Camino real", "civ": &"persas", "footprint": 1, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"persas_jardin_del_paraiso", "name": "Jardín del paraíso", "civ": &"persas", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"griegos_gimnasio", "name": "Gimnasio", "civ": &"griegos", "footprint": 3, "cost": {&"food": 5, &"gold": 35, &"stone": 5, &"wood": 135}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"persas_camino_real", "name": "Camino real", "civ": &"persas", "footprint": 1, "cost": {&"stone": 15, &"wood": 5}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"persas_jardin_del_paraiso", "name": "Jardín del paraíso", "civ": &"persas", "footprint": 4, "cost": {&"gold": 50, &"stone": 10, &"wood": 175}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
 	{"id": &"cartagineses_cothon", "name": "Cothon", "civ": &"cartagineses", "footprint": 6, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"cartagineses_factoria_comercial", "name": "Factoría comercial", "civ": &"cartagineses", "footprint": 3, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"chinos_gran_muralla", "name": "Gran Muralla", "civ": &"chinos", "footprint": 2, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"chinos_academia_imperial", "name": "Academia imperial", "civ": &"chinos", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"chinos_taller_de_polvora", "name": "Taller de pólvora", "civ": &"chinos", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"indios_fuerte_de_elefantes", "name": "Fuerte de elefantes", "civ": &"indios", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"indios_bazar_de_especias", "name": "Bazar de especias", "civ": &"indios", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"mayas_piramide_escalonada", "name": "Pirámide escalonada", "civ": &"mayas", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"mayas_milpa_intensiva", "name": "Milpa intensiva", "civ": &"mayas", "footprint": 2, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"aztecas_templo_mayor", "name": "Templo mayor", "civ": &"aztecas", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"aztecas_chinampa", "name": "Chinampa", "civ": &"aztecas", "footprint": 2, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"incas_tambo", "name": "Tambo", "civ": &"incas", "footprint": 3, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"incas_qollqa", "name": "Qollqa", "civ": &"incas", "footprint": 3, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"mongoles_campamento_nomada", "name": "Campamento nómada", "civ": &"mongoles", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"mongoles_puesto_de_saqueo", "name": "Puesto de saqueo", "civ": &"mongoles", "footprint": 2, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"bizantinos_muralla_de_tres_capas", "name": "Muralla de tres capas", "civ": &"bizantinos", "footprint": 2, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"bizantinos_taller_de_fuego_griego", "name": "Taller de fuego griego", "civ": &"bizantinos", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"vikingos_astillero_vikingo", "name": "Astillero vikingo", "civ": &"vikingos", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"vikingos_campamento_de_saqueo", "name": "Campamento de saqueo", "civ": &"vikingos", "footprint": 3, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"arabes_casa_de_la_sabiduria", "name": "Casa de la Sabiduría", "civ": &"arabes", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"arabes_bazar", "name": "Bazar", "civ": &"arabes", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"otomanos_tophane", "name": "Tophane", "civ": &"otomanos", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"otomanos_cuartel_de_jenizaros", "name": "Cuartel de jenízaros", "civ": &"otomanos", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"japoneses_castillo_japones", "name": "Castillo japonés", "civ": &"japoneses", "footprint": 6, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"japoneses_dojo", "name": "Dojo", "civ": &"japoneses", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"coreanos_torre_de_senal", "name": "Torre de señal", "civ": &"coreanos", "footprint": 2, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"coreanos_taller_de_hwacha", "name": "Taller de hwacha", "civ": &"coreanos", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"espanoles_casa_de_contratacion", "name": "Casa de Contratación", "civ": &"espanoles", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"espanoles_presidio", "name": "Presidio", "civ": &"espanoles", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"franceses_academia_militar", "name": "Academia militar", "civ": &"franceses", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"franceses_bastion_frances", "name": "Bastión francés", "civ": &"franceses", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"britanicos_torre_de_senales", "name": "Torre de señales", "civ": &"britanicos", "footprint": 3, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"britanicos_astillero_real", "name": "Astillero real", "civ": &"britanicos", "footprint": 6, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"alemanes_complejo_industrial", "name": "Complejo industrial", "civ": &"alemanes", "footprint": 6, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"alemanes_taller_de_blindados", "name": "Taller de blindados", "civ": &"alemanes", "footprint": 6, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"rusos_fortaleza_de_invierno", "name": "Fortaleza de invierno", "civ": &"rusos", "footprint": 5, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"rusos_fabrica_colectiva", "name": "Fábrica colectiva", "civ": &"rusos", "footprint": 6, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"estadounidenses_cadena_de_montaje", "name": "Cadena de montaje", "civ": &"estadounidenses", "footprint": 6, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"estadounidenses_base_aerea", "name": "Base aérea", "civ": &"estadounidenses", "footprint": 6, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"zulues_kraal", "name": "Kraal", "civ": &"zulues", "footprint": 4, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
-	{"id": &"zulues_puesto_de_guerra", "name": "Puesto de guerra", "civ": &"zulues", "footprint": 3, "cost": {}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"cartagineses_factoria_comercial", "name": "Factoría comercial", "civ": &"cartagineses", "footprint": 3, "cost": {&"food": 5, &"gold": 5, &"stone": 10, &"wood": 115}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"chinos_gran_muralla", "name": "Gran Muralla", "civ": &"chinos", "footprint": 2, "cost": {&"stone": 30, &"wood": 50}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"chinos_academia_imperial", "name": "Academia imperial", "civ": &"chinos", "footprint": 5, "cost": {&"gold": 135, &"stone": 65, &"wood": 300}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"chinos_taller_de_polvora", "name": "Taller de pólvora", "civ": &"chinos", "footprint": 4, "cost": {&"gold": 115, &"stone": 40, &"wood": 260}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"indios_fuerte_de_elefantes", "name": "Fuerte de elefantes", "civ": &"indios", "footprint": 5, "cost": {&"gold": 135, &"stone": 65, &"wood": 300}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"indios_bazar_de_especias", "name": "Bazar de especias", "civ": &"indios", "footprint": 4, "cost": {&"gold": 65, &"stone": 35, &"wood": 210}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"mayas_piramide_escalonada", "name": "Pirámide escalonada", "civ": &"mayas", "footprint": 5, "cost": {&"gold": 100, &"stone": 200, &"wood": 400}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"mayas_milpa_intensiva", "name": "Milpa intensiva", "civ": &"mayas", "footprint": 2, "cost": {&"wood": 45}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"aztecas_templo_mayor", "name": "Templo mayor", "civ": &"aztecas", "footprint": 5, "cost": {&"gold": 135, &"stone": 65, &"wood": 300}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"aztecas_chinampa", "name": "Chinampa", "civ": &"aztecas", "footprint": 2, "cost": {&"stone": 30, &"wood": 50}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"incas_tambo", "name": "Tambo", "civ": &"incas", "footprint": 3, "cost": {&"food": 5, &"gold": 30, &"stone": 15, &"wood": 140}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"incas_qollqa", "name": "Qollqa", "civ": &"incas", "footprint": 3, "cost": {&"food": 5, &"gold": 20, &"stone": 45, &"wood": 135}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"mongoles_campamento_nomada", "name": "Campamento nómada", "civ": &"mongoles", "footprint": 4, "cost": {&"gold": 65, &"stone": 35, &"wood": 210}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"mongoles_puesto_de_saqueo", "name": "Puesto de saqueo", "civ": &"mongoles", "footprint": 2, "cost": {&"stone": 30, &"wood": 50}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"bizantinos_muralla_de_tres_capas", "name": "Muralla de tres capas", "civ": &"bizantinos", "footprint": 2, "cost": {&"stone": 30, &"wood": 50}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"bizantinos_taller_de_fuego_griego", "name": "Taller de fuego griego", "civ": &"bizantinos", "footprint": 4, "cost": {&"gold": 65, &"stone": 35, &"wood": 210}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"vikingos_astillero_vikingo", "name": "Astillero vikingo", "civ": &"vikingos", "footprint": 5, "cost": {&"gold": 135, &"stone": 65, &"wood": 300}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"vikingos_campamento_de_saqueo", "name": "Campamento de saqueo", "civ": &"vikingos", "footprint": 3, "cost": {&"food": 5, &"gold": 20, &"stone": 45, &"wood": 135}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"arabes_casa_de_la_sabiduria", "name": "Casa de la Sabiduría", "civ": &"arabes", "footprint": 5, "cost": {&"gold": 135, &"stone": 65, &"wood": 300}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"arabes_bazar", "name": "Bazar", "civ": &"arabes", "footprint": 4, "cost": {&"gold": 65, &"stone": 35, &"wood": 210}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"otomanos_tophane", "name": "Tophane", "civ": &"otomanos", "footprint": 5, "cost": {&"gold": 175, &"stone": 50, &"wood": 325}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"otomanos_cuartel_de_jenizaros", "name": "Cuartel de jenízaros", "civ": &"otomanos", "footprint": 4, "cost": {&"gold": 125, &"stone": 40, &"wood": 265}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"japoneses_castillo_japones", "name": "Castillo japonés", "civ": &"japoneses", "footprint": 6, "cost": {&"gold": 200, &"stone": 600, &"wood": 400}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"japoneses_dojo", "name": "Dojo", "civ": &"japoneses", "footprint": 4, "cost": {&"gold": 115, &"stone": 40, &"wood": 260}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"coreanos_torre_de_senal", "name": "Torre de señal", "civ": &"coreanos", "footprint": 2, "cost": {&"stone": 30, &"wood": 50}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"coreanos_taller_de_hwacha", "name": "Taller de hwacha", "civ": &"coreanos", "footprint": 4, "cost": {&"gold": 115, &"stone": 40, &"wood": 260}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"espanoles_casa_de_contratacion", "name": "Casa de Contratación", "civ": &"espanoles", "footprint": 5, "cost": {&"gold": 175, &"stone": 50, &"wood": 325}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"espanoles_presidio", "name": "Presidio", "civ": &"espanoles", "footprint": 4, "cost": {&"gold": 125, &"stone": 40, &"wood": 265}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"franceses_academia_militar", "name": "Academia militar", "civ": &"franceses", "footprint": 5, "cost": {&"gold": 180, &"stone": 40, &"wood": 340}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"franceses_bastion_frances", "name": "Bastión francés", "civ": &"franceses", "footprint": 4, "cost": {&"energy": 5, &"gold": 150, &"stone": 45, &"wood": 285}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"britanicos_torre_de_senales", "name": "Torre de señales", "civ": &"britanicos", "footprint": 3, "cost": {&"food": 5, &"gold": 40, &"stone": 40, &"wood": 140}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"britanicos_astillero_real", "name": "Astillero real", "civ": &"britanicos", "footprint": 6, "cost": {&"gold": 200, &"stone": 600, &"wood": 400}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"alemanes_complejo_industrial", "name": "Complejo industrial", "civ": &"alemanes", "footprint": 6, "cost": {&"gold": 200, &"stone": 600, &"wood": 400}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"alemanes_taller_de_blindados", "name": "Taller de blindados", "civ": &"alemanes", "footprint": 6, "cost": {&"energy": 190, &"gold": 410, &"stone": 150, &"wood": 600}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"rusos_fortaleza_de_invierno", "name": "Fortaleza de invierno", "civ": &"rusos", "footprint": 5, "cost": {&"gold": 175, &"stone": 50, &"wood": 325}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"rusos_fabrica_colectiva", "name": "Fábrica colectiva", "civ": &"rusos", "footprint": 6, "cost": {&"gold": 200, &"stone": 600, &"wood": 400}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"estadounidenses_cadena_de_montaje", "name": "Cadena de montaje", "civ": &"estadounidenses", "footprint": 6, "cost": {&"gold": 200, &"stone": 600, &"wood": 400}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"estadounidenses_base_aerea", "name": "Base aérea", "civ": &"estadounidenses", "footprint": 6, "cost": {&"energy": 190, &"gold": 410, &"stone": 150, &"wood": 600}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"zulues_kraal", "name": "Kraal", "civ": &"zulues", "footprint": 4, "cost": {&"energy": 5, &"gold": 150, &"stone": 45, &"wood": 285}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
+	{"id": &"zulues_puesto_de_guerra", "name": "Puesto de guerra", "civ": &"zulues", "footprint": 3, "cost": {&"food": 5, &"gold": 70, &"stone": 55, &"wood": 140}, "hp": 0, "drop": [], "pop": 0}, # PROVISIONAL
 ]

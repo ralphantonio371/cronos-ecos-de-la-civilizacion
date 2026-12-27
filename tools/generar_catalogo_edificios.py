@@ -102,14 +102,29 @@ def collect_era_buildings():
             continue
         seen.add(bid)
         entries.append({
-            "id": bid, "name": name, "civ": "", "footprint": parse_footprint(huella),
+            "id": bid, "name": name, "civ": "", "era": era, "footprint": parse_footprint(huella),
             "cost": parse_cost(costo), "hp": parse_hp(funcion), "drop": parse_drop(funcion),
             "pop": parse_pop(funcion), "provisional": False,
         })
     return entries
 
 
-def collect_unique_buildings(seen):
+def provisional_cost(footprint, era_n, era_buildings):
+    """Costo de partida para un edificio único: promedio de los edificios de era
+    con la misma huella y era no mayor, redondeado a 5. Vacío si no hay ninguno."""
+    peers = [b for b in era_buildings if b["footprint"] == footprint and b["era"] <= era_n and b["cost"]]
+    if not peers:
+        return {}
+    cost = {}
+    for res in sorted({r for b in peers for r in b["cost"]}):
+        values = [b["cost"].get(res, 0) for b in peers]
+        avg = sum(values) / len(values)
+        if avg > 0:
+            cost[res] = max(5, int(round(avg / 5.0)) * 5)
+    return cost
+
+
+def collect_unique_buildings(seen, era_buildings):
     entries, civ = [], None
     for line in DOC3:
         m = re.match(r"## \d+\. (.+)$", line)
@@ -124,14 +139,15 @@ def collect_unique_buildings(seen):
         m = re.match(r"- \*\*(.+?)\*\* \((\d+)×(\d+), era (\d+)\):\s*(.*)$", line)
         if not m:
             continue
-        name, fp, funcion = m.group(1), int(m.group(2)), m.group(5)
+        name, fp, era_n, funcion = m.group(1), int(m.group(2)), int(m.group(4)), m.group(5)
         bid = f"{civ}_{slug(name)}"
         if bid in seen:
             continue
         seen.add(bid)
         entries.append({
             "id": bid, "name": name, "civ": civ, "footprint": fp,
-            "cost": {}, "hp": parse_hp(funcion), "drop": parse_drop(funcion),
+            "cost": provisional_cost(fp, era_n, era_buildings),
+            "hp": parse_hp(funcion), "drop": parse_drop(funcion),
             "pop": parse_pop(funcion), "provisional": True,
         })
     return entries
@@ -150,7 +166,8 @@ def emit(entries):
         "## docs/02_las_15_eras.md (edificios de era) y docs/03_civilizaciones.md",
         "## (edificios únicos). No editar a mano: cambiar los documentos y regenerar.",
         "## Los edificios únicos no traen costo, vida ni tiempo de construcción en el",
-        "## documento: sus valores son provisionales y están marcados con PROVISIONAL.",
+        "## documento: su costo es provisional (promedio de los edificios de era con la",
+        "## misma huella y era no mayor) y su vida y tiempo son provisionales. Están marcados con PROVISIONAL.",
         "",
         "static func register(buildings: Dictionary) -> void:",
         "\tfor entry: Dictionary in _ENTRIES:",
@@ -194,7 +211,7 @@ def emit(entries):
 def main():
     era = collect_era_buildings()
     seen = {x["id"] for x in era}
-    unique = collect_unique_buildings(seen)
+    unique = collect_unique_buildings(seen, era)
     entries = era + unique
     emit(entries)
     print(f"era: {len(era)}  civ: {len(unique)}  total: {len(entries)}  -> {OUT.relative_to(ROOT)}")
