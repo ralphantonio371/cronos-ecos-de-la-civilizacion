@@ -14,6 +14,9 @@ var players: Dictionary = {}
 var visibility: Dictionary = {}
 var explored: Dictionary = {}
 var entities: Dictionary = {}
+## Unidades dentro de un transporte (docs/31 §8). No están en el mapa: no se mueven,
+## no combaten y no son objetivo. Cada una guarda en embarked_in el id de su transporte.
+var embarked: Dictionary = {}
 var map: MapDef = null
 var pathfinder: Pathfinder = null
 var next_entity_id: int = 1
@@ -28,6 +31,7 @@ func reset(p_seed: int) -> void:
 	seed = p_seed
 	players.clear()
 	entities.clear()
+	embarked.clear()
 	visibility.clear()
 	explored.clear()
 	map = null
@@ -121,6 +125,63 @@ func despawn_entity(entity_id: int) -> void:
 				0, owner_player.population_capacity - building_def.population_provided
 			)
 	entities.erase(entity_id)
+	_destroy_cargo_of(entity_id)
+
+
+## Sube una unidad a un transporte: sale del mapa y queda guardada en embarked.
+func embark_entity(entity_id: int, transport_id: int) -> void:
+	var entity: SimEntity = entities.get(entity_id, null)
+	if entity == null:
+		return
+	entities.erase(entity_id)
+	entity.embarked_in = transport_id
+	embarked[entity_id] = entity
+
+
+## Baja una unidad a una celda libre, en su centro. La celda la elige
+## TransportRules.plan_unload, que ya comprobó que está libre y es tierra firme.
+func disembark_entity(entity_id: int, cell: int) -> void:
+	var entity: SimEntity = embarked.get(entity_id, null)
+	if entity == null or map == null:
+		return
+	embarked.erase(entity_id)
+	var center := map.world_center_raw(cell)
+	entity.embarked_in = 0
+	entity.position = FixedVec2.from_raw(center.x, center.y)
+	entity.velocity = FixedVec2.new()
+	entities[entity_id] = entity
+
+
+## Ids de las unidades que van dentro de un transporte, en orden.
+func cargo_of(transport_id: int) -> Array:
+	var ids: Array = []
+	for cargo_id: int in embarked.keys():
+		var cargo: SimEntity = embarked[cargo_id]
+		if cargo.embarked_in == transport_id:
+			ids.append(cargo_id)
+	ids.sort()
+	return ids
+
+
+func cargo_count(transport_id: int) -> int:
+	return cargo_of(transport_id).size()
+
+
+## Si el transporte muere, muere lo que lleva dentro: cada unidad sale de la
+## población igual que en una baja normal.
+func _destroy_cargo_of(transport_id: int) -> void:
+	for cargo_id: int in cargo_of(transport_id):
+		var cargo: SimEntity = embarked[cargo_id]
+		embarked.erase(cargo_id)
+		cargo.embarked_in = 0
+		cargo.hp = 0
+		cargo.alive = false
+		var owner_player := get_player(cargo.owner_id)
+		var unit_def := GameData.unit(cargo.type_id)
+		if owner_player != null and unit_def != null:
+			owner_player.population_used = maxi(
+				0, owner_player.population_used - unit_def.population_cost
+			)
 
 
 ## Una unidad que usa combustible solo opera mientras su dueño tenga combustible
@@ -195,6 +256,10 @@ func alive_entity_count() -> int:
 	for entity_id: int in entities.keys():
 		var entity: SimEntity = entities[entity_id]
 		if entity.is_alive():
+			count += 1
+	for cargo_id: int in embarked.keys():
+		var cargo: SimEntity = embarked[cargo_id]
+		if cargo.is_alive():
 			count += 1
 	return count
 
@@ -277,6 +342,18 @@ func compute_hash() -> int:
 		buffer.put_32(entity.attack_target_id)
 		buffer.put_32(entity.attack_cooldown_remaining)
 		buffer.put_32(entity.kills)
+
+	var cargo_ids: Array = embarked.keys()
+	cargo_ids.sort()
+	buffer.put_32(cargo_ids.size())
+	for cargo_id: int in cargo_ids:
+		var cargo: SimEntity = embarked[cargo_id]
+		buffer.put_32(cargo.id)
+		buffer.put_32(cargo.owner_id)
+		buffer.put_utf8_string(String(cargo.type_id))
+		buffer.put_32(cargo.embarked_in)
+		buffer.put_32(cargo.hp)
+		buffer.put_32(cargo.kills)
 
 	for player_id: int in sorted_player_ids():
 		var visible: PackedByteArray = visibility.get(player_id, PackedByteArray())

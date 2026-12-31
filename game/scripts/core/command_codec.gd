@@ -36,6 +36,10 @@ static func decode(bytes: PackedByteArray) -> GameCommand:
 			command = ResearchTechCommand.new()
 		GameCommand.Type.BUILD:
 			command = BuildCommand.new()
+		GameCommand.Type.LOAD_UNIT:
+			command = LoadUnitCommand.new()
+		GameCommand.Type.UNLOAD_UNIT:
+			command = UnloadUnitCommand.new()
 		_:
 			return null
 	command.type = command_type

@@ -36,6 +36,9 @@ var bonus_vs: Dictionary = {}
 var sight_raw: int = 6000
 ## Plazas de transporte que ocupa la unidad (0 si no transporta). Ver docs/31 §6.
 var capacity: int = 0
+## Dominio de las unidades que transporta: tierra (infantería, caballería, etc.) o
+## aéreo (aeronaves en un portaaviones). Solo importa si capacity > 0. Ver docs/31 §8.
+var cargo_domain: StringName = &"tierra"
 ## Combustible que consume por periodo de 200 ticks mientras existe (0 si no usa
 ## combustible). Ver docs/31 §9.
 var fuel_upkeep: int = 0
@@ -97,6 +100,12 @@ func validate() -> PackedStringArray:
 		errors.append("UnitDef '%s' con transporte o combustible negativos" % id)
 	if capacity > 0 and domain == Domains.TIERRA:
 		errors.append("UnitDef '%s' transporta pero su dominio es tierra" % id)
+	if not Domains.is_valid(cargo_domain):
+		errors.append("UnitDef '%s' con dominio de carga desconocido: %s" % [id, cargo_domain])
+	if capacity > 0 and cargo_domain == Domains.NAVAL:
+		errors.append("UnitDef '%s' transporta navíos: solo lleva tierra o aeronaves" % id)
+	if cargo_domain == Domains.AEREO and not (capacity > 0 and domain == Domains.NAVAL):
+		errors.append("UnitDef '%s' lleva aeronaves: solo puede hacerlo un barco" % id)
 	for target_category: StringName in bonus_vs.keys():
 		if target_category == &"":
 			errors.append("UnitDef '%s' tiene un bonus sin categoría" % id)
