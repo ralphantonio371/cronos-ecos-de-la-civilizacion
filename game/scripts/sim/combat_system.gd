@@ -17,7 +17,7 @@ func step(state: GameState) -> void:
 	_step_towers(state)
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.get_entity(entity_id)
-		if entity == null or not entity.is_alive() or entity.is_building:
+		if entity == null or not entity.is_alive() or entity.is_building or not state.is_operative(entity):
 			continue
 		if entity.task != SimEntity.Task.ATTACK:
 			continue

@@ -61,7 +61,7 @@ func validate(unit_ids: Array) -> PackedStringArray:
 		if not unit_ids.has(unit_id):
 			errors.append("BuildingDef '%s' entrena una unidad inexistente: %s" % [id, unit_id])
 	for kind: StringName in drop_off_kinds:
-		if not PlayerState.RESOURCE_KEYS.has(kind):
+		if not PlayerState.is_gather_kind(kind):
 			errors.append("BuildingDef '%s' acepta un recurso desconocido: %s" % [id, kind])
 	return errors
 

@@ -204,6 +204,8 @@ static func run(t: TestContext) -> void:
 	var sky_state: GameState = sky["state"]
 	var sky_map: MapDef = sky["map"]
 	var plane_unit := Spawner.spawn_unit(sky_state, 1, &"caza", _at(sky_map, 6, 20))
+	# El caza necesita combustible para volar y atacar (docs/31 §9).
+	sky_state.get_player(1).set_resource(&"fuel", 100)
 	var footman := Spawner.spawn_unit(sky_state, 2, &"espadachin", _at(sky_map, 14, 20))
 	var footman_start := footman.hp
 	var dive := AttackCommand.new()

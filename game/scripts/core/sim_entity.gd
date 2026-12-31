@@ -62,6 +62,12 @@ var attack_target_id: int = 0
 var projectiles_enabled: bool = false
 var sight_raw: int = 6000
 var kills: int = 0
+## Combustible que consume por periodo (FuelSystem). 0 si no usa combustible.
+var fuel_upkeep: int = 0
+## Plazas de transporte (0 si no transporta). Ver docs/31 §6.
+var transport_capacity: int = 0
+## Id del transporte que lleva a esta unidad a bordo; 0 si no está embarcada.
+var embarked_in: int = 0
 
 
 func _init() -> void:

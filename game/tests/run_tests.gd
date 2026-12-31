@@ -24,6 +24,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_ai_edificios_era.gd"),
 	preload("res://tests/test_torres.gd"),
 	preload("res://tests/test_dominios.gd"),
+	preload("res://tests/test_combustible.gd"),
 	preload("res://tests/test_combat_approach.gd"),
 	preload("res://tests/test_combat_unreachable.gd"),
 	preload("res://tests/test_economia_atascos.gd"),

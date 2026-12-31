@@ -41,6 +41,8 @@ static func spawn_unit(
 	entity.attack = unit_def.attack
 	entity.armor = unit_def.armor
 	entity.attack_range_raw = unit_def.attack_range_raw
+	entity.fuel_upkeep = unit_def.fuel_upkeep
+	entity.transport_capacity = unit_def.capacity
 	entity.attack_cooldown_ticks = unit_def.attack_cooldown_ticks
 	var attack_speed := modifiers.attack_speed_bonus_percent(unit_def.category)
 	if attack_speed > 0:

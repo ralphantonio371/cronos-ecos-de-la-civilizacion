@@ -43,7 +43,7 @@ func _follow_paths(state: GameState) -> void:
 	var map := state.map
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.entities[entity_id]
-		if not entity.is_alive() or not entity.has_path():
+		if not entity.is_alive() or not entity.has_path() or not state.is_operative(entity):
 			continue
 		var target_cell := entity.path[entity.path_index]
 		var center := map.world_center_raw(target_cell)

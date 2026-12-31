@@ -107,7 +107,8 @@ func _step_return(state: GameState, entity: SimEntity) -> void:
 		return
 	var player := state.get_player(entity.owner_id)
 	if player != null and entity.is_carrying():
-		player.add_resource(entity.carry_kind, entity.carry_amount)
+		player.deposit(entity.carry_kind, entity.carry_amount,
+			FuelRules.capacity_for(state, entity.owner_id) if entity.carry_kind == &"oil" else 0)
 	entity.carry_amount = 0
 	entity.carry_kind = &""
 	entity.clear_path()

@@ -28,6 +28,9 @@ const RESOURCE_PLAN := [
 	# madera para la era 2 en la semilla 715838 y ninguna partida avanzaba.
 	{&"kind": &"wood", &"amount": 1200},
 	{&"kind": &"wood", &"amount": 1200},
+	# Carbón y petróleo (docs/02): la central de carbón y la refinería los convierten.
+	{&"kind": &"coal", &"amount": 1200},
+	{&"kind": &"oil", &"amount": 1200},
 ]
 ## Posiciones relativas alrededor del centro del mapa. Se usan enteros y una
 ## tabla fija para que el reparto sea idéntico en cualquier plataforma.

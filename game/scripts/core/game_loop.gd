@@ -18,6 +18,7 @@ var rejected_by_type: Dictionary = {}
 var _accumulator_ms: int = 0
 var _realtime_accumulator_ms: float = 0.0
 var _systems: Array = []
+var _fuel := FuelSystem.new()
 
 
 func _init() -> void:
@@ -72,6 +73,7 @@ func _advance_tick() -> void:
 		else:
 			rejected_by_type[command.type] = int(rejected_by_type.get(command.type, 0)) + 1
 			push_warning("Comando rechazado en tick %d: tipo %d, jugador %d" % [state.tick, command.type, command.player_id])
+	_fuel.step(state)
 	for system: RefCounted in _systems:
 		system.step(state)
 	state.tick += 1

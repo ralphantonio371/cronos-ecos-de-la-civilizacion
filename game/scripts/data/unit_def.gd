@@ -34,6 +34,11 @@ var attack_cooldown_ticks: int = 30
 var projectile_speed_raw: int = 0
 var bonus_vs: Dictionary = {}
 var sight_raw: int = 6000
+## Plazas de transporte que ocupa la unidad (0 si no transporta). Ver docs/31 §6.
+var capacity: int = 0
+## Combustible que consume por periodo de 200 ticks mientras existe (0 si no usa
+## combustible). Ver docs/31 §9.
+var fuel_upkeep: int = 0
 ## Civilización exclusiva de la unidad (Fase 6). Vacío significa que cualquier
 ## civilización puede entrenarla.
 var civilization: StringName = &""
@@ -88,6 +93,10 @@ func validate() -> PackedStringArray:
 		errors.append("UnitDef '%s' con velocidad de proyectil negativa" % id)
 	if sight_raw <= 0:
 		errors.append("UnitDef '%s' con visión no positiva" % id)
+	if capacity < 0 or fuel_upkeep < 0:
+		errors.append("UnitDef '%s' con transporte o combustible negativos" % id)
+	if capacity > 0 and domain == Domains.TIERRA:
+		errors.append("UnitDef '%s' transporta pero su dominio es tierra" % id)
 	for target_category: StringName in bonus_vs.keys():
 		if target_category == &"":
 			errors.append("UnitDef '%s' tiene un bonus sin categoría" % id)

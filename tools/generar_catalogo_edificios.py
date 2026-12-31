@@ -35,9 +35,9 @@ CIVS = {"Egipcios": "egipcios", "Romanos": "romanos", "Griegos": "griegos", "Per
         "Rusos": "rusos", "Estadounidenses": "estadounidenses", "Zulúes": "zulues"}
 
 
-# Edificio que entrena cada unidad de era. El diseño (docs/02) no indica el
-# edificio en todos los casos; los marcados con "supuesto" se eligieron por el
-# tipo de unidad y la era, y se pueden cambiar aquí.
+# Edificio que entrena cada unidad de era. docs/02 no indica el edificio en todos
+# los casos. Los marcados con "supuesto" son de tipo y era: las navales y aéreas
+# están cerradas en docs/31 §6, y las terrestres se revisan aparte. Se cambian aquí.
 UNIT_BUILDING = {
     # Era 1
     "cazador": "puesto_de_caza",
@@ -76,25 +76,25 @@ UNIT_BUILDING = {
     "ballestero": "cuartel",  # supuesto
     "monje": "monasterio",
     "ariete_pesado": "taller_de_asedio",
-    "dromon": "carena",  # supuesto
+    "dromon": "carena",  # buque de remos de guerra, como la trirreme (docs/02, Carena)
     # Era 7
     "caballero_pesado": "castillo",  # supuesto
     "ballestero_de_elite": "cuartel",  # supuesto
     "arcabucero_temprano": "cuartel",  # supuesto
     "bombarda": "fundicion_de_canones",
-    "carraca": "puerto",  # supuesto
+    "carraca": "puerto",  # galera de la línea de docs/02 (Puerto: entrena galeras)
     # Era 8
     "mosquetero": "cuartel",  # supuesto
     "piquero": "cuartel",  # supuesto
     "coracero": "establo",  # supuesto
     "artilleria_de_campana": "arsenal",
-    "galeon": "puerto",  # supuesto
+    "galeon": "puerto",  # galera de la línea de docs/02 (Puerto: entrena galeras)
     "ingeniero": "academia",  # supuesto
     # Era 9
     "fusilero_de_linea": "cuartel_moderno",
     "dragon": "cuartel_moderno",
     "canon_de_campana": "arsenal",  # supuesto
-    "fragata": "puerto",  # supuesto
+    "fragata": "puerto",  # galera de la línea de docs/02 (Puerto: entrena galeras)
     "oficial": "escuela_militar",
     "ingeniero_de_minas": "academia_de_ciencias",  # supuesto
     # Era 10
@@ -102,7 +102,7 @@ UNIT_BUILDING = {
     "rifleman": "cuartel_industrial",  # supuesto
     "canon_de_retrocarga": "arsenal_industrial",
     "tren_blindado": "fabrica",  # supuesto
-    "ironclad": "puerto",  # supuesto
+    "ironclad": "puerto",  # el puerto ya exige agua; el arsenal la exigiría a la artillería
     "ametralladora_gatling": "arsenal_industrial",
     # Era 11
     "infanteria_colonial": "cuartel_industrial",  # supuesto
@@ -110,7 +110,7 @@ UNIT_BUILDING = {
     "artilleria_de_sitio": "arsenal_industrial",  # supuesto
     "acorazado": "academia_naval",
     "ametralladora_pesada": "arsenal_industrial",  # supuesto
-    "globo_de_observacion": "aerodromo",  # supuesto
+    "globo_de_observacion": "aerodromo",  # aeronave (docs/02, Aeródromo: entrena aviones)
     # Era 12
     "infanteria_de_trinchera": "cuartel_industrial",  # supuesto
     "ametralladora_de_escuadra": "arsenal_industrial",  # supuesto
@@ -118,35 +118,35 @@ UNIT_BUILDING = {
     "tanque_pesado": "fabrica_de_tanques",
     "caza": "aerodromo",
     "bombardero": "aerodromo",
-    "submarino": "puerto_moderno",  # supuesto
+    "submarino": "puerto_moderno",  # buque moderno (docs/02, Puerto moderno)
     "artilleria_de_largo_alcance": "arsenal_industrial",  # supuesto
     # Era 13
     "infanteria_motorizada": "cuartel_industrial",  # supuesto
     "tanque_principal": "fabrica_de_tanques",
-    "helicoptero": "aerodromo",  # supuesto
-    "caza_a_reaccion": "aerodromo",  # supuesto
-    "bombardero_estrategico": "base_aerea_moderna",  # supuesto
-    "submarino_nuclear": "puerto_moderno",  # supuesto
+    "helicoptero": "aerodromo",  # aeronave (docs/02, Aeródromo: entrena aviones)
+    "caza_a_reaccion": "aerodromo",  # aeronave (docs/02, Aeródromo: entrena aviones)
+    "bombardero_estrategico": "base_aerea_moderna",  # aviación avanzada (docs/02, Base aérea moderna)
+    "submarino_nuclear": "puerto_moderno",  # buque moderno (docs/02, Puerto moderno)
     "misil_tactico": "base_de_misiles",
     # Era 14
     "infanteria_mecanizada": "cuartel_industrial",  # supuesto
     "vehiculo_blindado": "fabrica_automatizada",  # supuesto
     "dron_de_reconocimiento": "fabrica_automatizada",  # supuesto
-    "caza_furtivo": "base_aerea_moderna",  # supuesto
+    "caza_furtivo": "base_aerea_moderna",  # aviación avanzada (docs/02, Base aérea moderna)
     "misil_de_crucero": "base_de_misiles",  # supuesto
-    "fragata_moderna": "puerto_moderno",  # supuesto
+    "fragata_moderna": "puerto_moderno",  # buque moderno (docs/02, Puerto moderno)
     # Era 15
     "infanteria_de_elite": "cuartel_industrial",  # supuesto
     "dron_armado": "fabrica_de_drones",
-    "caza_de_sexta_generacion": "base_aerea_moderna",  # supuesto
-    "sistema_antiaereo": "centro_de_mando",  # supuesto
+    "caza_de_sexta_generacion": "base_aerea_moderna",  # aviación avanzada (docs/02, Base aérea moderna)
+    "sistema_antiaereo": "arsenal_industrial",  # artillería antiaérea (docs/02, Arsenal industrial)
     "vehiculo_autonomo": "fabrica_automatizada",  # supuesto
     "operador_ciber": "centro_de_ciberseguridad_avanzado",  # supuesto
 }
 
 # Unidades del diseño que ya existen en el juego (o son aldeanos y exploradores,
 # que ya están cubiertos): no se crean de nuevo.
-# Edificios defensivos que disparan (docs/02): ataque, alcance y visión provisionales.
+# Edificios defensivos que disparan (docs/02): ataque, alcance y visión por regla (docs/31 §7).
 DEFENSIVE_BUILDINGS = {
     "torre_de_vigilancia", "torre_de_arqueros", "torre_del_homenaje", "castillo", "bastion",
     "fuerte_de_tierra", "fuerte_de_hormigon", "bunker", "muralla_con_torres",
@@ -179,15 +179,17 @@ ARCHETYPES = {
 ARCHETYPES["naval"] = {"cost": {"wood": 120, "gold": 40}, "build_ticks": 420, "hp": 260,
                        "speed_raw": 2000, "attack": 12, "armor": 3, "attack_range_raw": 4000,
                        "attack_cooldown_ticks": 45, "projectile_speed_raw": 7000, "sight_raw": 8000}
-ARCHETYPES["aereo"] = {"cost": {"wood": 100, "gold": 60}, "build_ticks": 480, "hp": 150,
+ARCHETYPES["aereo"] = {"cost": {"wood": 100, "gold": 60, "fuel": 12}, "build_ticks": 480, "hp": 150,
                        "speed_raw": 4000, "attack": 14, "armor": 0, "attack_range_raw": 1500,
                        "attack_cooldown_ticks": 35, "projectile_speed_raw": 0, "sight_raw": 9000}
 
 # Tabla de bonus de cada categoría naval o aérea (porcentaje de daño; -100 bloquea).
-# Extracto normativo de docs/04 §2.1. Las categorías terrestres no necesitan
-# filas: no declaran nada contra aéreos ni navales, y eso ya les impide golpearlos.
-# Naval contra naval y aéreo contra naval no aparecen en el diseño: son valores
-# de partida provisionales (ver docs/31).
+# Extracto de docs/04 §2.1. Las categorías terrestres no declaran nada contra
+# aéreos ni navales, y eso ya les impide golpearlos.
+# Decisiones de docs/31 §5: docs/04 no tiene columna naval. Contra un naval, la fila
+# naval da 0 (sin bonus), porque su celda de vehículo (0,0) bloquearía todo combate
+# naval, y docs/02 presenta a los navales como buques de guerra. Aéreos y antiaéreos
+# usan la columna Vehículo de sus filas (1,6 y 0,7) para los navales.
 COMBAT_ROWS = {
     "naval": {"naval": 0, "edificio": -40, "infanteria": -100, "arquero": -100,
               "caballeria": -100, "asedio": -100, "aereo": -100},
@@ -199,6 +201,19 @@ ANTI_AIR_ROW = {"infanteria": -40, "arquero": -50, "caballeria": -60, "asedio": 
                 "edificio": -20, "naval": -30, "aereo": 200}
 # Edificios que disparan a aéreos (docs/04: el búnker es antiaéreo y terrestre).
 AIR_DEFENSE_BUILDINGS = {"bunker"}
+
+# Transporte: plazas por unidad. docs/02 solo da la cifra de la canoa (4); el resto
+# son reglas de este generador: carraca «transporte y combate» 6, galeón «transporte
+# pesado» 8, helicóptero «transporte» 4 (docs/31 §6).
+TRANSPORT_CAPACITY = {"canoa": 4, "carraca": 6, "galeon": 8, "helicoptero": 4}
+# Combustible (docs/31 §9): costo base de un vehículo blindado y consumo por periodo
+# de 200 ticks. Las aeronaves consumen FUEL_UPKEEP_AIR y los vehículos, FUEL_UPKEEP_VEHICLE.
+VEHICLE_FUEL_COST = 6
+FUEL_UPKEEP_AIR = 2
+FUEL_UPKEEP_VEHICLE = 1
+# Puntos de entrega de los edificios de recurso nuevos: el carbón va a la central
+# y el petróleo a la refinería (docs/02, era 9 y era 12).
+DROP_OVERRIDES = {"central_de_carbon": ["coal"], "refineria": ["oil"]}
 
 
 def is_anti_air(name, notes):
@@ -276,7 +291,8 @@ def collect_era_units():  # noqa: D103
         units.append({"id": uid, "name": cells[0], "type": cells[1], "era": era,
                       "archetype": archetype, "notes": notes,
                       "anti_air": is_anti_air(cells[0], notes),
-                      "no_attack": "sin ataque" in notes.lower()})
+                      "no_attack": "sin ataque" in notes.lower(),
+                      "vehicle": cells[1].lower().startswith("vehículo")})
     return units
 
 
@@ -348,8 +364,8 @@ def collect_era_buildings():
         seen.add(bid)
         entries.append({
             "id": bid, "name": name, "civ": "", "era": era, "footprint": parse_footprint(huella),
-            "cost": parse_cost(costo), "hp": parse_hp(funcion), "drop": parse_drop(funcion),
-            "pop": parse_pop(funcion), "provisional": False,
+            "cost": parse_cost(costo), "hp": parse_hp(funcion),
+            "drop": DROP_OVERRIDES.get(bid, parse_drop(funcion)), "pop": parse_pop(funcion),
         })
     return entries
 
@@ -393,7 +409,7 @@ def collect_unique_buildings(seen, era_buildings):
             "id": bid, "name": name, "civ": civ, "era": era_n, "footprint": fp,
             "cost": provisional_cost(fp, era_n, era_buildings),
             "hp": parse_hp(funcion), "drop": parse_drop(funcion),
-            "pop": parse_pop(funcion), "provisional": True,
+            "pop": parse_pop(funcion),
         })
     return entries
 
@@ -502,7 +518,7 @@ def emit_buildings(entries, trains_by_building):
         "## Catálogo generado por tools/generar_catalogo_edificios.py desde",
         "## docs/02_las_15_eras.md (edificios de era) y docs/03_civilizaciones.md",
         "## (edificios únicos). No editar a mano: cambiar los documentos y regenerar.",
-        "## Costo, vida y tiempo de los edificios únicos son provisionales (PROVISIONAL).",
+        "## Costo, vida y tiempo de los edificios únicos salen de la regla fija de docs/31 §7.",
         "## Las unidades que entrena cada edificio vienen de UNIT_BUILDING en el generador.",
         "",
         "static func register(buildings: Dictionary) -> void:",
@@ -545,14 +561,13 @@ def emit_buildings(entries, trains_by_building):
         drop = "[" + ", ".join(f'&"{d}"' for d in x["drop"]) + "]"
         trains = "[" + ", ".join(f'&"{u}"' for u in trains_by_building.get(x["id"], [])) + "]"
         d = defense_stats(x["era"], x["id"])
-        tag = " # PROVISIONAL" if x["provisional"] else ""
         out.append(
             f'\t{{"id": &{gd_string(x["id"])}, "name": {gd_string(x["name"])}, '
             f'"civ": &{gd_string(x["civ"])}, "footprint": {x["footprint"]}, '
             f'"cost": {cost}, "hp": {x["hp"] or 0}, "drop": {drop}, "pop": {x["pop"]}, '
             f'"era": {x["era"]}, "trains": {trains}, "attack": {d["attack"]}, '
             f'"range": {d["range"]}, "cooldown": {d["cooldown"]}, "sight": {d["sight"]}, '
-            f'"water": {"true" if x["water"] else "false"}, "bonus_vs": {gd_dict(x["bonus"])}}},{tag}'
+            f'"water": {"true" if x["water"] else "false"}, "bonus_vs": {gd_dict(x["bonus"])}}},'
         )
     out.append("]")
     OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -589,6 +604,8 @@ def emit_units(units):
         '\t\tdef.domain = entry["domain"]',
         '\t\tdef.era = entry["era"]',
         '\t\tdef.bonus_vs = entry["bonus_vs"].duplicate()',
+        '\t\tdef.capacity = entry["capacity"]',
+        '\t\tdef.fuel_upkeep = entry["fuel_upkeep"]',
         "\t\tdef.population_cost = 1",
         "\t\tdef.radius_raw = 300",
         "\t\tunits[id] = def",
@@ -605,7 +622,8 @@ def emit_units(units):
             f'"attack_range_raw": {st["attack_range_raw"]}, '
             f'"attack_cooldown_ticks": {st["attack_cooldown_ticks"]}, '
             f'"projectile_speed_raw": {st["projectile_speed_raw"]}, "sight_raw": {st["sight_raw"]}, '
-            f'"domain": &{gd_string(u["domain"])}, "bonus_vs": {gd_dict(u["bonus"])}}},'
+            f'"domain": &{gd_string(u["domain"])}, "bonus_vs": {gd_dict(u["bonus"])}, '
+            f'"capacity": {u["capacity"]}, "fuel_upkeep": {u["fuel_upkeep"]}}},'
         )
     out.append("]")
     UNIT_OUT.write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -619,12 +637,23 @@ def main():
 
     units = collect_era_units()
     for u in units:
-        u["stats"] = era_scaled(ARCHETYPES[u["archetype"]], u["era"])
+        base = dict(ARCHETYPES[u["archetype"]])
+        base["cost"] = dict(base["cost"])
+        if u["vehicle"]:
+            base["cost"]["fuel"] = VEHICLE_FUEL_COST
+        u["stats"] = era_scaled(base, u["era"])
         if u["no_attack"]:
             # Transporte o reconocimiento: sin arma, pero conserva cuerpo y visión.
             u["stats"]["attack"] = 0
         u["domain"] = domain_for(u["archetype"])
         u["bonus"] = combat_table(u["archetype"], u["anti_air"])
+        u["capacity"] = TRANSPORT_CAPACITY.get(u["id"], 0)
+        if u["archetype"] == "aereo":
+            u["fuel_upkeep"] = FUEL_UPKEEP_AIR
+        elif u["vehicle"]:
+            u["fuel_upkeep"] = FUEL_UPKEEP_VEHICLE
+        else:
+            u["fuel_upkeep"] = 0
     unit_ids = {u["id"] for u in units}
     building_ids = {b["id"] for b in entries}
 

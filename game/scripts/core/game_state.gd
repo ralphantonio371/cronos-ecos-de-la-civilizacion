@@ -123,6 +123,15 @@ func despawn_entity(entity_id: int) -> void:
 	entities.erase(entity_id)
 
 
+## Una unidad que usa combustible solo opera mientras su dueño tenga combustible
+## (FuelSystem). Las demás operan siempre.
+func is_operative(entity: SimEntity) -> bool:
+	if entity.fuel_upkeep <= 0:
+		return true
+	var player: PlayerState = players.get(entity.owner_id, null)
+	return player == null or player.fuel_ok
+
+
 func sorted_entity_ids() -> Array:
 	var ids: Array = entities.keys()
 	ids.sort()
@@ -230,6 +239,7 @@ func compute_hash() -> int:
 		for key: StringName in resource_keys:
 			buffer.put_utf8_string(String(key))
 			buffer.put_64(int(player.resources[key]))
+		buffer.put_8(1 if player.fuel_ok else 0)
 
 	var entity_ids := sorted_entity_ids()
 	buffer.put_32(entity_ids.size())
