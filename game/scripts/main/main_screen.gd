@@ -305,6 +305,7 @@ func _process(delta: float) -> void:
 		audio.set_era(_human_era())
 		audio.update_from({&"era": _human_era(), &"population": _human_population(),
 			&"in_combat": _human_in_combat(), &"paused": _is_paused()})
+	_prune_selection()
 	if hud != null:
 		hud.update_info(_info_text())
 		hud.update_selection(_selected, state)
@@ -548,6 +549,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_train_unit(&"arquero")
 				KEY_F:
 					_train_unit(&"lancero")
+				KEY_U:
+					_unload_selected()
 		return
 	if event is InputEventMouseButton:
 		_handle_mouse_button(event as InputEventMouseButton)
@@ -766,13 +769,18 @@ func _select_in_box(rectangle: Rect2, additive: bool) -> void:
 
 
 func _issue_right_click(screen_position: Vector2) -> void:
-	## Clic derecho sobre un recurso manda recolectar; sobre el suelo, mover.
+	## Clic derecho sobre un recurso manda recolectar; sobre una nave propia, subir
+	## a bordo; sobre el enemigo, atacar; sobre el suelo, mover.
+	_prune_selection()
 	var ground := _ground_point(screen_position)
 	if ground.x >= 0.0:
 		var target := _entity_at_world(ground)
 		if target != null and target.resource_kind != &"" and target.resource_amount > 0:
 			_issue_gather_orders(target)
 			return
+		if target != null and target.owner_id == human_player and target.transport_capacity > 0:
+			if _issue_load_orders(target):
+				return
 		if target != null and target.owner_id != human_player and target.owner_id != 0:
 			_issue_attack_orders(target)
 			return
@@ -833,6 +841,62 @@ func _issue_attack_orders(target: SimEntity) -> void:
 		_sequence += 1
 		command.tick = state.tick + COMMAND_DELAY_TICKS
 		_dispatch(command)
+
+
+func _issue_load_orders(transport: SimEntity) -> bool:
+	## Clic derecho sobre una nave propia: sube las tropas seleccionadas que estén
+	## pegadas a ella y tengan sitio. El resto de la selección no cambia (docs/31 §8).
+	var issued := 0
+	for entity_id: int in _selected:
+		if state.cargo_count(transport.id) + issued >= transport.transport_capacity:
+			break
+		var entity: SimEntity = state.entities.get(entity_id, null)
+		if entity == null or entity.id == transport.id or entity.owner_id != human_player:
+			continue
+		if not TransportRules.can_load(state, transport, entity):
+			continue
+		var command := LoadUnitCommand.new()
+		command.player_id = human_player
+		command.entity_id = transport.id
+		command.target_id = entity.id
+		command.sequence = _sequence
+		_sequence += 1
+		command.tick = state.tick + COMMAND_DELAY_TICKS
+		_dispatch(command)
+		issued += 1
+	return issued > 0
+
+
+func _unload_selected() -> void:
+	## Tecla U: baja toda la carga de las naves propias seleccionadas (docs/31 §8).
+	_prune_selection()
+	for entity_id: int in _selected:
+		var transport: SimEntity = state.entities.get(entity_id, null)
+		if transport == null or transport.owner_id != human_player or transport.transport_capacity <= 0:
+			continue
+		if TransportRules.plan_unload(state, transport, 0).is_empty():
+			continue
+		var command := UnloadUnitCommand.new()
+		command.player_id = human_player
+		command.entity_id = transport.id
+		command.target_id = 0
+		command.sequence = _sequence
+		_sequence += 1
+		command.tick = state.tick + COMMAND_DELAY_TICKS
+		_dispatch(command)
+
+
+func _prune_selection() -> void:
+	## Quita de la selección las unidades que ya no están en el mapa: muertas o
+	## embarcadas en una nave. Así ninguna orden toca una entidad que no existe.
+	var kept: Array = []
+	for entity_id: int in _selected:
+		if state.entities.has(entity_id):
+			kept.append(entity_id)
+	if kept.size() == _selected.size():
+		return
+	_selected = kept
+	units_view.set_selection(_selected)
 
 
 func _train_villager() -> void:
