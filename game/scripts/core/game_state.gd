@@ -342,6 +342,11 @@ func compute_hash() -> int:
 		buffer.put_32(entity.attack_target_id)
 		buffer.put_32(entity.attack_cooldown_remaining)
 		buffer.put_32(entity.kills)
+		buffer.put_8(1 if entity.burn_naval_only else 0)
+		buffer.put_32(entity.burn_per_period)
+		buffer.put_32(entity.burn_received)
+		buffer.put_32(entity.burn_ticks_left)
+		buffer.put_32(entity.burn_source)
 
 	var cargo_ids: Array = embarked.keys()
 	cargo_ids.sort()

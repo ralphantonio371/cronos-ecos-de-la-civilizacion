@@ -68,6 +68,13 @@ var fuel_upkeep: int = 0
 var transport_capacity: int = 0
 ## Id del transporte que lleva a esta unidad a bordo; 0 si no está embarcada.
 var embarked_in: int = 0
+## Quemadura (docs/03: dromón de fuego y dhow). `burn_per_period` es lo que aplica
+## al golpear; `burn_received`, `burn_ticks_left` y `burn_source` es lo que sufre.
+var burn_per_period: int = 0
+var burn_naval_only: bool = false
+var burn_received: int = 0
+var burn_ticks_left: int = 0
+var burn_source: int = 0
 
 
 func _init() -> void:

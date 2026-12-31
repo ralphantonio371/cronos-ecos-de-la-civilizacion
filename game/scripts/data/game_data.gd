@@ -118,6 +118,9 @@ static func _ensure_loaded() -> void:
 	UnitCatalog.register(_units)
 	# Al final: los edificios ya definidos a mano conservan su versión.
 	BuildingCatalog.register(_buildings)
+	# Variantes navales y aéreas de civilización: van después del catálogo porque
+	# necesitan sus unidades genéricas y los edificios que las entrenan.
+	_define_naval_civ_units()
 
 
 static func _define_units() -> void:
@@ -767,6 +770,106 @@ static func _make_civ_unit(
 			adjusted[key] = maxi(1, int(def.cost[key]) * (100 + cost_percent) / 100)
 		def.cost = adjusted
 	return def
+
+
+static func _define_naval_civ_units() -> void:
+	## Unidades navales y aéreas de civilización (docs/03). Cada una es una variante
+	## de una unidad genérica del mismo dominio, con los ajustes de su rasgo. Las
+	## cifras son de partida, como las de las unidades terrestres de civilización.
+	var variants: Array = [
+		# civilización, id, nombre, base genérica, era, ajustes, edificio que la entrena
+		[&"griegos", &"griegos_trirreme_ateniense", "Trirreme ateniense", &"galera", 4,
+			{&"speed": 20, &"range_cells": 1}, &"carena"],
+		[&"cartagineses", &"cartagineses_quinquerreme", "Quinquerreme", &"galera", 4,
+			{&"range_cells": 2, &"capacity": 8}, &"carena"],
+		[&"bizantinos", &"bizantinos_dromon_de_fuego_griego", "Dromon de fuego griego", &"dromon", 6,
+			{&"burn": 4, &"burn_naval_only": true}, &"carena"],
+		[&"vikingos", &"vikingos_drakar", "Drakar", &"carraca", 6,
+			{&"speed": 30, &"capacity": 12}, &"carena"],
+		[&"arabes", &"arabes_dhow_incendiario", "Dhow incendiario", &"dromon", 6,
+			{&"burn": 4}, &"carena"],
+		[&"coreanos", &"coreanos_tortuga", "Tortuga", &"carraca", 8,
+			{&"hp": 50, &"capacity": 0}, &"puerto"],
+		[&"espanoles", &"espanoles_galeon_de_manila", "Galeón de Manila", &"galeon", 9,
+			{&"capacity_percent": 30}, &"puerto"],
+		[&"britanicos", &"britanicos_acorazado_dreadnought", "Acorazado Dreadnought", &"acorazado", 11,
+			{&"attack": 30, &"cost_percent": 50}, &"academia_naval"],
+		[&"estadounidenses", &"estadounidenses_bombardero_b17", "Bombardero B-17", &"bombardero", 12,
+			{&"building_bonus": 30}, &"base_aerea_moderna"],
+		# Lleva 4 aeronaves como base (como un helicóptero) y +50 % de capacidad.
+		[&"estadounidenses", &"estadounidenses_portaaviones", "Portaaviones", &"acorazado", 13,
+			{&"attack": -100, &"capacity": 6, &"cargo_domain": &"aereo"}, &"puerto_moderno"],
+		[&"estadounidenses", &"estadounidenses_caza_furtivo", "Caza furtivo", &"caza_furtivo", 14,
+			{&"hp": 30}, &"base_aerea_moderna"],
+	]
+	for variant: Array in variants:
+		_add_civ_variant(
+			variant[0], variant[1], variant[2], variant[3], variant[4], variant[5], variant[6]
+		)
+
+
+static func _add_civ_variant(
+	civ_id: StringName,
+	unit_id: StringName,
+	display_name: String,
+	base_id: StringName,
+	era: int,
+	mods: Dictionary,
+	trainer_id: StringName
+) -> void:
+	## Copia las estadísticas de la unidad genérica y aplica los ajustes. Los
+	## porcentajes son enteros sobre el valor de la base; el redondeo es hacia cero.
+	var base: UnitDef = _units.get(base_id, null)
+	if base == null:
+		push_error("GameData: la base %s de %s no existe" % [base_id, unit_id])
+		return
+	var def := UnitDef.new()
+	def.id = unit_id
+	def.display_name = display_name
+	def.civilization = civ_id
+	def.era = era
+	def.category = base.category
+	def.domain = base.domain
+	def.population_cost = base.population_cost
+	def.radius_raw = base.radius_raw
+	def.cost = base.cost.duplicate()
+	def.build_ticks = base.build_ticks
+	def.hp = base.hp
+	def.speed_raw = base.speed_raw
+	def.attack = base.attack
+	def.armor = base.armor
+	def.attack_range_raw = base.attack_range_raw
+	def.attack_cooldown_ticks = base.attack_cooldown_ticks
+	def.projectile_speed_raw = base.projectile_speed_raw
+	def.sight_raw = base.sight_raw
+	def.bonus_vs = base.bonus_vs.duplicate()
+	def.capacity = base.capacity
+	def.cargo_domain = base.cargo_domain
+	def.fuel_upkeep = base.fuel_upkeep
+	def.hp = def.hp * (100 + int(mods.get(&"hp", 0))) / 100
+	def.speed_raw = def.speed_raw * (100 + int(mods.get(&"speed", 0))) / 100
+	def.attack = def.attack * (100 + int(mods.get(&"attack", 0))) / 100
+	def.attack_range_raw += int(mods.get(&"range_cells", 0)) * MapDef.CELL_SIZE_RAW
+	if mods.has(&"capacity"):
+		def.capacity = int(mods[&"capacity"])
+	def.capacity = def.capacity * (100 + int(mods.get(&"capacity_percent", 0))) / 100
+	if mods.has(&"cargo_domain"):
+		def.cargo_domain = mods[&"cargo_domain"]
+	var cost_percent := int(mods.get(&"cost_percent", 0))
+	if cost_percent != 0:
+		for key: StringName in def.cost.keys():
+			def.cost[key] = maxi(1, int(def.cost[key]) * (100 + cost_percent) / 100)
+	if mods.has(&"building_bonus"):
+		def.bonus_vs[&"edificio"] = int(def.bonus_vs.get(&"edificio", 0)) + int(mods[&"building_bonus"])
+	def.burn_damage = int(mods.get(&"burn", 0))
+	def.burn_naval_only = bool(mods.get(&"burn_naval_only", false))
+	_units[unit_id] = def
+	var trainer: BuildingDef = _buildings.get(trainer_id, null)
+	if trainer != null and not trainer.trains.has(unit_id):
+		trainer.trains.append(unit_id)
+	var civ: CivilizationDef = _civilizations.get(civ_id, null)
+	if civ != null and not civ.unique_units.has(unit_id):
+		civ.unique_units.append(unit_id)
 
 
 static func _make_civ_building(

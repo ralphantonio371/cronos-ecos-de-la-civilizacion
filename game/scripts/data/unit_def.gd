@@ -42,6 +42,11 @@ var cargo_domain: StringName = &"tierra"
 ## Combustible que consume por periodo de 200 ticks mientras existe (0 si no usa
 ## combustible). Ver docs/31 §9.
 var fuel_upkeep: int = 0
+## Daño de quemadura por periodo de 20 ticks que deja en el objetivo al golpear
+## (0 si no quema). Ver CombatSystem.BURN_TICKS (docs/03).
+var burn_damage: int = 0
+## true: la quemadura solo prende en barcos; false: en cualquier objetivo.
+var burn_naval_only: bool = false
 ## Civilización exclusiva de la unidad (Fase 6). Vacío significa que cualquier
 ## civilización puede entrenarla.
 var civilization: StringName = &""
@@ -98,6 +103,8 @@ func validate() -> PackedStringArray:
 		errors.append("UnitDef '%s' con visión no positiva" % id)
 	if capacity < 0 or fuel_upkeep < 0:
 		errors.append("UnitDef '%s' con transporte o combustible negativos" % id)
+	if burn_damage < 0:
+		errors.append("UnitDef '%s' con quemadura negativa" % id)
 	if capacity > 0 and domain == Domains.TIERRA:
 		errors.append("UnitDef '%s' transporta pero su dominio es tierra" % id)
 	if not Domains.is_valid(cargo_domain):

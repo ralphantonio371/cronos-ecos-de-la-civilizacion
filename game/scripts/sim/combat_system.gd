@@ -11,9 +11,15 @@ extends RefCounted
 ## decisión consciente en `docs/progreso/fase_04.md`.
 
 const CLOSING_MARGIN_RAW: int = 200
+## La quemadura dura cinco periodos de 20 ticks (100 ticks). Cada periodo resta
+## `burn_received` de vida. Un golpe nuevo reinicia la cuenta; no se acumula.
+const BURN_TICKS: int = 100
+const BURN_PERIOD_TICKS: int = 20
 
 
 func step(state: GameState) -> void:
+	# El fuego va antes que los golpes: el golpe que enciende no quema en su mismo tick.
+	_step_burn(state)
 	_step_towers(state)
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.get_entity(entity_id)
@@ -107,6 +113,29 @@ func _step_attack(state: GameState, entity: SimEntity) -> void:
 	entity.attack_cooldown_remaining = entity.attack_cooldown_ticks
 
 
+## Un golpe quema al objetivo si el atacante quema y el objetivo entra en el filtro:
+## los dromones de fuego solo prenden en barcos, los dhows en cualquier objetivo.
+static func burns(attacker: SimEntity, defender: SimEntity) -> bool:
+	if attacker.burn_per_period <= 0 or not defender.is_alive():
+		return false
+	return not attacker.burn_naval_only or defender.domain == Domains.NAVAL
+
+
+## Cada periodo de la quemadura resta vida. Si la quemadura mata, la baja se anota
+## al atacante que la encendió.
+func _step_burn(state: GameState) -> void:
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities.get(entity_id, null)
+		if entity == null or not entity.is_alive() or entity.burn_ticks_left <= 0:
+			continue
+		if entity.burn_ticks_left % BURN_PERIOD_TICKS == 0:
+			entity.hp -= entity.burn_received
+			if entity.hp <= 0:
+				state.kill_entity(entity.id, entity.burn_source)
+				continue
+		entity.burn_ticks_left -= 1
+
+
 func _apply_hit(state: GameState, attacker: SimEntity, defender: SimEntity) -> void:
 	var bonus := CombatMath.bonus_percent(
 		CombatRules.bonus_table(attacker), CombatRules.defender_key(defender)
@@ -131,3 +160,7 @@ func _apply_hit(state: GameState, attacker: SimEntity, defender: SimEntity) -> v
 	defender.hp -= damage
 	if defender.hp <= 0:
 		state.kill_entity(defender.id, attacker.id)
+	elif burns(attacker, defender):
+		defender.burn_received = attacker.burn_per_period
+		defender.burn_ticks_left = BURN_TICKS
+		defender.burn_source = attacker.id
