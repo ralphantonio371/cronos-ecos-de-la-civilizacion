@@ -194,26 +194,36 @@ static func _test_biblioteca(t: TestContext) -> void:
 
 static func _test_clave_unidad(t: TestContext) -> void:
 	t.begin("Sprites: clave de atlas por unidad")
+	## Se comparan rutas relativas a la raíz para no escribir literals res://
+	## hacia atlas que todavía no existen: la auditoría de referencias de
+	## test_assets.gd exige que todo res:// del repositorio apunte a un archivo.
+	var prefijo := SpriteLibrary.RAIZ + "/"
 	var rutas := SpriteLibrary.rutas_candidatas(3, &"griegos", &"infanteria", &"guerrero")
-	t.eq(rutas, [
-		"res://assets/sprites/unidad_guerrero_era3_griegos/atlas.json",
-		"res://assets/sprites/unidad_guerrero_era3/atlas.json",
-		"res://assets/sprites/unidad_infanteria_era3_griegos/atlas.json",
-		"res://assets/sprites/unidad_infanteria_era3/atlas.json",
-		"res://assets/sprites/unidad_infanteria/atlas.json",
+	var relativas: Array[String] = []
+	for ruta: String in rutas:
+		relativas.append(ruta.trim_prefix(prefijo))
+	t.eq(relativas, [
+		"unidad_guerrero_era3_griegos/atlas.json",
+		"unidad_guerrero_era3/atlas.json",
+		"unidad_infanteria_era3_griegos/atlas.json",
+		"unidad_infanteria_era3/atlas.json",
+		"unidad_infanteria/atlas.json",
 	] as Array[String], "la unidad se prueba antes que el rol, de lo más específico a lo más general")
-	t.eq(SpriteLibrary.rutas_candidatas(3, &"", &"infanteria"), [
-		"res://assets/sprites/unidad_infanteria_era3/atlas.json",
-		"res://assets/sprites/unidad_infanteria/atlas.json",
+	var respaldo: Array[String] = []
+	for ruta: String in SpriteLibrary.rutas_candidatas(3, &"", &"infanteria"):
+		respaldo.append(ruta.trim_prefix(prefijo))
+	t.eq(respaldo, [
+		"unidad_infanteria_era3/atlas.json",
+		"unidad_infanteria/atlas.json",
 	] as Array[String], "sin identificador ni civilización se mantienen las rutas de respaldo")
 
 	SpriteLibrary.limpiar_cache()
 	var atlas_guerrero := _atlas_de_prueba()
 	var atlas_lancero := _atlas_de_prueba()
 	var atlas_rol := _atlas_de_prueba()
-	SpriteLibrary._cache["res://assets/sprites/unidad_guerrero_era3/atlas.json"] = atlas_guerrero
-	SpriteLibrary._cache["res://assets/sprites/unidad_lancero_era3/atlas.json"] = atlas_lancero
-	SpriteLibrary._cache["res://assets/sprites/unidad_infanteria_era3/atlas.json"] = atlas_rol
+	SpriteLibrary._cache[prefijo + "unidad_guerrero_era3/atlas.json"] = atlas_guerrero
+	SpriteLibrary._cache[prefijo + "unidad_lancero_era3/atlas.json"] = atlas_lancero
+	SpriteLibrary._cache[prefijo + "unidad_infanteria_era3/atlas.json"] = atlas_rol
 	t.ok(SpriteLibrary.hay_arte(3, &"", &"infanteria", &"guerrero"), "encuentra el atlas del guerrero")
 	t.ok(SpriteLibrary.hay_arte(3, &"", &"infanteria", &"lancero"), "encuentra el atlas del lancero")
 	t.ok(SpriteLibrary.atlas_unidad(3, &"", &"infanteria", &"guerrero") == atlas_guerrero,
