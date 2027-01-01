@@ -142,6 +142,13 @@ const GATHER_PLAN_HUNGRY := {
 	&"stone": 0,
 }
 const FOOD_ALERT: int = 50
+## Carbón y petróleo entran en el reparto cuando la IA tiene terminada su central o
+## su refinería (docs/02). Cada uno toma esta parte fija de los aldeanos.
+const FUEL_SHARE: int = 10
+const CENTRAL_ID: StringName = &"central_de_carbon"
+const REFINERY_ID: StringName = &"refineria"
+## Todo recurso que la IA puede repartir a sus aldeanos, por orden de prioridad.
+const GATHER_KINDS := [&"food", &"wood", &"gold", &"stone", &"coal", &"oil"]
 ## Margen para que una investigación pedida llegue a ejecutarse antes de pedir
 ## otra; cubre el retardo de entrada de la red.
 const RESEARCH_COOLDOWN: int = 40
@@ -224,6 +231,7 @@ func decide(state: GameState) -> Array:
 	if not _era_order_pending(state):
 		_collect_build_orders(state, player, buildings, commands)
 		_collect_military_building_orders(state, player, buildings, commands)
+		_collect_energy_orders(state, player, buildings, commands)
 		_collect_training_orders(state, player, units, buildings, commands)
 		_collect_research_orders(state, player, commands)
 	for index: int in range(first_spend, commands.size()):
@@ -279,6 +287,9 @@ func _distance_sq(a: SimEntity, b: SimEntity) -> int:
 
 func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> void:
 	_node_reach_checks = 0
+	# El reparto se calcula una sola vez por pasada: buscar los edificios de
+	# combustible recorre todas las entidades, y se pediría por cada aldeano.
+	var plan := _resource_plan(state)
 	var orders := 0
 	var villager_total := 0
 	var kind_counts := {}
@@ -313,11 +324,11 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 			# quita de su recurso actual para que el reparto decida si lo cambia.
 			var held_kind: StringName = held.resource_kind
 			kind_counts[held_kind] = int(kind_counts.get(held_kind, 0)) - 1
-			var wanted_now := _pick_resource_kind(state, kind_counts, villager_total)
+			var wanted_now := _pick_resource_kind(plan, kind_counts, villager_total)
 			if wanted_now == held_kind:
 				kind_counts[held_kind] = int(kind_counts.get(held_kind, 0)) + 1
 				continue
-			var moved := _best_resource(state, entity, unit_def, wanted_now)
+			var moved := _best_resource(state, entity, unit_def, wanted_now, plan)
 			if moved != null and not _can_reach_node(state, entity, moved):
 				moved = null
 			if moved == null or moved.id == held.id or moved.resource_kind != wanted_now:
@@ -332,8 +343,8 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 				commands.append(switch)
 				orders += 1
 			continue
-		var wanted := _pick_resource_kind(state, kind_counts, villager_total)
-		var target := _best_resource(state, entity, unit_def, wanted)
+		var wanted := _pick_resource_kind(plan, kind_counts, villager_total)
+		var target := _best_resource(state, entity, unit_def, wanted, plan)
 		if target != null and not _can_reach_node(state, entity, target):
 			# Un nodo sin ruta dejaba al aldeano parado con la orden: se busca otro.
 			target = null
@@ -367,14 +378,17 @@ func _can_reach_node(state: GameState, entity: SimEntity, node: SimEntity) -> bo
 ## Elige el recurso que más falta para el reparto deseado, en unidades de tanto
 ## por ciento, con el orden de prioridad como desempate determinista.
 func _pick_resource_kind(
-	state: GameState, kind_counts: Dictionary, villager_total: int
+	plan: Dictionary, kind_counts: Dictionary, villager_total: int
 ) -> StringName:
-	var plan := _resource_plan(state)
 	var best: StringName = GATHER_PRIORITY[0]
 	var best_score := 0
 	var first := true
-	for kind: StringName in GATHER_PRIORITY:
+	for kind: StringName in GATHER_KINDS:
 		var share := int(plan.get(kind, 0))
+		# Un recurso sin reparto no se persigue, ni cuando nadie lo recolecta: su
+		# puntuación sería 0 y ganaría a los que están sobreasignados.
+		if share <= 0:
+			continue
 		var score := share * villager_total - int(kind_counts.get(kind, 0)) * 100
 		if first or score > best_score:
 			best = kind
@@ -387,6 +401,27 @@ func _pick_resource_kind(
 ## emergencia si la comida está por debajo del aviso, y el normal el resto del
 ## tiempo. Determinista: depende solo del estado de la simulación.
 func _resource_plan(state: GameState) -> Dictionary:
+	var base := _base_resource_plan(state)
+	var extra := {}
+	if state.has_completed_building(player_id, CENTRAL_ID):
+		extra[&"coal"] = FUEL_SHARE
+	if state.has_completed_building(player_id, REFINERY_ID):
+		extra[&"oil"] = FUEL_SHARE
+	if extra.is_empty():
+		return base
+	# Lo que piden el carbón y el petróleo sale del reparto normal, en proporción.
+	var reserved := 0
+	for kind: StringName in extra.keys():
+		reserved += int(extra[kind])
+	var plan := {}
+	for kind: StringName in base.keys():
+		plan[kind] = int(base[kind]) * (100 - reserved) / 100
+	for kind: StringName in extra.keys():
+		plan[kind] = int(extra[kind])
+	return plan
+
+
+func _base_resource_plan(state: GameState) -> Dictionary:
 	var player := state.get_player(player_id)
 	if player == null:
 		return GATHER_PLAN
@@ -423,7 +458,7 @@ func _era_gather_plan(player: PlayerState) -> Dictionary:
 
 
 func _best_resource(
-	state: GameState, entity: SimEntity, unit_def: UnitDef, desired_override: StringName = &""
+	state: GameState, entity: SimEntity, unit_def: UnitDef, desired_override: StringName, plan: Dictionary
 ) -> SimEntity:
 	var desired := desired_override
 	if desired == &"":
@@ -449,12 +484,16 @@ func _best_resource(
 			best_distance = distance
 	if best != null:
 		return best
-	# Si no queda el recurso prioritario, cualquier recurso conocido sirve.
+	# Si no queda el recurso prioritario, cualquier recurso conocido sirve. El carbón y
+	# el petróleo solo cuentan si la IA tiene el edificio que los recibe.
 	for entity_id: int in state.sorted_entity_ids():
 		var node: SimEntity = state.entities[entity_id]
 		if not node.is_alive() or node.resource_kind == &"" or node.resource_amount <= 0:
 			continue
 		if not unit_def.gather_kinds.has(node.resource_kind):
+			continue
+		var is_fuel := node.resource_kind == &"coal" or node.resource_kind == &"oil"
+		if is_fuel and int(plan.get(node.resource_kind, 0)) <= 0:
 			continue
 		var cell := _entity_cell(state, node)
 		if cell < 0 or not state.is_explored_by(player_id, cell):
@@ -603,6 +642,46 @@ func _collect_military_building_orders(
 		if command.validate(state):
 			commands.append(command)
 		return
+
+
+## Central de carbón y refinería: sin ellas el carbón y el petróleo no se convierten
+## en energía ni en combustible (docs/02). Se levanta una de cada cuando su era está
+## al alcance y la IA puede pagarla; no se repite mientras exista o esté en obra.
+func _collect_energy_orders(
+	state: GameState, player: PlayerState, buildings: Array, commands: Array
+) -> void:
+	if state.map == null or buildings.is_empty():
+		return
+	if _saving_for_era(state, player) or not _has_economy_reserve(player):
+		return
+	var origin := _entity_cell(state, buildings[0])
+	if origin < 0:
+		return
+	for building_id: StringName in [CENTRAL_ID, REFINERY_ID]:
+		var def := GameData.building(building_id)
+		if def == null or def.era > player.era or _owns_building(state, building_id):
+			continue
+		if not player.can_afford(def.cost):
+			continue
+		var cell := _find_build_cell(state, origin, building_id, def.footprint)
+		if cell.x < 0:
+			continue
+		var command := BuildCommand.new()
+		command.building_id = building_id
+		command.cell_x = cell.x
+		command.cell_y = cell.y
+		_new_command(command, state)
+		if command.validate(state):
+			commands.append(command)
+		return
+
+
+func _owns_building(state: GameState, building_id: StringName) -> bool:
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_building and entity.owner_id == player_id and entity.type_id == building_id:
+			return true
+	return false
 
 
 static func _is_military_building(definition: BuildingDef) -> bool:

@@ -134,7 +134,9 @@ static func _define_units() -> void:
 	aldeano.radius_raw = 300
 	aldeano.population_cost = 1
 	aldeano.can_gather = true
-	aldeano.gather_kinds = [&"food", &"wood", &"stone", &"gold"]
+	# Carbón y petróleo son recursos del mapa (docs/02): el aldeano los extrae igual que
+	# el resto. La IA solo los pide cuando tiene la central o la refinería.
+	aldeano.gather_kinds = [&"food", &"wood", &"stone", &"gold", &"coal", &"oil"]
 	# Recolección: 12 ticks por unidad y 12 de carga dan un ritmo que permite
 	# llegar a las eras altas dentro de una partida normal (antes 20 y 10, que
 	# dejaban la economía estancada).
