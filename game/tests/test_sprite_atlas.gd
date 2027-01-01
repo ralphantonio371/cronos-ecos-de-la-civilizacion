@@ -13,6 +13,7 @@ static func run(t: TestContext) -> void:
 	_test_fps(t)
 	_test_sprite(t)
 	_test_biblioteca(t)
+	_test_clave_unidad(t)
 
 
 static func _test_rumbos(t: TestContext) -> void:
@@ -188,4 +189,40 @@ static func _test_biblioteca(t: TestContext) -> void:
 	if primero != null:
 		t.ok(primero.rumbos.size() == 16, "el atlas horneado trae 16 rumbos")
 		t.ok(primero.fotogramas(&"walk", 0) > 0, "el atlas horneado trae animación de paso")
+	SpriteLibrary.limpiar_cache()
+
+
+static func _test_clave_unidad(t: TestContext) -> void:
+	t.begin("Sprites: clave de atlas por unidad")
+	var rutas := SpriteLibrary.rutas_candidatas(3, &"griegos", &"infanteria", &"guerrero")
+	t.eq(rutas, [
+		"res://assets/sprites/unidad_guerrero_era3_griegos/atlas.json",
+		"res://assets/sprites/unidad_guerrero_era3/atlas.json",
+		"res://assets/sprites/unidad_infanteria_era3_griegos/atlas.json",
+		"res://assets/sprites/unidad_infanteria_era3/atlas.json",
+		"res://assets/sprites/unidad_infanteria/atlas.json",
+	] as Array[String], "la unidad se prueba antes que el rol, de lo más específico a lo más general")
+	t.eq(SpriteLibrary.rutas_candidatas(3, &"", &"infanteria"), [
+		"res://assets/sprites/unidad_infanteria_era3/atlas.json",
+		"res://assets/sprites/unidad_infanteria/atlas.json",
+	] as Array[String], "sin identificador ni civilización se mantienen las rutas de respaldo")
+
+	SpriteLibrary.limpiar_cache()
+	var atlas_guerrero := _atlas_de_prueba()
+	var atlas_lancero := _atlas_de_prueba()
+	var atlas_rol := _atlas_de_prueba()
+	SpriteLibrary._cache["res://assets/sprites/unidad_guerrero_era3/atlas.json"] = atlas_guerrero
+	SpriteLibrary._cache["res://assets/sprites/unidad_lancero_era3/atlas.json"] = atlas_lancero
+	SpriteLibrary._cache["res://assets/sprites/unidad_infanteria_era3/atlas.json"] = atlas_rol
+	t.ok(SpriteLibrary.hay_arte(3, &"", &"infanteria", &"guerrero"), "encuentra el atlas del guerrero")
+	t.ok(SpriteLibrary.hay_arte(3, &"", &"infanteria", &"lancero"), "encuentra el atlas del lancero")
+	t.ok(SpriteLibrary.atlas_unidad(3, &"", &"infanteria", &"guerrero") == atlas_guerrero,
+		"guerrero y lancero comparten rol pero cargan atlas distintos")
+	t.ok(SpriteLibrary.atlas_unidad(3, &"", &"infanteria", &"lancero") == atlas_lancero,
+		"el lancero no reutiliza el atlas del guerrero")
+	t.ok(SpriteLibrary.atlas_unidad(3, &"", &"infanteria", &"arquero") == atlas_rol,
+		"una unidad sin atlas propio cae al respaldo por rol")
+	t.ok(SpriteLibrary.atlas_unidad(3, &"", &"infanteria") == atlas_rol,
+		"la llamada sin identificador sigue funcionando")
+	t.ok(SpriteLibrary.hay_arte(3, &"", &"infanteria"), "el atlas de ejemplo se sigue encontrando")
 	SpriteLibrary.limpiar_cache()

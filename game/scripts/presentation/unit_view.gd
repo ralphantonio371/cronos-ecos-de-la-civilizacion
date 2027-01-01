@@ -34,6 +34,7 @@ var style_civilization: StringName = &""
 ## Rol con el que está montado el modelo. Cambia la silueta —no es lo mismo un
 ## aldeano que un jinete—, así que también obliga a rehacer la malla.
 var style_role: StringName = &""
+var style_unidad: StringName = &""
 ## Sombra de contacto: una mancha suave bajo la unidad que la asienta en el
 ## suelo. Sin ella la unidad parece flotar sobre el terreno.
 var _contact_shadow: MeshInstance3D
@@ -130,7 +131,8 @@ func setup_resource(kind: StringName) -> void:
 const STYLE_BLEND := 0.35
 
 
-func apply_era_style(era: int, civilization: StringName, role: StringName = &"") -> void:
+func apply_era_style(era: int, civilization: StringName, role: StringName = &"",
+		unidad: StringName = &"") -> void:
 	## Matiz de arte sobre el color de bando. La era y la civilización tiñen la
 	## unidad, pero el bando manda: el resultado queda más cerca de su color de
 	## equipo que de cualquier otro, para no romper la lectura del bando.
@@ -139,7 +141,8 @@ func apply_era_style(era: int, civilization: StringName, role: StringName = &"")
 	## Si la era y la civilización no cambiaron, el modelo ya está montado: no se
 	## rehace la malla. Así se puede llamar en cada cuadro sin coste.
 	var safe_role := ModelLibrary.normalize_role(role)
-	if era == style_era and civilization == style_civilization and safe_role == style_role:
+	if (era == style_era and civilization == style_civilization
+			and safe_role == style_role and unidad == style_unidad):
 		return
 	## El modelo y el material salen de la biblioteca de arte; el color de bando
 	## se mezcla encima para que la unidad siga siendo reconocible.
@@ -147,11 +150,12 @@ func apply_era_style(era: int, civilization: StringName, role: StringName = &"")
 	style_era = era
 	style_civilization = civilization
 	style_role = safe_role
+	style_unidad = unidad
 	## Si hay arte horneado para esta unidad y el modo sprite está encendido, se
 	## usa el sprite direccional: es el aspecto de Age of Empires II, con la luz
 	## ya cocida en la imagen. Si no hay atlas, se sigue con la malla de siempre.
 	if not _is_building and SpriteLibrary.activo():
-		var atlas := SpriteLibrary.atlas_unidad(era, civilization, safe_role)
+		var atlas := SpriteLibrary.atlas_unidad(era, civilization, safe_role, unidad)
 		if atlas != null:
 			_montar_sprite(atlas, era, safe_role)
 			return
