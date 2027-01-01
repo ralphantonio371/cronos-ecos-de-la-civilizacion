@@ -144,3 +144,16 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
 - **La campaña no toca el multijugador.** La escena y el controlador nuevos son locales y la lógica
   de red, escaramuza, LAN y online sigue por el mismo camino. No se detectó ni se introdujo una
   regresión atribuible a este trabajo.
+- **El reparto de recursos se hace por yacimientos y en número igual por base, como en Age of Empires II.**
+  El reparto anterior tenía dos defectos. Cada base colocaba sus nodos en el primer hueco de un anillo
+  cuadrado entre radio 5 y 16, así que la comida, la madera y el oro quedaban esparcidos. Y los bloques
+  de oro, roca y bosque del generador eran solo terreno: no creaban nodos, de modo que no había oro ni
+  piedra neutrales fuera de las bases. El juego de referencia reparte un paquete fijo y cercano para
+  cada jugador (yacimientos, no nodos sueltos), y coloca los minerales neutrales con el mismo número
+  para cada base y algunos en el centro. `ResourceLayout` aplica esa idea: los nodos del paquete forman
+  grupos a 4–7 celdas del centro urbano, y cada base recibe dos de oro y dos de piedra a 9–14 celdas,
+  colocados por turnos, más dos de cada en el centro. Lo usan ambos constructores (`MatchBuilder` para
+  red y banco, y `LocalMatchBuilder` para la partida local). Las cantidades por nodo no cambian: oro 600
+  y piedra 800 en la partida normal, 200 y 300 en la rápida. Por eso el oro disponible sube, y hay que
+  medirlo en el banco antes de darlo por cerrado. Cambia el hash de las partidas con la misma semilla,
+  así que las repeticiones guardadas con el reparto anterior dejan de reproducirse.

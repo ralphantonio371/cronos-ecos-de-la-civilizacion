@@ -24,7 +24,9 @@ static func _test_build(t: TestContext) -> void:
 	var map_b: MapDef = second[&"map"]
 	t.eq(state_a.compute_hash(), state_b.compute_hash(), "dos mundos iguales tienen el mismo hash")
 	t.eq(map_a.checksum, map_b.checksum, "el mapa es idéntico")
-	t.eq(state_a.entities.size(), 28, "cada partida local coloca sus entidades iniciales")
+	## 28 = 2 centros, 12 aldeanos y 14 nodos del plan local (7 por base), más 8
+	## neutrales (oro y piedra por base y en el centro, ver ResourceLayout).
+	t.eq(state_a.entities.size(), 36, "cada partida local coloca sus entidades iniciales")
 	t.eq(state_a.players.size(), 2, "la partida local tiene dos jugadores")
 	t.eq(state_a.get_player(1).get_resource(&"food"), 300, "el jugador empieza con comida")
 	t.eq(state_a.get_player(2).get_resource(&"wood"), 300, "el rival también tiene recursos")

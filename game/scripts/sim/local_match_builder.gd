@@ -22,6 +22,17 @@ const MAX_CIV_BYTES: int = 32
 const MAX_TECH_VERSION: int = 65535
 ## La partida rápida no coloca comida: conserva el reparto original para no
 ## alterar el comportamiento existente de este modo.
+## Neutrales: una piedra y un oro por base, y el mismo par en el centro.
+const NEUTRAL_PER_BASE := [
+	{&"kind": &"gold", &"amount": 200},
+	{&"kind": &"stone", &"amount": 300},
+]
+const NEUTRAL_CENTER := [
+	{&"kind": &"gold", &"amount": 200},
+	{&"kind": &"gold", &"amount": 200},
+	{&"kind": &"stone", &"amount": 300},
+	{&"kind": &"stone", &"amount": 300},
+]
 const RESOURCE_PLAN := [
 	{&"kind": &"wood", &"amount": 400},
 	{&"kind": &"wood", &"amount": 400},
@@ -158,8 +169,12 @@ static func build(config: Dictionary) -> Dictionary:
 	var rival := state.add_player(rival_player, "Rival")
 	rival.civilization = config[&"rival_civ"] as StringName
 	var starts := MapGenerator.start_cells(map)
-	_spawn_company(state, map, human_player, starts[0])
-	_spawn_company(state, map, rival_player, starts[starts.size() - 1])
+	var origins := PackedInt32Array([starts[0], starts[starts.size() - 1]])
+	_spawn_company(state, map, human_player, origins[0])
+	_spawn_company(state, map, rival_player, origins[1])
+	ResourceLayout.spawn_layout(
+		state, map, origins, RESOURCE_PLAN, NEUTRAL_PER_BASE, NEUTRAL_CENTER
+	)
 	return {&"state": state, &"map": map}
 
 
@@ -176,31 +191,6 @@ static func _spawn_company(state: GameState, map: MapDef, owner_id: int, origin_
 	for index: int in range(1, cells.size()):
 		var spawn_center := map.world_center_raw(cells[index])
 		Spawner.spawn_unit(state, owner_id, &"aldeano", FixedVec2.from_raw(spawn_center.x, spawn_center.y))
-	_spawn_resource_cluster(state, map, origin_cell)
-
-
-static func _spawn_resource_cluster(state: GameState, map: MapDef, origin_cell: int) -> void:
-	var cells: Array = []
-	var radius := 5
-	while cells.size() < RESOURCE_PLAN.size() and radius <= 16:
-		for offset_y: int in range(-radius, radius + 1):
-			for offset_x: int in range(-radius, radius + 1):
-				if maxi(absi(offset_x), absi(offset_y)) != radius:
-					continue
-				var x := map.cell_x(origin_cell) + offset_x
-				var y := map.cell_y(origin_cell) + offset_y
-				if not map.is_walkable_xy(x, y):
-					continue
-				cells.append(map.index(x, y))
-				if cells.size() >= RESOURCE_PLAN.size():
-					break
-		radius += 1
-	for index: int in range(mini(cells.size(), RESOURCE_PLAN.size())):
-		var plan: Dictionary = RESOURCE_PLAN[index]
-		var node_center := map.world_center_raw(cells[index])
-		Spawner.spawn_resource_node(
-			state, plan[&"kind"], FixedVec2.from_raw(node_center.x, node_center.y), plan[&"amount"]
-		)
 
 
 static func nearby_walkable_cells(map: MapDef, center_cell: int, count: int) -> Array:

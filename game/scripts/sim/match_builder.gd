@@ -15,6 +15,20 @@ const STARTING_GOLD: int = 50
 ## quede junto al centro urbano: sin una fuente de comida la economía se agota y
 ## la partida se queda sin salida, ni para la IA ni para un jugador humano.
 const MIN_OPEN_COMPONENT: int = 40
+## Oro y piedra neutrales: dos de cada por base (colocados por turnos entre
+## bases, así todas reciben lo mismo) y dos de cada en el centro del mapa.
+const NEUTRAL_PER_BASE := [
+	{&"kind": &"gold", &"amount": 600},
+	{&"kind": &"stone", &"amount": 800},
+	{&"kind": &"gold", &"amount": 600},
+	{&"kind": &"stone", &"amount": 800},
+]
+const NEUTRAL_CENTER := [
+	{&"kind": &"gold", &"amount": 600},
+	{&"kind": &"gold", &"amount": 600},
+	{&"kind": &"stone", &"amount": 800},
+	{&"kind": &"stone", &"amount": 800},
+]
 const RESOURCE_PLAN := [
 	{&"kind": &"food", &"amount": 2000},
 	{&"kind": &"food", &"amount": 2000},
@@ -57,6 +71,7 @@ static func build_on(config: MatchConfig, custom_map: MapDef) -> Dictionary:
 	state.set_map(map)
 	var ids := config.player_ids()
 	var total := ids.size()
+	var origins := PackedInt32Array()
 	for index: int in range(total):
 		var player_id: int = ids[index]
 		var player := state.add_player(player_id, "Jugador %d" % player_id)
@@ -68,7 +83,11 @@ static func build_on(config: MatchConfig, custom_map: MapDef) -> Dictionary:
 		player.set_resource(&"stone", STARTING_STONE)
 		player.set_resource(&"gold", STARTING_GOLD)
 		var start_cell := _start_cell(map, index, total)
+		origins.append(start_cell)
 		_spawn_company(state, map, player_id, start_cell)
+	ResourceLayout.spawn_layout(
+		state, map, origins, RESOURCE_PLAN, NEUTRAL_PER_BASE, NEUTRAL_CENTER
+	)
 	return {&"state": state, &"map": map}
 
 
@@ -182,31 +201,6 @@ static func _spawn_company(state: GameState, map: MapDef, player_id: int, origin
 		var spawn_center := map.world_center_raw(cells[index])
 		Spawner.spawn_unit(
 			state, player_id, &"aldeano", FixedVec2.from_raw(spawn_center.x, spawn_center.y)
-		)
-	_spawn_resource_cluster(state, map, origin_cell)
-
-
-static func _spawn_resource_cluster(state: GameState, map: MapDef, origin_cell: int) -> void:
-	var cells: Array = []
-	var radius := 5
-	while cells.size() < RESOURCE_PLAN.size() and radius <= 16:
-		for offset_y: int in range(-radius, radius + 1):
-			for offset_x: int in range(-radius, radius + 1):
-				if maxi(absi(offset_x), absi(offset_y)) != radius:
-					continue
-				var x := map.cell_x(origin_cell) + offset_x
-				var y := map.cell_y(origin_cell) + offset_y
-				if not map.is_walkable_xy(x, y):
-					continue
-				cells.append(map.index(x, y))
-				if cells.size() >= RESOURCE_PLAN.size():
-					break
-		radius += 1
-	for index: int in range(mini(cells.size(), RESOURCE_PLAN.size())):
-		var plan: Dictionary = RESOURCE_PLAN[index]
-		var node_center := map.world_center_raw(cells[index])
-		Spawner.spawn_resource_node(
-			state, plan[&"kind"], FixedVec2.from_raw(node_center.x, node_center.y), plan[&"amount"]
 		)
 
 
