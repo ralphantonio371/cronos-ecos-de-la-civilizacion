@@ -16,6 +16,7 @@ static func run(t: TestContext) -> void:
 	_test_day_cycle(t)
 	_test_sky(t)
 	_test_era_atmosphere(t)
+	_test_sprite_tint(t)
 	_test_no_wall_clock(t)
 
 
@@ -355,6 +356,31 @@ static func _test_era_atmosphere(t: TestContext) -> void:
 	light.free()
 	other.free()
 	other_light.free()
+
+
+static func _test_sprite_tint(t: TestContext) -> void:
+	t.begin("Clima: tinte de los sprites direccionales")
+	var noon := WeatherView.evaluate(5, WeatherView.DAY_PERIOD_TICKS / 2)
+	var midnight := WeatherView.evaluate(5, 0)
+	t.eq(WeatherView.tinte_sprites(noon), WeatherView.tinte_sprites(noon),
+		"el tinte es determinista para el mismo estado del cielo")
+	var noon_tint := WeatherView.tinte_sprites(noon)
+	var midnight_tint := WeatherView.tinte_sprites(midnight)
+	t.ok(noon_tint.r + noon_tint.g + noon_tint.b > midnight_tint.r + midnight_tint.g + midnight_tint.b,
+		"el sprite se ilumina de día y se oscurece de noche")
+	t.ok(midnight_tint.b > midnight_tint.r,
+		"la noche tiñe el sprite con luz fría de luna")
+	for channel: float in [noon_tint.r, noon_tint.g, noon_tint.b,
+			midnight_tint.r, midnight_tint.g, midnight_tint.b]:
+		t.ok(channel >= 0.25 and channel <= 1.0, "el tinte se mantiene en rango")
+	var lluvia := noon.duplicate()
+	lluvia[&"precipitation"] = 1.0
+	var lluvia_tint := WeatherView.tinte_sprites(lluvia)
+	t.ok(lluvia_tint.r + lluvia_tint.g + lluvia_tint.b < noon_tint.r + noon_tint.g + noon_tint.b,
+		"la lluvia apaga el sprite igual que apaga el terreno")
+	var shader := FileAccess.get_file_as_string("res://shaders/sprite_direccional.gdshader")
+	t.ok(shader.contains("uniform vec4 tinte_luz"), "el shader declara el uniforme del tinte")
+	t.ok(shader.contains("rgb *= tinte_luz.rgb"), "el shader aplica el tinte al color del sprite")
 
 
 static func _test_no_wall_clock(t: TestContext) -> void:

@@ -25,7 +25,14 @@ var _acumulado: float = 0.0
 var _material: ShaderMaterial
 var _mascara: Texture2D
 var _color_jugador: Color = Color.WHITE
+var _tinte_luz: Color = Color.WHITE
 var _alto_mundo: float = 1.0
+
+
+func _ready() -> void:
+	## Los sprites vivos reciben el tinte del ciclo de día desde WeatherView sin
+	## que cada vista tenga que guardar punteros a todas las unidades.
+	add_to_group(&"sprites_direccionales")
 
 
 func configurar(atlas_nuevo: SpriteAtlas, animacion_inicial: StringName = &"idle") -> void:
@@ -45,6 +52,7 @@ func configurar(atlas_nuevo: SpriteAtlas, animacion_inicial: StringName = &"idle
 	_material.shader = load(SHADER) as Shader
 	_material.set_shader_parameter("atlas_tex", atlas.textura)
 	_material.set_shader_parameter("color_jugador", _color_jugador)
+	_material.set_shader_parameter("tinte_luz", _tinte_luz)
 	_material.set_shader_parameter("usar_mascara", false)
 	material_override = _material
 	reproducir(animacion_inicial)
@@ -124,6 +132,19 @@ func fijar_mascara(mascara: Texture2D) -> void:
 		return
 	_material.set_shader_parameter("mascara_tex", mascara)
 	_material.set_shader_parameter("usar_mascara", mascara != null)
+
+
+func fijar_tinte_luz(color: Color) -> void:
+	## Tinte del ciclo de día y del clima, aplicado por WeatherView a todos los
+	## sprites del grupo. Blanco neutro devuelve el sprite a su color horneado.
+	_tinte_luz = color
+	if _material == null:
+		return
+	_material.set_shader_parameter("tinte_luz", color)
+
+
+func tinte_luz() -> Color:
+	return _tinte_luz
 
 
 func ajustar_altura(altura: float) -> void:
