@@ -848,7 +848,7 @@ func _issue_load_orders(transport: SimEntity) -> bool:
 	## pegadas a ella y tengan sitio. El resto de la selección no cambia (docs/31 §8).
 	var issued := 0
 	for entity_id: int in _selected:
-		if state.cargo_count(transport.id) + issued >= transport.transport_capacity:
+		if state.cargo_count(transport.id) + issued >= TransportRules.capacity_of(state, transport):
 			break
 		var entity: SimEntity = state.entities.get(entity_id, null)
 		if entity == null or entity.id == transport.id or entity.owner_id != human_player:

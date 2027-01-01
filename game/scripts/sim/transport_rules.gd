@@ -10,6 +10,18 @@ extends RefCounted
 const DROP_RADIUS: int = 2
 
 
+## Capacidad real de carga: la base del transporte más el bono de su dueño. Solo
+## los transportes navales reciben bonus de capacidad (docs/03, drakares).
+static func capacity_of(state: GameState, transport: SimEntity) -> int:
+	var base := transport.transport_capacity
+	if base <= 0:
+		return 0
+	if transport.domain != Domains.NAVAL:
+		return base
+	var percent := state.modifiers_for(transport.owner_id).transport_capacity_bonus_percent()
+	return base * (100 + percent) / 100
+
+
 static func can_load(state: GameState, transport: SimEntity, cargo: SimEntity) -> bool:
 	if state.map == null:
 		return false
@@ -23,7 +35,7 @@ static func can_load(state: GameState, transport: SimEntity, cargo: SimEntity) -
 		return false
 	if cargo.domain != transport_def.cargo_domain:
 		return false
-	if state.cargo_count(transport.id) >= transport.transport_capacity:
+	if state.cargo_count(transport.id) >= capacity_of(state, transport):
 		return false
 	return adjacent(state, transport, cargo)
 

@@ -8,6 +8,8 @@ extends RefCounted
 ## una tecnología, nunca se muta en caliente.
 
 const ANY: StringName = &"any"
+## Destino de los bonus que solo tocan a los transportes navales (docs/03, vikingos).
+const TRANSPORT_TARGET: StringName = &"transporte_naval"
 
 var attack_add: Dictionary = {}
 var attack_percent: Dictionary = {}
@@ -20,6 +22,12 @@ var cost_percent: Dictionary = {}
 var gather_percent: Dictionary = {}
 var research_percent: Dictionary = {}
 var vision_percent: Dictionary = {}
+## Quemadura por periodo que se suma a lo que ya causa el atacante (plana).
+var burn_add: Dictionary = {}
+## Porcentaje sobre la quemadura que ya causa el atacante.
+var burn_percent: Dictionary = {}
+## Porcentaje sobre la capacidad de carga de los transportes.
+var transport_capacity_percent: Dictionary = {}
 ## Clave "tipo:objetivo" -> Array de ids de tecnología que aportaron.
 var sources: Dictionary = {}
 
@@ -93,6 +101,12 @@ func _apply_effect(tech_id: StringName, effect: Dictionary) -> void:
 			_accumulate(research_percent, target, percent)
 		&"vision":
 			_accumulate(vision_percent, target, percent)
+		&"burn_add":
+			_accumulate(burn_add, target, add)
+		&"burn":
+			_accumulate(burn_percent, target, percent)
+		&"transport_capacity":
+			_accumulate(transport_capacity_percent, target, percent)
 
 
 func _accumulate(table: Dictionary, target: StringName, amount: int) -> void:
@@ -158,13 +172,35 @@ func vision_bonus_percent(category: StringName) -> int:
 	return _resolve(vision_percent, category)
 
 
+func burn_add_bonus(category: StringName) -> int:
+	return _resolve(burn_add, category)
+
+
+func burn_percent_bonus(category: StringName) -> int:
+	return _resolve(burn_percent, category)
+
+
+## Velocidad extra solo para los transportes navales. Se lee sin sumar ANY: la
+## velocidad general ya lo incluye por categoría y no debe contarse dos veces.
+func transport_speed_bonus_percent() -> int:
+	return int(speed_percent.get(TRANSPORT_TARGET, 0))
+
+
+## Capacidad extra solo para los transportes navales (misma regla que arriba).
+func transport_capacity_bonus_percent() -> int:
+	return int(transport_capacity_percent.get(TRANSPORT_TARGET, 0))
+
+
 func _resolve(table: Dictionary, key: StringName) -> int:
 	return int(table.get(ANY, 0)) + int(table.get(key, 0))
 
 
 func is_empty() -> bool:
 	return (
-		attack_add.is_empty()
+		burn_add.is_empty()
+		and burn_percent.is_empty()
+		and transport_capacity_percent.is_empty()
+		and attack_add.is_empty()
 		and attack_percent.is_empty()
 		and armor_add.is_empty()
 		and armor_percent.is_empty()

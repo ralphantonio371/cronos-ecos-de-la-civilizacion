@@ -22,6 +22,9 @@ func validate(state: GameState) -> bool:
 		return false
 	if player.has_tech(tech_id):
 		return false
+	# Una tecnología única solo la investiga su civilización (docs/03).
+	if tech_def.civilization != &"" and player.civilization != tech_def.civilization:
+		return false
 	if player.era < tech_def.era:
 		return false
 	for required: StringName in tech_def.requires:

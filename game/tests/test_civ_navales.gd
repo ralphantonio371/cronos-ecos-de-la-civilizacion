@@ -128,7 +128,8 @@ static func run(t: TestContext) -> void:
 
 	t.begin("Civilizaciones navales: cada variante la entrena el edificio de su clase")
 	var trainers := {
-		&"carena": [&"griegos_trirreme_ateniense", &"cartagineses_quinquerreme", &"bizantinos_dromon_de_fuego_griego", &"vikingos_drakar", &"arabes_dhow_incendiario"],
+		&"carena": [&"griegos_trirreme_ateniense", &"cartagineses_quinquerreme", &"bizantinos_dromon_de_fuego_griego", &"arabes_dhow_incendiario"],
+		&"vikingos_astillero_vikingo": [&"vikingos_drakar"],
 		&"puerto": [&"coreanos_tortuga", &"espanoles_galeon_de_manila"],
 		&"academia_naval": [&"britanicos_acorazado_dreadnought"],
 		&"puerto_moderno": [&"estadounidenses_portaaviones"],

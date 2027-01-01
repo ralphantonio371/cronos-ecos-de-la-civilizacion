@@ -47,6 +47,11 @@ var fuel_upkeep: int = 0
 var burn_damage: int = 0
 ## true: la quemadura solo prende en barcos; false: en cualquier objetivo.
 var burn_naval_only: bool = false
+
+
+## Transporte naval: lleva tropas sobre el agua (docs/31 §10).
+func is_naval_transport() -> bool:
+	return domain == Domains.NAVAL and capacity > 0
 ## Civilización exclusiva de la unidad (Fase 6). Vacío significa que cualquier
 ## civilización puede entrenarla.
 var civilization: StringName = &""

@@ -13,6 +13,9 @@ var footprint: int = 3
 var drop_off_kinds: Array = []
 var trains: Array = []
 var population_provided: int = 0
+## Velocidad extra de entrenamiento de las unidades de este edificio, en porcentaje
+## (30 = el tiempo baja a 100/130). Lo usa el astillero vikingo (docs/03).
+var train_speed_percent: int = 0
 var radius_raw: int = 900
 var sight_raw: int = 7000
 ## Civilización exclusiva del edificio (Fase 6). Vacío significa común.
@@ -54,6 +57,8 @@ func validate(unit_ids: Array) -> PackedStringArray:
 		errors.append("BuildingDef '%s' con huella no positiva" % id)
 	if population_provided < 0:
 		errors.append("BuildingDef '%s' con población negativa" % id)
+	if train_speed_percent < 0 or train_speed_percent > 100:
+		errors.append("BuildingDef '%s' con velocidad de entrenamiento fuera de rango" % id)
 	for resource_key: StringName in cost.keys():
 		if not PlayerState.RESOURCE_KEYS.has(resource_key):
 			errors.append("BuildingDef '%s' usa un recurso desconocido: %s" % [id, resource_key])

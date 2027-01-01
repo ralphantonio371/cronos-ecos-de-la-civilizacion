@@ -33,6 +33,8 @@ static func spawn_unit(
 	entity.radius_raw = unit_def.radius_raw
 	entity.speed_raw = unit_def.speed_raw
 	var speed_percent := modifiers.speed_bonus_percent(unit_def.category)
+	if unit_def.is_naval_transport():
+		speed_percent += modifiers.transport_speed_bonus_percent()
 	if speed_percent > 0:
 		entity.speed_raw = entity.speed_raw * (100 + speed_percent) / 100
 	entity.carry_capacity = unit_def.carry_capacity
@@ -43,7 +45,9 @@ static func spawn_unit(
 	entity.attack_range_raw = unit_def.attack_range_raw
 	entity.fuel_upkeep = unit_def.fuel_upkeep
 	entity.transport_capacity = unit_def.capacity
-	entity.burn_per_period = unit_def.burn_damage
+	# Solo lo que ataca quema: un transporte sin ataque no recibe bonus de fuego.
+	if unit_def.attack > 0:
+		entity.burn_per_period = _burn_per_period(modifiers, unit_def.burn_damage, unit_def.category)
 	entity.burn_naval_only = unit_def.burn_naval_only
 	entity.attack_cooldown_ticks = unit_def.attack_cooldown_ticks
 	var attack_speed := modifiers.attack_speed_bonus_percent(unit_def.category)
@@ -102,6 +106,16 @@ static func _free_spawn_position(state: GameState, position: FixedVec2, domain: 
 	return position
 
 
+## Quemadura por periodo de un atacante: la base más los bonus plano y porcentual de
+## su categoría. Entero y sin acumular: el mismo estado da siempre el mismo valor.
+static func _burn_per_period(modifiers: ModifierSet, base: int, category: StringName) -> int:
+	var burn := base + modifiers.burn_add_bonus(category)
+	var percent := modifiers.burn_percent_bonus(category)
+	if burn > 0 and percent > 0:
+		burn = burn * (100 + percent) / 100
+	return maxi(0, burn)
+
+
 static func spawn_building(
 	state: GameState,
 	owner_id: int,
@@ -121,6 +135,10 @@ static func spawn_building(
 	entity.attack = building_def.attack
 	entity.attack_range_raw = building_def.attack_range_raw
 	entity.attack_cooldown_ticks = building_def.attack_cooldown_ticks
+	if building_def.attack > 0:
+		# Las torres de una civilización con fuego griego también queman (docs/03).
+		var building_modifiers := state.modifiers_for(owner_id)
+		entity.burn_per_period = _burn_per_period(building_modifiers, 0, &"torre")
 	if state.map != null:
 		var cell := state.map.cell_at_raw(position.x.raw, position.y.raw)
 		if cell >= 0:

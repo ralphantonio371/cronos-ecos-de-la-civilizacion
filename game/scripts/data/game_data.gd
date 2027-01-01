@@ -787,7 +787,7 @@ static func _define_naval_civ_units() -> void:
 		[&"bizantinos", &"bizantinos_dromon_de_fuego_griego", "Dromon de fuego griego", &"dromon", 6,
 			{&"burn": 4, &"burn_naval_only": true}, &"carena"],
 		[&"vikingos", &"vikingos_drakar", "Drakar", &"carraca", 6,
-			{&"speed": 30, &"capacity": 12}, &"carena"],
+			{&"speed": 30, &"capacity": 12}, &"vikingos_astillero_vikingo"],
 		[&"arabes", &"arabes_dhow_incendiario", "Dhow incendiario", &"dromon", 6,
 			{&"burn": 4}, &"carena"],
 		[&"coreanos", &"coreanos_tortuga", "Tortuga", &"carraca", 8,
@@ -1230,7 +1230,18 @@ static func _define_civilizations() -> void:
 	civ_bizantinos.end_era = 8
 	civ_bizantinos.unique_units = [&"bizantinos_catafracto_bizantino"]
 	civ_bizantinos.unique_buildings = [&"bizantinos_muralla_de_tres_capas"]
-	civ_bizantinos.unique_techs = []
+	# Docs/03: «Fuego griego refinado» (era 7), +30 % de quemadura. Solo la investiga
+	# su civilización (TechDef.civilization).
+	var bizantinos_tech := TechDef.new()
+	bizantinos_tech.id = &"bizantinos_fuego_griego_refinado"
+	bizantinos_tech.display_name = "Fuego griego refinado"
+	bizantinos_tech.era = 7
+	bizantinos_tech.cost = {&"food": 280, &"wood": 140, &"gold": 70, &"knowledge": 175}
+	bizantinos_tech.research_ticks = 580
+	bizantinos_tech.civilization = &"bizantinos"
+	bizantinos_tech.effects = [{&"kind": &"burn", &"target": &"any", &"percent": 30}]
+	_techs[bizantinos_tech.id] = bizantinos_tech
+	civ_bizantinos.unique_techs = [&"bizantinos_fuego_griego_refinado"]
 	civ_bizantinos.legacy_unit = &"bizantinos_legado_guardia_de_constantino"
 	civ_bizantinos.legacy_description = "**Unidad de élite:** Guardia de Constantino, infantería con +30 % de vida y resistencia a asedio. **Tecnología de legado:** «Fuego eterno», que hace que las torres y murallas quemen a los atacantes."
 	civ_bizantinos.legacy_effects = [
@@ -1240,7 +1251,7 @@ static func _define_civilizations() -> void:
 	civ_bizantinos.special_rule = "Los bizantinos obtienen una bonificación defensiva creciente: cada muralla y torre adicional en su base otorga un 2 % de reducción de daño a los edificios cercanos, hasta un 10 %. Son la civilización más difícil de asediar del juego medio."
 	civ_bizantinos.bonuses = [
 		{&"id": &"murallas_de_teodosio", &"name": "Murallas de Teodosio", &"description": "las murallas y torres tienen +30 % de vida.", &"effects": [{&"kind": &"unit_hp", &"target": &"any", &"percent": 30}]},
-		{&"id": &"fuego_griego", &"name": "Fuego griego", &"description": "los buques y torres causan daño en el tiempo.", &"pending": true, &"effects": []},
+		{&"id": &"fuego_griego", &"name": "Fuego griego", &"description": "los buques y torres causan daño en el tiempo.", &"effects": [{&"kind": &"burn_add", &"target": &"naval", &"add": 2}, {&"kind": &"burn_add", &"target": &"torre", &"add": 2}]},
 		{&"id": &"diplomacia", &"name": "Diplomacia", &"description": "las alianzas y tributos cuestan un 25 % menos.", &"effects": [{&"kind": &"unit_cost", &"target": &"any", &"percent": 25}]},
 	]
 	_civilizations[civ_bizantinos.id] = civ_bizantinos
@@ -1250,6 +1261,10 @@ static func _define_civilizations() -> void:
 	var vikingos_legacy := _make_civ_unit(&"vikingos", &"vikingos_legado_jarl_del_norte", "Jarl del Norte", &"infanteria", 5, 35, 35)
 	_units[vikingos_legacy.id] = vikingos_legacy
 	var vikingos_building := _make_civ_building(&"vikingos", &"vikingos_astillero_vikingo", "Astillero vikingo", 3)
+	# Docs/03: astillero vikingo de 5×5, era 6; produce drakares más rápido.
+	vikingos_building.footprint = 5
+	vikingos_building.era = 6
+	vikingos_building.train_speed_percent = 30
 	_buildings[vikingos_building.id] = vikingos_building
 	var civ_vikingos := CivilizationDef.new()
 	civ_vikingos.id = &"vikingos"
@@ -1268,7 +1283,7 @@ static func _define_civilizations() -> void:
 	]
 	civ_vikingos.special_rule = "Los vikingos obtienen recursos al saquear costas y pueden desembarcar tropas sin penalización, lo que les permite atacar donde el enemigo no espera. En mapas sin agua pierden gran parte de su identidad: es una civilización de mapa, no universal."
 	civ_vikingos.bonuses = [
-		{&"id": &"drakares", &"name": "Drakares", &"description": "los transportes navales son un 30 % más rápidos y llevan más tropas.", &"pending": true, &"effects": []},
+		{&"id": &"drakares", &"name": "Drakares", &"description": "los transportes navales son un 30 % más rápidos y llevan más tropas.", &"effects": [{&"kind": &"unit_speed", &"target": &"transporte_naval", &"percent": 30}, {&"kind": &"transport_capacity", &"target": &"transporte_naval", &"percent": 30}]},
 		{&"id": &"saqueo_costero", &"name": "Saqueo costero", &"description": "destruir edificios enemigos cerca de la costa otorga oro.", &"pending": true, &"effects": []},
 		{&"id": &"infanteria_berserker", &"name": "Infantería berserker", &"description": "la infantería tiene +15 % de velocidad de ataque.", &"effects": [{&"kind": &"attack_speed", &"target": &"infanteria", &"percent": 15}]},
 	]
