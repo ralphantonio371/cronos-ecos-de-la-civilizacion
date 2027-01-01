@@ -1037,7 +1037,7 @@ static func _define_civilizations() -> void:
 	civ_cartagineses.special_rule = "Los cartagineses pueden construir puertos en la era 3, antes que nadie, y sus unidades navales pueden transportar más tropas. En mapas sin agua pierden su ventaja principal: es una civilización de mapa, no universal."
 	civ_cartagineses.bonuses = [
 		{&"id": &"astilleros_de_tiro", &"name": "Astilleros de Tiro", &"description": "los buques cuestan un 20 % menos de madera.", &"effects": [{&"kind": &"unit_cost", &"target": &"any", &"percent": 20}]},
-		{&"id": &"comercio_maritimo", &"name": "Comercio marítimo", &"description": "+25 % de oro de rutas navales.", &"pending": true, &"effects": []},
+		{&"id": &"comercio_maritimo", &"name": "Comercio marítimo", &"description": "cada unidad desembarcada desde un transporte naval da 10 de oro.", &"effects": [{&"kind": &"naval_gold", &"target": &"any", &"add": 10}]},
 		{&"id": &"elefantes", &"name": "Elefantes", &"description": "los elefantes cuestan un 15 % menos.", &"effects": [{&"kind": &"unit_cost", &"target": &"any", &"percent": 15}]},
 	]
 	_civilizations[civ_cartagineses.id] = civ_cartagineses
@@ -1284,7 +1284,7 @@ static func _define_civilizations() -> void:
 	civ_vikingos.special_rule = "Los vikingos obtienen recursos al saquear costas y pueden desembarcar tropas sin penalización, lo que les permite atacar donde el enemigo no espera. En mapas sin agua pierden gran parte de su identidad: es una civilización de mapa, no universal."
 	civ_vikingos.bonuses = [
 		{&"id": &"drakares", &"name": "Drakares", &"description": "los transportes navales son un 30 % más rápidos y llevan más tropas.", &"effects": [{&"kind": &"unit_speed", &"target": &"transporte_naval", &"percent": 30}, {&"kind": &"transport_capacity", &"target": &"transporte_naval", &"percent": 30}]},
-		{&"id": &"saqueo_costero", &"name": "Saqueo costero", &"description": "destruir edificios enemigos cerca de la costa otorga oro.", &"pending": true, &"effects": []},
+		{&"id": &"saqueo_costero", &"name": "Saqueo costero", &"description": "destruir un edificio enemigo a 3 celdas o menos del agua otorga 20 de oro.", &"effects": [{&"kind": &"coastal_loot", &"target": &"any", &"add": 20}]},
 		{&"id": &"infanteria_berserker", &"name": "Infantería berserker", &"description": "la infantería tiene +15 % de velocidad de ataque.", &"effects": [{&"kind": &"attack_speed", &"target": &"infanteria", &"percent": 15}]},
 	]
 	_civilizations[civ_vikingos.id] = civ_vikingos

@@ -18,6 +18,8 @@ const EFFECT_KINDS := [
 	&"burn_add",
 	&"burn",
 	&"transport_capacity",
+	&"coastal_loot",
+	&"naval_gold",
 ]
 ## Categorías con las que un efecto puede apuntar. `naval` y `torre` son las del fuego
 ## griego (docs/03); `transporte_naval` solo cubre a los transportes navales.

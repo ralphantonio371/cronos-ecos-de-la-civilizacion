@@ -202,11 +202,21 @@ Manila 10 y portaaviones 6.
 
 ## 12. Pendiente
 
+### 12.1 Saqueo costero y comercio marítimo (decisión)
+
+- **Saqueo costero** (vikingos): destruir un edificio enemigo a 3 celdas o menos del
+  agua da 20 de oro al atacante. Lo aplica `GameState.kill_entity`.
+- **Comercio marítimo** (cartagineses): cada unidad desembarcada desde un transporte
+  naval da 10 de oro. Lo aplica `UnloadUnitCommand`. docs/03 hablaba de un 25 % sobre
+  «rutas navales», pero el juego no tiene rutas comerciales. Esta versión es una
+  sustitución, y el oro depende del desembarco, no de una ruta.
+- Cifras propuestas, sin medir en partidas.
+
 - **Tecnologías y edificio único** del punto 8: implementados en `game_data.gd` y
   con prueba (fuego griego, fuego griego refinado, drakares, astillero vikingo con
-  entrenamiento más rápido). Siguen sin implementar: saqueo costero, fuego eterno,
-  repara buques (astillero y carena), comercio marítimo y los bonos genéricos de
-  civilización de docs/03 marcados como pendientes.
+  entrenamiento más rápido), saqueo costero y comercio marítimo (punto 12.1). Siguen
+  sin implementar: fuego eterno, repara buques (astillero y carena) y los bonos
+  genéricos de civilización de docs/03 marcados como pendientes.
 - **Energía**: docs/02 dice que sin energía la industria se detiene. No se simula.
 - **Unidades terrestres «supuesto»**: 39 líneas del generador marcadas «supuesto»
   asignan edificio a unidades de tierra que docs/02 no nombra. Su revisión excede

@@ -101,6 +101,8 @@ func kill_entity(entity_id: int, killer_id: int = 0) -> void:
 	var killer: SimEntity = entities.get(killer_id, null)
 	if killer != null and killer.id != entity_id:
 		killer.kills += 1
+	if entity.is_building and killer != null and killer.owner_id != entity.owner_id:
+		_coastal_loot(entity, killer.owner_id)
 	if not entity.is_building:
 		var owner_player := get_player(entity.owner_id)
 		var unit_def := GameData.unit(entity.type_id)
@@ -109,6 +111,24 @@ func kill_entity(entity_id: int, killer_id: int = 0) -> void:
 				0, owner_player.population_used - unit_def.population_cost
 			)
 	despawn_entity(entity_id)
+
+
+## Distancia máxima, en celdas, desde un edificio al agua para contar como costero.
+const COASTAL_LOOT_RANGE: int = 3
+
+
+## Saqueo costero (docs/03): destruir un edificio enemigo junto al agua da oro al
+## atacante, si su civilización lo tiene.
+func _coastal_loot(building: SimEntity, killer_owner: int) -> void:
+	var gold := modifiers_for(killer_owner).coastal_loot_gold()
+	if gold <= 0 or map == null:
+		return
+	var cell := map.cell_at_raw(building.position.x.raw, building.position.y.raw)
+	if cell < 0 or Domains.nearest_water_cell(map, cell, COASTAL_LOOT_RANGE) < 0:
+		return
+	var looter := get_player(killer_owner)
+	if looter != null:
+		looter.add_resource(&"gold", gold)
 
 
 func despawn_entity(entity_id: int) -> void:

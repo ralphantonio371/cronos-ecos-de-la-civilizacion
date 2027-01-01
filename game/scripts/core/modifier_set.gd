@@ -28,6 +28,10 @@ var burn_add: Dictionary = {}
 var burn_percent: Dictionary = {}
 ## Porcentaje sobre la capacidad de carga de los transportes.
 var transport_capacity_percent: Dictionary = {}
+## Oro por cada edificio enemigo destruido cerca de la costa (docs/03, saqueo costero).
+var coastal_loot: Dictionary = {}
+## Oro por cada unidad desembarcada desde un transporte naval (docs/03, comercio marítimo).
+var naval_gold: Dictionary = {}
 ## Clave "tipo:objetivo" -> Array de ids de tecnología que aportaron.
 var sources: Dictionary = {}
 
@@ -107,6 +111,10 @@ func _apply_effect(tech_id: StringName, effect: Dictionary) -> void:
 			_accumulate(burn_percent, target, percent)
 		&"transport_capacity":
 			_accumulate(transport_capacity_percent, target, percent)
+		&"coastal_loot":
+			_accumulate(coastal_loot, target, add)
+		&"naval_gold":
+			_accumulate(naval_gold, target, add)
 
 
 func _accumulate(table: Dictionary, target: StringName, amount: int) -> void:
@@ -195,9 +203,21 @@ func _resolve(table: Dictionary, key: StringName) -> int:
 	return int(table.get(ANY, 0)) + int(table.get(key, 0))
 
 
+## Oro del saqueo costero por edificio destruido (suma de todos los orígenes).
+func coastal_loot_gold() -> int:
+	return int(coastal_loot.get(ANY, 0))
+
+
+## Oro por unidad desembarcada por mar.
+func naval_gold_per_unit() -> int:
+	return int(naval_gold.get(ANY, 0))
+
+
 func is_empty() -> bool:
 	return (
-		burn_add.is_empty()
+		coastal_loot.is_empty()
+		and naval_gold.is_empty()
+		and burn_add.is_empty()
 		and burn_percent.is_empty()
 		and transport_capacity_percent.is_empty()
 		and attack_add.is_empty()

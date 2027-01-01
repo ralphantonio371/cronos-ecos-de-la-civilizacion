@@ -30,7 +30,14 @@ func apply(state: GameState) -> void:
 	var transport := state.get_entity(entity_id)
 	if transport == null:
 		return
-	for step: Array in TransportRules.plan_unload(state, transport, target_id):
+	var steps := TransportRules.plan_unload(state, transport, target_id)
+	# Comercio marítimo (docs/03): cada unidad desembarcada desde el mar da oro.
+	if transport.domain == Domains.NAVAL and not steps.is_empty():
+		var owner := state.get_player(transport.owner_id)
+		var per_unit := state.modifiers_for(transport.owner_id).naval_gold_per_unit()
+		if owner != null and per_unit > 0:
+			owner.add_resource(&"gold", per_unit * steps.size())
+	for step: Array in steps:
 		state.disembark_entity(int(step[0]), int(step[1]))
 
 
