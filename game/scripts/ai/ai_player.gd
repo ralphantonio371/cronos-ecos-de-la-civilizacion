@@ -131,6 +131,8 @@ const ECONOMY_RESERVE := {
 	&"stone": 60,
 }
 const GATHER_PRIORITY := [&"food", &"wood", &"gold", &"stone"]
+## Porcentaje mínimo de aldeanos para cada recurso que falta para la era.
+const ERA_MIN_SHARE: int = 10
 ## Reparto deseado de aldeanos por recurso (porcentajes sobre el total). Sin
 ## reparto todos los aldeanos persiguen el recurso más deficitario a la vez y la
 ## economía se queda sin madera ni oro aunque sobre comida.
@@ -462,9 +464,26 @@ func _era_gather_plan(player: PlayerState) -> Dictionary:
 		total += gap
 	if total <= 0:
 		return {}
-	var plan := {}
+	# Cada recurso que falta recibe al menos ERA_MIN_SHARE. Antes, un hueco
+	# pequeño (2 de oro frente a 243 de comida) redondeaba a 0 aldeanos y la era
+	# no se pagaba nunca: la IA se quedaba guardando para siempre. Medido en el
+	# banco de islas. El resto se reparte según lo que falta y el total suma 100.
+	var missing_kinds: Array = []
 	for kind: StringName in GATHER_PRIORITY:
-		plan[kind] = int(missing[kind]) * 100 / total
+		if int(missing[kind]) > 0:
+			missing_kinds.append(kind)
+	var plan := {}
+	var free := 100 - ERA_MIN_SHARE * missing_kinds.size()
+	var assigned := 0
+	var largest: StringName = &""
+	for kind: StringName in missing_kinds:
+		var share := ERA_MIN_SHARE + int(missing[kind]) * free / total
+		plan[kind] = share
+		assigned += share
+		if largest == &"" or int(missing[kind]) > int(missing[largest]):
+			largest = kind
+	if largest != &"":
+		plan[largest] = int(plan[largest]) + (100 - assigned)
 	return plan
 
 
@@ -1306,9 +1325,18 @@ func _collect_scout_orders(state: GameState, units: Array, commands: Array) -> v
 	for entity: SimEntity in units:
 		if orders >= max_orders:
 			return
-		if entity.attack <= 0 or entity.domain == Domains.NAVAL:
-			continue
 		if entity.task != SimEntity.Task.IDLE:
+			continue
+		if entity.domain == Domains.NAVAL:
+			# Un barco ocioso explora por mar: las unidades de tierra no llegan al
+			# otro lado del agua.
+			if not _ferry_ids.has(entity.id):
+				var before := commands.size()
+				_order_sea_scout(state, entity, commands)
+				if commands.size() > before:
+					orders += 1
+			continue
+		if entity.attack <= 0:
 			continue
 		var cell := _nearest_unexplored_cell(state)
 		if cell < 0:
@@ -1381,6 +1409,8 @@ const FERRY_DOCK_SEARCH: int = 3
 const FERRY_TARGET_CHECKS: int = 4
 ## Si una misión no termina en este plazo se aborta y el ejército vuelve a atacar.
 const FERRY_TIMEOUT_TICKS: int = 2400
+## Celdas de agua que se prueban por decisión al explorar por mar.
+const FERRY_SCOUT_CHECKS: int = 60
 
 
 func _collect_ferry_orders(
@@ -1390,8 +1420,11 @@ func _collect_ferry_orders(
 	var ferry := _first_ferry(units)
 	if ferry == null:
 		_ferry_target_id = 0
-		if army.size() >= attack_threshold and _unreachable_enemy(state, army[0]) != null:
-			_train_ferry(state, player, buildings, commands)
+		if army.size() >= attack_threshold:
+			# Sin edificio rival conocido, el barco también sirve para explorar el
+			# otro lado del agua; con objetivo inalcanzable, para llevar tropas.
+			if not _enemy_known(state) or _unreachable_enemy(state, army[0]) != null:
+				_train_ferry(state, player, buildings, commands)
 		return
 	if _ferry_target_id != 0 and state.tick - _ferry_started_tick > FERRY_TIMEOUT_TICKS:
 		_ferry_target_id = 0
@@ -1402,6 +1435,10 @@ func _collect_ferry_orders(
 			# El objetivo cayó con tropas dentro: se bajan donde se pueda.
 			_ferry_ids[ferry.id] = true
 			_order_unload(state, ferry, commands)
+			return
+		if not _enemy_known(state):
+			# Sin rival a la vista del mapa conocido, el barco explora el agua.
+			_order_sea_scout(state, ferry, commands)
 			return
 		if army.size() < attack_threshold:
 			return
@@ -1453,6 +1490,48 @@ func _unreachable_enemy(state: GameState, from: SimEntity) -> SimEntity:
 		if _shore_dock(state, target_cell, FERRY_TARGET_REACH) >= 0:
 			return target
 	return null
+
+
+## Verdadero si algún edificio rival está en una celda explorada.
+func _enemy_known(state: GameState) -> bool:
+	for entity_id: int in state.sorted_entity_ids():
+		var building: SimEntity = state.entities[entity_id]
+		if not building.is_building or not _is_enemy(state, building):
+			continue
+		var cell := _entity_cell(state, building)
+		if cell >= 0 and state.is_explored_by(player_id, cell):
+			return true
+	return false
+
+
+## Explora por mar: el barco va a la celda de agua sin explorar más cercana en el
+## barrido que pueda alcanzar navegando. Las unidades de tierra nunca encuentran
+## celdas del otro lado del agua, así que sin esto la IA nunca ve al rival.
+func _order_sea_scout(state: GameState, ship: SimEntity, commands: Array) -> void:
+	if ship.has_path() or state.map == null:
+		return
+	var layer: PackedByteArray = state.explored.get(player_id, PackedByteArray())
+	var count := mini(layer.size(), state.map.cell_count())
+	if count <= 0:
+		return
+	var start := (state.tick * 37 + player_id * 101 + ship.id) % count
+	var checks := 0
+	for step: int in range(count):
+		var cell := (start + step) % count
+		if layer[cell] == 1:
+			continue
+		if not state.map.is_water_xy(state.map.cell_x(cell), state.map.cell_y(cell)):
+			continue
+		checks += 1
+		if checks > FERRY_SCOUT_CHECKS:
+			return
+		var move := MoveToCommand.new()
+		move.entity_id = ship.id
+		move.target_cell = cell
+		_new_command(move, state)
+		if move.validate(state):
+			commands.append(move)
+			return
 
 
 func _valid_ferry_target(state: GameState) -> SimEntity:

@@ -41,11 +41,19 @@ const START_OFFSETS := [
 
 
 static func build(config: MatchConfig) -> Dictionary:
+	return build_on(config, null)
+
+
+## Igual que build, pero con un mapa ya hecho (el banco lo usa para mapas con
+## islas). Sin mapa, genera el del juego.
+static func build_on(config: MatchConfig, custom_map: MapDef) -> Dictionary:
 	if config == null or not config.validate().is_empty():
 		return {}
 	var state := GameState.new()
 	state.reset(config.seed_value)
-	var map := MapGenerator.generate(config.map_width, config.map_height, config.seed_value)
+	var map := custom_map
+	if map == null:
+		map = MapGenerator.generate(config.map_width, config.map_height, config.seed_value)
 	state.set_map(map)
 	var ids := config.player_ids()
 	var total := ids.size()

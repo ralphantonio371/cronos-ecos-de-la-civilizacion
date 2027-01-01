@@ -38,13 +38,36 @@ const COLUMNS: Array[String] = [
 ]
 
 
+## Mapa de dos islas separadas por un canal de agua de lado a lado. El generador
+## del juego conecta toda la tierra, así que en sus mapas nunca hay un enemigo
+## inalcanzable por tierra y el transporte naval de la IA no se activa. El banco
+## usa este mapa para medir ese caso. Los jugadores caen a cada lado del canal
+## (ver MatchBuilder._start_cell).
+const CHANNEL_FIRST_X: int = 20
+const CHANNEL_LAST_X: int = 23
+
+
+## Se parte del mapa del juego (mismos bosques, rocas y oro) y se talla el canal
+## encima: sin recursos la IA se queda esperando oro para avanzar de era.
+static func island_map(map_size: int, seed_value: int) -> MapDef:
+	var map := MapGenerator.generate(map_size, map_size, seed_value)
+	var first := map_size * 5 / 12
+	var last := first + (CHANNEL_LAST_X - CHANNEL_FIRST_X)
+	for y: int in range(map_size):
+		for x: int in range(first, last + 1):
+			map.set_cell(x, y, MapDef.Terrain.AGUA, false)
+	map.recompute_checksum()
+	return map
+
+
 static func run(
 	seed_value: int,
 	civ_a: StringName,
 	civ_b: StringName,
 	difficulty: StringName = &"normal",
 	map_size: int = DEFAULT_MAP_SIZE,
-	ticks: int = DEFAULT_TICKS
+	ticks: int = DEFAULT_TICKS,
+	islands: bool = false
 ) -> Dictionary:
 	var config := MatchConfig.new()
 	config.seed_value = seed_value
@@ -52,7 +75,7 @@ static func run(
 	config.map_height = map_size
 	config.add_player(1, "IA 1", civ_a, true, difficulty)
 	config.add_player(2, "IA 2", civ_b, true, difficulty)
-	var built := MatchBuilder.build(config)
+	var built := MatchBuilder.build_on(config, island_map(map_size, seed_value) if islands else null)
 	if built.is_empty():
 		return {}
 	var state: GameState = built[&"state"]

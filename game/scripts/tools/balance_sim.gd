@@ -32,6 +32,8 @@ var _difficulty: StringName = &"normal"
 var _output: String = ""
 var _base_seed: int = 700000
 var _civs: Array = _all_civs()
+## Mapas con dos islas y canal, para medir el transporte naval de la IA.
+var _islands: bool = false
 
 
 func _init() -> void:
@@ -49,6 +51,8 @@ func _init() -> void:
 			_output = arg.trim_prefix("salida=")
 		elif arg.begins_with("semilla="):
 			_base_seed = int(arg.trim_prefix("semilla="))
+		elif arg.begins_with("islas="):
+			_islands = arg.trim_prefix("islas=") == "1"
 		elif arg.begins_with("civs="):
 			var list: Array = []
 			for name: String in arg.trim_prefix("civs=").split(",", false):
@@ -74,7 +78,7 @@ func _init() -> void:
 		var civs := _pairing(seed_value)
 		started_match = Time.get_ticks_msec()
 		var result := BalanceMatch.run(
-			seed_value, civs[0], civs[1], _difficulty, _map_size, _ticks
+			seed_value, civs[0], civs[1], _difficulty, _map_size, _ticks, _islands
 		)
 		if result.is_empty():
 			# Una partida que no se construye no debe tirar el lote entero: se
