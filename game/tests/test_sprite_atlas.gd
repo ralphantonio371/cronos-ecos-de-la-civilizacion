@@ -12,6 +12,7 @@ static func run(t: TestContext) -> void:
 	_test_animaciones(t)
 	_test_fps(t)
 	_test_sprite(t)
+	_test_tinte_luz(t)
 	_test_biblioteca(t)
 
 
@@ -169,6 +170,24 @@ static func _test_sprite(t: TestContext) -> void:
 	t.eq(sprite.alto_mundo(), 2.0, "la altura pedida se conserva")
 	sprite.reproducir(&"noexiste")
 	t.eq(sprite.animacion, &"walk", "una animación ausente no cambia la actual")
+	sprite.free()
+
+
+static func _test_tinte_luz(t: TestContext) -> void:
+	t.begin("Sprites: tinte del ciclo de día")
+	var atlas := _atlas_de_prueba()
+	var sprite := DirectionalSprite.new()
+	sprite.configurar(atlas, &"walk")
+	t.eq(sprite.tinte_luz(), Color.WHITE, "sin clima el sprite queda en blanco neutro")
+	sprite.fijar_tinte_luz(Color(0.4, 0.5, 0.7))
+	t.eq(sprite.tinte_luz(), Color(0.4, 0.5, 0.7), "el tinte se conserva en el nodo")
+	var material := sprite.material_override as ShaderMaterial
+	t.ok(material != null, "el sprite monta un ShaderMaterial")
+	t.eq(material.get_shader_parameter("tinte_luz"), Color(0.4, 0.5, 0.7),
+		"el tinte llega al uniforme del shader")
+	sprite.fijar_tinte_luz(Color.WHITE)
+	t.eq(material.get_shader_parameter("tinte_luz"), Color.WHITE,
+		"volver al blanco devuelve el color horneado sin residuo")
 	sprite.free()
 
 

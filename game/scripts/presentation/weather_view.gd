@@ -106,6 +106,32 @@ func apply(tick: int) -> void:
 		_environment.ambient_light_energy = float(weather[&"ambient_energy"])
 		_environment.ambient_light_color = weather[&"ambient_color"]
 		_apply_sky(weather)
+	## Los sprites usan un shader sin luces: el tinte del ciclo de día y del
+	## clima se reparte por grupo para que sigan la hora igual que el terreno.
+	if is_inside_tree():
+		get_tree().call_group(&"sprites_direccionales", "fijar_tinte_luz", tinte_sprites(weather))
+
+
+static func tinte_sprites(weather: Dictionary) -> Color:
+	## Tinte multiplicativo para `sprite_direccional.gdshader`. Puro y
+	## determinista: mismas entradas, mismo color. A mediodía queda cerca del
+	## blanco para no desplazar el contraste ya aprobado del HUD sobre el arte;
+	## de noche baja a luz de luna fría y con nube o lluvia pierde intensidad,
+	## igual que hace el terreno con el sol y el ambiente.
+	var daylight := clampf(float(weather[&"daylight"]), 0.0, 1.0)
+	var sun: Color = weather[&"sun_color"]
+	var cloud := clampf(float(weather[&"cloud_cover"]), 0.0, 1.0)
+	var precipitation := clampf(float(weather[&"precipitation"]), 0.0, 1.0)
+	## De noche el matiz frío pesa más; al mediodía el sol solo da un calor
+	## suave para no teñir de más los materiales horneados.
+	var matiz := Color.WHITE.lerp(sun, lerpf(0.65, 0.15, daylight))
+	var intensidad := lerpf(0.42, 1.0, daylight) * (1.0 - 0.10 * cloud - 0.10 * precipitation)
+	return Color(
+		clampf(matiz.r * intensidad, 0.25, 1.0),
+		clampf(matiz.g * intensidad, 0.25, 1.0),
+		clampf(matiz.b * intensidad, 0.25, 1.0),
+		1.0
+	)
 
 
 func _apply_sky(weather: Dictionary) -> void:
