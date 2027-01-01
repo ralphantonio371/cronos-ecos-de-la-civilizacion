@@ -29,6 +29,7 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_civ_navales.gd"),
 	preload("res://tests/test_ai_combustible.gd"),
 	preload("res://tests/test_civ_efectos_navales.gd"),
+	preload("res://tests/test_ai_transporte.gd"),
 	preload("res://tests/test_combat_approach.gd"),
 	preload("res://tests/test_combat_unreachable.gd"),
 	preload("res://tests/test_economia_atascos.gd"),

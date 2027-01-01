@@ -98,6 +98,11 @@ var attack_threshold: int = 10
 var max_queue: int = 2
 var research_enabled: bool = true
 var era_enabled: bool = true
+## Transportes que la IA tiene en misión este turno. El ataque no los envía a pelear.
+var _ferry_ids: Dictionary = {}
+## Edificio rival al que se dirige la misión de transporte en curso (0 = ninguna).
+var _ferry_target_id: int = 0
+var _ferry_started_tick: int = 0
 var scout_enabled: bool = true
 ## Tope de población que la IA intenta alcanzar construyendo casas. Cambia con la
 ## dificultad, pero no da ninguna ventaja: las casas se pagan como las de un
@@ -215,6 +220,7 @@ func think(state: GameState) -> Array:
 ## Decide sin tocar el estado. Es pública para poder probar una decisión aislada.
 func decide(state: GameState) -> Array:
 	var commands: Array = []
+	_ferry_ids.clear()
 	var player := state.get_player(player_id)
 	if player == null or not player.alive:
 		return commands
@@ -234,6 +240,7 @@ func decide(state: GameState) -> Array:
 		_collect_energy_orders(state, player, buildings, commands)
 		_collect_training_orders(state, player, units, buildings, commands)
 		_collect_research_orders(state, player, commands)
+		_collect_ferry_orders(state, player, units, buildings, commands)
 	for index: int in range(first_spend, commands.size()):
 		if _is_spending(commands[index]):
 			_last_spend_tick = state.tick
@@ -1112,6 +1119,9 @@ func _collect_attack_orders(state: GameState, units: Array, commands: Array) -> 
 	for entity: SimEntity in army:
 		if orders >= MAX_ATTACK_ORDERS:
 			return
+		if _ferry_ids.has(entity.id):
+			# Un transporte en misión carga o navega: no se le manda a pelear.
+			continue
 		if entity.task == SimEntity.Task.ATTACK:
 			var current: SimEntity = state.get_entity(entity.attack_target_id)
 			if current != null and current.is_alive():
@@ -1130,6 +1140,9 @@ func _collect_attack_orders(state: GameState, units: Array, commands: Array) -> 
 
 func _collect_scout_orders(state: GameState, units: Array, commands: Array) -> void:
 	if not scout_enabled:
+		return
+	# Mientras hay tropas embarcando, explorar las alejaría del transporte.
+	if not _ferry_ids.is_empty():
 		return
 	if _has_visible_enemy(state):
 		return
@@ -1198,4 +1211,326 @@ func _nearest_unexplored_cell(state: GameState) -> int:
 			continue
 		if state.map.is_walkable_index(cell):
 			return cell
+	return -1
+
+
+# --- Transporte naval (docs/31 §10) ---------------------------------------
+#
+# Si el ejército no llega por tierra a un edificio rival, pero hay agua a pocas
+# celdas de él, la IA sube tropas a un transporte naval y lo lleva hasta esa
+# costa. Al bajar, las tropas atacan por tierra como siempre. Sin transporte,
+# encola el más barato que pueda producir.
+
+## Distancia, en celdas, a la que el transporte recoge tropas.
+const FERRY_GATHER_RANGE: int = 6
+## Hasta qué distancia del objetivo se busca el atracadero de costa.
+const FERRY_TARGET_REACH: int = 12
+## Agua que se busca junto a la tropa para atracar el transporte.
+const FERRY_DOCK_SEARCH: int = 3
+const FERRY_TARGET_CHECKS: int = 4
+## Si una misión no termina en este plazo se aborta y el ejército vuelve a atacar.
+const FERRY_TIMEOUT_TICKS: int = 2400
+
+
+func _collect_ferry_orders(
+	state: GameState, player: PlayerState, units: Array, buildings: Array, commands: Array
+) -> void:
+	var army := _ferry_army(units)
+	var ferry := _first_ferry(units)
+	if ferry == null:
+		_ferry_target_id = 0
+		if army.size() >= attack_threshold and _unreachable_enemy(state, army[0]) != null:
+			_train_ferry(state, player, buildings, commands)
+		return
+	if _ferry_target_id != 0 and state.tick - _ferry_started_tick > FERRY_TIMEOUT_TICKS:
+		_ferry_target_id = 0
+	var cargo := state.cargo_count(ferry.id)
+	var target := _valid_ferry_target(state)
+	if target == null:
+		if cargo > 0:
+			# El objetivo cayó con tropas dentro: se bajan donde se pueda.
+			_ferry_ids[ferry.id] = true
+			_order_unload(state, ferry, commands)
+			return
+		if army.size() < attack_threshold:
+			return
+		target = _unreachable_enemy(state, army[0])
+		if target == null:
+			return
+		_ferry_target_id = target.id
+		_ferry_started_tick = state.tick
+	_ferry_ids[ferry.id] = true
+	var capacity := TransportRules.capacity_of(state, ferry)
+	var gather := _gather_for_ferry(state, ferry, army, commands)
+	if int(gather["issued"]) > 0:
+		# Las órdenes tardan unos ticks en ejecutarse: no se navega hasta verlas.
+		return
+	if int(gather["walking"]) > 0 and cargo < capacity:
+		return
+	if cargo == 0:
+		_ferry_target_id = 0
+		return
+	_sail_ferry(state, ferry, target, commands)
+
+
+## Edificio rival que ningún soldado alcanza por tierra pero sí se puede
+## atacar desde el agua. Los centros urbanos van primero.
+func _unreachable_enemy(state: GameState, from: SimEntity) -> SimEntity:
+	var candidates: Array = []
+	for entity_id: int in state.sorted_entity_ids():
+		var building: SimEntity = state.entities[entity_id]
+		if not building.is_building or not _is_enemy(state, building):
+			continue
+		var cell := _entity_cell(state, building)
+		if cell < 0 or not state.is_explored_by(player_id, cell):
+			continue
+		candidates.append([building.type_id != TOWN_CENTER_ID, _distance_sq(from, building), building.id])
+	candidates.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[0] != b[0]:
+			return not a[0]
+		return a[1] < b[1] or (a[1] == b[1] and a[2] < b[2])
+	)
+	var checks := 0
+	for pair: Array in candidates:
+		if checks >= FERRY_TARGET_CHECKS:
+			break
+		var target: SimEntity = state.entities[pair[2]]
+		if PathHelper.can_reach(state, from, target):
+			continue
+		checks += 1
+		var target_cell := _entity_cell(state, target)
+		if _shore_dock(state, target_cell, FERRY_TARGET_REACH) >= 0:
+			return target
+	return null
+
+
+func _valid_ferry_target(state: GameState) -> SimEntity:
+	if _ferry_target_id == 0:
+		return null
+	var target := state.get_entity(_ferry_target_id)
+	if target == null or not target.is_alive() or not _is_enemy(state, target):
+		return null
+	return target
+
+
+func _ferry_army(units: Array) -> Array:
+	var army: Array = []
+	for entity: SimEntity in units:
+		if entity.attack <= 0 or entity.domain != Domains.TIERRA:
+			continue
+		var def := GameData.unit(entity.type_id)
+		if def != null and def.can_gather:
+			continue
+		army.append(entity)
+	return army
+
+
+func _first_ferry(units: Array) -> SimEntity:
+	for entity: SimEntity in units:
+		if entity.domain == Domains.NAVAL and entity.transport_capacity > 0:
+			return entity
+	return null
+
+
+## Encola el transporte naval más barato que se pueda producir. Si ya hay uno
+## en cola, no encola otro.
+func _train_ferry(state: GameState, player: PlayerState, buildings: Array, commands: Array) -> void:
+	if player.production.size() >= max_queue * maxi(1, buildings.size()):
+		return
+	for entry: Array in player.production:
+		var queued := GameData.unit(StringName(entry[1]))
+		if queued != null and queued.is_naval_transport():
+			return
+	if _saving_for_era(state, player) or not _has_economy_reserve(player):
+		return
+	var options: Array = []
+	for unit_id: StringName in GameData.units().keys():
+		var def := GameData.unit(unit_id)
+		if def == null or not def.is_naval_transport():
+			continue
+		if def.civilization != &"" and def.civilization != player.civilization:
+			continue
+		if not _has_producer(state, buildings, unit_id):
+			continue
+		var cost := 0
+		for key: StringName in def.cost.keys():
+			cost += int(def.cost[key])
+		options.append([cost, String(unit_id), unit_id])
+	options.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[0] != b[0]:
+			return a[0] < b[0]
+		return a[1] < b[1]
+	)
+	for option: Array in options:
+		if _append_train(state, player, buildings, option[2], commands):
+			return
+
+
+## Sube tropas a la nave y la acerca a la costa donde están. Devuelve cuántas
+## órdenes emitió y cuántas tropas siguen caminando hacia ella.
+func _gather_for_ferry(
+	state: GameState, ferry: SimEntity, army: Array, commands: Array
+) -> Dictionary:
+	var result := {"issued": 0, "walking": 0}
+	var ferry_cell := _entity_cell(state, ferry)
+	if state.map == null or ferry_cell < 0 or army.is_empty():
+		return result
+	var capacity := TransportRules.capacity_of(state, ferry)
+	var total := state.cargo_count(ferry.id)
+	var ordered := _army_by_gap(state, ferry_cell, army)
+	for entity: SimEntity in ordered:
+		var unit_cell := _entity_cell(state, entity)
+		var gap := _cell_gap(state, ferry_cell, unit_cell)
+		if gap > FERRY_GATHER_RANGE:
+			break
+		_ferry_ids[entity.id] = true
+		if total < capacity and TransportRules.can_load(state, ferry, entity):
+			var load_command := LoadUnitCommand.new()
+			load_command.entity_id = ferry.id
+			load_command.target_id = entity.id
+			_new_command(load_command, state)
+			if load_command.validate(state):
+				commands.append(load_command)
+				total += 1
+				result["issued"] = int(result["issued"]) + 1
+			continue
+		if gap <= 1:
+			continue
+		if entity.has_path():
+			result["walking"] = int(result["walking"]) + 1
+			continue
+		var landing := _landing_cell(state, ferry_cell, unit_cell)
+		if landing < 0:
+			continue
+		var move := MoveToCommand.new()
+		move.entity_id = entity.id
+		move.target_cell = landing
+		_new_command(move, state)
+		if move.validate(state):
+			commands.append(move)
+			result["issued"] = int(result["issued"]) + 1
+			result["walking"] = int(result["walking"]) + 1
+	if int(result["issued"]) == 0 and int(result["walking"]) == 0 and not ferry.has_path():
+		# Nadie puede subir desde aquí: la nave se acerca a la costa de la tropa
+		# más próxima.
+		var dock := _shore_dock(state, _entity_cell(state, ordered[0]), FERRY_DOCK_SEARCH)
+		if dock >= 0 and dock != ferry_cell:
+			result["issued"] = int(result["issued"]) + _order_ferry_move(state, ferry, dock, commands)
+	return result
+
+
+## Navega hasta el atracadero de costa más cercano al objetivo y descarga allí.
+func _sail_ferry(state: GameState, ferry: SimEntity, target: SimEntity, commands: Array) -> void:
+	var ferry_cell := _entity_cell(state, ferry)
+	var dock := _shore_dock(state, _entity_cell(state, target), FERRY_TARGET_REACH)
+	if ferry_cell < 0 or dock < 0:
+		return
+	if ferry_cell == dock:
+		_order_unload(state, ferry, commands)
+		return
+	if ferry.has_path():
+		return
+	_order_ferry_move(state, ferry, dock, commands)
+
+
+func _order_ferry_move(state: GameState, ferry: SimEntity, cell: int, commands: Array) -> int:
+	var command := MoveToCommand.new()
+	command.entity_id = ferry.id
+	command.target_cell = cell
+	_new_command(command, state)
+	if not command.validate(state):
+		return 0
+	commands.append(command)
+	return 1
+
+
+## Descarga toda la carga. El objetivo se olvida solo si la orden es válida.
+func _order_unload(state: GameState, ferry: SimEntity, commands: Array) -> void:
+	var command := UnloadUnitCommand.new()
+	command.entity_id = ferry.id
+	command.target_id = 0
+	_new_command(command, state)
+	if command.validate(state):
+		commands.append(command)
+		_ferry_target_id = 0
+
+
+func _army_by_gap(state: GameState, origin_cell: int, army: Array) -> Array:
+	var keyed: Array = []
+	for entity: SimEntity in army:
+		keyed.append([_cell_gap(state, origin_cell, _entity_cell(state, entity)), entity.id, entity])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
+	)
+	var result: Array = []
+	for item: Array in keyed:
+		result.append(item[2])
+	return result
+
+
+## Distancia de Chebyshev entre dos celdas. Una celda inválida queda muy lejos.
+func _cell_gap(state: GameState, a: int, b: int) -> int:
+	if a < 0 or b < 0 or state.map == null:
+		return 100000
+	return maxi(
+		absi(state.map.cell_x(a) - state.map.cell_x(b)),
+		absi(state.map.cell_y(a) - state.map.cell_y(b))
+	)
+
+
+## Celda de tierra firme junto al transporte, la más cercana a la tropa.
+func _landing_cell(state: GameState, ferry_cell: int, unit_cell: int) -> int:
+	var map := state.map
+	var best := -1
+	var best_gap := 100000
+	var fx := map.cell_x(ferry_cell)
+	var fy := map.cell_y(ferry_cell)
+	for offset_y: int in range(-1, 2):
+		for offset_x: int in range(-1, 2):
+			if offset_x == 0 and offset_y == 0:
+				continue
+			var x := fx + offset_x
+			var y := fy + offset_y
+			if not map.in_bounds(x, y) or not map.is_walkable_xy(x, y):
+				continue
+			var cell := map.index(x, y)
+			var gap := _cell_gap(state, cell, unit_cell)
+			if gap < best_gap:
+				best_gap = gap
+				best = cell
+	return best
+
+
+## Agua con tierra firme pegada, lo más cerca posible de `origin_cell`. Un
+## transporte atracado ahí puede dejar a sus tropas en tierra.
+func _shore_dock(state: GameState, origin_cell: int, radius: int) -> int:
+	var map := state.map
+	if map == null or origin_cell < 0:
+		return -1
+	var origin_x := map.cell_x(origin_cell)
+	var origin_y := map.cell_y(origin_cell)
+	for ring: int in range(0, radius + 1):
+		for offset_y: int in range(-ring, ring + 1):
+			for offset_x: int in range(-ring, ring + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != ring:
+					continue
+				var x := origin_x + offset_x
+				var y := origin_y + offset_y
+				if not map.in_bounds(x, y) or not map.is_water_xy(x, y):
+					continue
+				if _walkable_neighbor(map, x, y) >= 0:
+					return map.index(x, y)
+	return -1
+
+
+## Primera celda de tierra firme pegada a (x, y), o -1.
+func _walkable_neighbor(map: MapDef, x: int, y: int) -> int:
+	for offset_y: int in range(-1, 2):
+		for offset_x: int in range(-1, 2):
+			if offset_x == 0 and offset_y == 0:
+				continue
+			var nx := x + offset_x
+			var ny := y + offset_y
+			if map.in_bounds(nx, ny) and map.is_walkable_xy(nx, ny):
+				return map.index(nx, ny)
 	return -1

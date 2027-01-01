@@ -181,6 +181,18 @@ Manila 10 y portaaviones 6.
 - Una unidad cargada no combate, no consume combustible y no cuenta como entidad en
   el mapa.
 
+### 10.1 IA y transporte (decisión)
+
+- La IA usa un transporte solo cuando su ejército tiene un objetivo rival que no
+  alcanza por tierra, pero sí tiene agua con costa a 12 celdas o menos.
+- Recoge tropas terrestres a 6 celdas o menos, sube las que están pegadas y navega
+  hasta el atracadero de costa más cercano al objetivo. Allí descarga.
+- Si no tiene transporte, encola el naval de transporte más barato que pueda
+  producir.
+- Mientras hay una misión, las tropas implicadas no atacan por su cuenta y no se
+  envían exploradores. La misión se aborta a los 2400 ticks.
+- Decisiones sin medir: el alcance de 12 celdas y el plazo de 2400 ticks.
+
 ## 11. Fuego (quemadura naval)
 
 - Una quemadura dura 100 ticks y hace daño cada 20 ticks (5 periodos).
@@ -190,9 +202,11 @@ Manila 10 y portaaviones 6.
 
 ## 12. Pendiente
 
-- **IA y transporte**: la IA no carga ni descarga transportes.
-- **Tecnologías y edificio único** del punto 8 (fuego griego refinado, drakares,
-  astillero vikingo).
+- **Tecnologías y edificio único** del punto 8: implementados en `game_data.gd` y
+  con prueba (fuego griego, fuego griego refinado, drakares, astillero vikingo con
+  entrenamiento más rápido). Siguen sin implementar: saqueo costero, fuego eterno,
+  repara buques (astillero y carena), comercio marítimo y los bonos genéricos de
+  civilización de docs/03 marcados como pendientes.
 - **Energía**: docs/02 dice que sin energía la industria se detiene. No se simula.
 - **Unidades terrestres «supuesto»**: 39 líneas del generador marcadas «supuesto»
   asignan edificio a unidades de tierra que docs/02 no nombra. Su revisión excede
