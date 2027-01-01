@@ -37,6 +37,7 @@ func apply(state: GameState) -> void:
 		var per_unit := state.modifiers_for(transport.owner_id).naval_gold_per_unit()
 		if owner != null and per_unit > 0:
 			owner.add_resource(&"gold", per_unit * steps.size())
+			owner.gold_from_naval += per_unit * steps.size()
 	for step: Array in steps:
 		state.disembark_entity(int(step[0]), int(step[1]))
 

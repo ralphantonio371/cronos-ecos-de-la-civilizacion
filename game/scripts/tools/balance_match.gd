@@ -28,7 +28,13 @@ const COLUMNS: Array[String] = [
 	"unidades_1", "unidades_2", "edificios_1", "edificios_2",
 	"bajas_1", "bajas_2", "recursos_1", "recursos_2",
 	"tecnologias_1", "tecnologias_2", "comida_1", "comida_2",
-	"madera_1", "madera_2", "oro_1", "oro_2", "hash",
+	"madera_1", "madera_2", "oro_1", "oro_2",
+	"rechazos_entrenar_1", "rechazos_entrenar_2",
+	"rechazos_construir_1", "rechazos_construir_2",
+	"rechazos_ataque_1", "rechazos_ataque_2",
+	"cargas_1", "cargas_2", "descargas_1", "descargas_2",
+	"saqueo_oro_1", "saqueo_oro_2", "naval_oro_1", "naval_oro_2",
+	"hash",
 ]
 
 
@@ -65,6 +71,8 @@ static func run(
 		brain.setup(player_id, difficulty)
 		brains[player_id] = brain
 	var stats := {1: _empty_stats(), 2: _empty_stats()}
+	# Órdenes que la IA emite y pasan la validación de la decisión, por tipo.
+	var issued := {1: {}, 2: {}}
 	var ended_at := 0
 	for tick: int in range(ticks):
 		for player_id: int in brains.keys():
@@ -74,6 +82,7 @@ static func run(
 			for command: GameCommand in brain.think(state):
 				if command.validate(state):
 					loop.command_queue.schedule(command, command.tick)
+					issued[player_id][command.type] = int(issued[player_id].get(command.type, 0)) + 1
 		loop.advance_ticks(1)
 		if tick % SAMPLE_TICKS == 0:
 			_sample(state, stats)
@@ -122,6 +131,20 @@ static func run(
 		&"madera_2": state.get_player(2).get_resource(&"wood"),
 		&"oro_1": state.get_player(1).get_resource(&"gold"),
 		&"oro_2": state.get_player(2).get_resource(&"gold"),
+		&"rechazos_entrenar_1": _rejected(loop, 1, GameCommand.Type.TRAIN_UNIT),
+		&"rechazos_entrenar_2": _rejected(loop, 2, GameCommand.Type.TRAIN_UNIT),
+		&"rechazos_construir_1": _rejected(loop, 1, GameCommand.Type.BUILD),
+		&"rechazos_construir_2": _rejected(loop, 2, GameCommand.Type.BUILD),
+		&"rechazos_ataque_1": _rejected(loop, 1, GameCommand.Type.ATTACK),
+		&"rechazos_ataque_2": _rejected(loop, 2, GameCommand.Type.ATTACK),
+		&"cargas_1": _count(issued, 1, GameCommand.Type.LOAD_UNIT),
+		&"cargas_2": _count(issued, 2, GameCommand.Type.LOAD_UNIT),
+		&"descargas_1": _count(issued, 1, GameCommand.Type.UNLOAD_UNIT),
+		&"descargas_2": _count(issued, 2, GameCommand.Type.UNLOAD_UNIT),
+		&"saqueo_oro_1": state.get_player(1).gold_from_loot,
+		&"saqueo_oro_2": state.get_player(2).gold_from_loot,
+		&"naval_oro_1": state.get_player(1).gold_from_naval,
+		&"naval_oro_2": state.get_player(2).gold_from_naval,
 		&"hash": state.last_hash,
 	}
 
@@ -135,11 +158,20 @@ static func to_row(result: Dictionary) -> String:
 	return ",".join(values)
 
 
+static func _rejected(loop: GameLoop, player_id: int, type: int) -> int:
+	return int(loop.rejected_by_player.get("%d:%d" % [player_id, type], 0))
+
+
+static func _count(issued: Dictionary, player_id: int, type: int) -> int:
+	return int(issued[player_id].get(type, 0))
+
+
 static func _empty_stats() -> Dictionary:
 	return {
-		&"first_attack": 0,
-		&"first_military": 0,
-		&"tick_era": 0,
+		# -1 significa «nunca»: el tick 0 también es un tick válido.
+		&"first_attack": -1,
+		&"first_military": -1,
+		&"tick_era": -1,
 		&"villagers": 0,
 		&"units": 0,
 		&"buildings": 0,
@@ -179,11 +211,11 @@ static func _sample(state: GameState, stats: Dictionary) -> void:
 					idle += 1
 			if entity.attack_target_id != 0:
 				attacking = true
-		if int(record[&"first_attack"]) == 0 and attacking:
+		if int(record[&"first_attack"]) < 0 and attacking:
 			record[&"first_attack"] = state.tick
-		if int(record[&"first_military"]) == 0 and military_building:
+		if int(record[&"first_military"]) < 0 and military_building:
 			record[&"first_military"] = state.tick
-		if player.era >= 2 and int(record[&"tick_era"]) == 0:
+		if player.era >= 2 and int(record[&"tick_era"]) < 0:
 			record[&"tick_era"] = state.tick
 		record[&"villagers"] = villagers
 		record[&"units"] = units

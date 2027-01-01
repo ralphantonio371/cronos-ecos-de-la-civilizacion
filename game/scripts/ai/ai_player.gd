@@ -103,6 +103,8 @@ var _ferry_ids: Dictionary = {}
 ## Edificio rival al que se dirige la misión de transporte en curso (0 = ninguna).
 var _ferry_target_id: int = 0
 var _ferry_started_tick: int = 0
+## Celdas que las construcciones de esta decisión ya ocupan (solo dura una decisión).
+var _decision_reserved: Dictionary = {}
 var scout_enabled: bool = true
 ## Tope de población que la IA intenta alcanzar construyendo casas. Cambia con la
 ## dificultad, pero no da ninguna ventaja: las casas se pagan como las de un
@@ -221,6 +223,7 @@ func think(state: GameState) -> Array:
 func decide(state: GameState) -> Array:
 	var commands: Array = []
 	_ferry_ids.clear()
+	_decision_reserved.clear()
 	var player := state.get_player(player_id)
 	if player == null or not player.alive:
 		return commands
@@ -241,6 +244,7 @@ func decide(state: GameState) -> Array:
 		_collect_training_orders(state, player, units, buildings, commands)
 		_collect_research_orders(state, player, commands)
 		_collect_ferry_orders(state, player, units, buildings, commands)
+	commands = _keep_affordable(state, player, commands)
 	for index: int in range(first_spend, commands.size()):
 		if _is_spending(commands[index]):
 			_last_spend_tick = state.tick
@@ -793,11 +797,60 @@ func _find_build_cell(state: GameState, origin: int, building_id: StringName, fo
 					continue
 				if candidate.x >= state.map.width or candidate.y >= state.map.height:
 					continue
+				var cells := _footprint_cells(state, candidate.x, candidate.y, footprint)
+				if _touches_reserved(cells):
+					continue
+				if _unit_near_footprint(state, candidate.x, candidate.y, footprint):
+					continue
 				probe.cell_x = candidate.x
 				probe.cell_y = candidate.y
 				if probe.validate(state):
+					for cell: int in cells:
+						_decision_reserved[cell] = true
 					return candidate
 	return Vector2i(-1, -1)
+
+
+## Celdas de una huella centrada en (x, y) que caen dentro del mapa.
+func _footprint_cells(state: GameState, x: int, y: int, footprint: int) -> Array:
+	var cells: Array = []
+	var half := footprint / 2
+	for offset_y: int in range(-half, footprint - half):
+		for offset_x: int in range(-half, footprint - half):
+			if state.map.in_bounds(x + offset_x, y + offset_y):
+				cells.append(state.map.index(x + offset_x, y + offset_y))
+	return cells
+
+
+## Una unidad a una celda de la huella puede entrar en ella antes de que la orden
+## se ejecute, y entonces la construcción se rechaza. Medido en el banco: la IA
+## proponía sitios libres que una unidad pisaba dos ticks después. Se exige un
+## margen de una celda.
+func _unit_near_footprint(state: GameState, x: int, y: int, footprint: int) -> bool:
+	var half := footprint / 2
+	var low_x := x - half - 1
+	var high_x := x + footprint - half
+	var low_y := y - half - 1
+	var high_y := y + footprint - half
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if entity.is_building or not entity.is_alive():
+			continue
+		var cell := state.map.cell_at_raw(entity.position.x.raw, entity.position.y.raw)
+		if cell < 0:
+			continue
+		var ux := state.map.cell_x(cell)
+		var uy := state.map.cell_y(cell)
+		if ux >= low_x and ux <= high_x and uy >= low_y and uy <= high_y:
+			return true
+	return false
+
+
+func _touches_reserved(cells: Array) -> bool:
+	for cell: int in cells:
+		if _decision_reserved.has(cell):
+			return true
+	return false
 
 
 ## Deja un margen sobre el coste: entre que se pide y se ejecuta pueden gastarse
@@ -1004,6 +1057,104 @@ func _is_spending(command: GameCommand) -> bool:
 	return command.type in [
 		GameCommand.Type.BUILD, GameCommand.Type.TRAIN_UNIT, GameCommand.Type.RESEARCH_TECH,
 	]
+
+
+## Las órdenes de gasto se ejecutan COMMAND_DELAY_TICKS después. Si varias se
+## emiten en la misma decisión, cada una se validó contra recursos que ya no
+## estarán. Esto descuenta lo comprometido por las anteriores de la misma decisión
+## (recursos, cola y población) y descarta la que ya no cabe. Medido: sin esto
+## los entrenamientos se rechazaban al ejecutarse cuando iban junto a una
+## construcción.
+func _keep_affordable(state: GameState, player: PlayerState, commands: Array) -> Array:
+	var committed: Dictionary = {}
+	var reserved_cells: Dictionary = {}
+	var kept: Array = []
+	for command: GameCommand in commands:
+		if not _is_budgeted(command):
+			kept.append(command)
+			continue
+		if not _fits_budget(state, player, command, committed):
+			continue
+		if command is BuildCommand and not _reserve_footprint(state, command as BuildCommand, reserved_cells):
+			continue
+		kept.append(command)
+	return kept
+
+
+## Reserva las celdas de la huella de una construcción. Falso si otra orden de la
+## misma decisión ya ocupa alguna: la validación del comando no ve esas órdenes
+## porque aún no se han ejecutado.
+func _reserve_footprint(state: GameState, build: BuildCommand, reserved: Dictionary) -> bool:
+	var building_def := GameData.building(build.building_id)
+	if building_def == null:
+		return false
+	var footprint := building_def.footprint
+	var half := footprint / 2
+	var cells: Array = []
+	for offset_y: int in range(-half, footprint - half):
+		for offset_x: int in range(-half, footprint - half):
+			var x := build.cell_x + offset_x
+			var y := build.cell_y + offset_y
+			if not state.map.in_bounds(x, y):
+				continue
+			var cell := state.map.index(x, y)
+			if reserved.has(cell):
+				return false
+			cells.append(cell)
+	for cell: int in cells:
+		reserved[cell] = true
+	return true
+
+
+func _is_budgeted(command: GameCommand) -> bool:
+	return command.type in [
+		GameCommand.Type.BUILD, GameCommand.Type.TRAIN_UNIT,
+		GameCommand.Type.RESEARCH_TECH, GameCommand.Type.ADVANCE_ERA,
+	]
+
+
+func _fits_budget(
+	state: GameState, player: PlayerState, command: GameCommand, committed: Dictionary
+) -> bool:
+	var cost := _spend_cost(state, player, command)
+	var population := 0
+	if command is TrainUnitCommand:
+		var unit_def := GameData.unit((command as TrainUnitCommand).unit_id)
+		population = unit_def.population_cost if unit_def != null else 0
+		var queued := int(committed.get(&"__cola", 0))
+		if player.production.size() + queued >= TrainUnitCommand.MAX_QUEUE:
+			return false
+	var pending_population := int(committed.get(&"__poblacion", 0))
+	if population > 0 and player.population_used + player.queued_population() + pending_population + population > player.population_capacity:
+		return false
+	for key: StringName in cost.keys():
+		if player.get_resource(key) - int(committed.get(key, 0)) < int(cost[key]):
+			return false
+	for key: StringName in cost.keys():
+		committed[key] = int(committed.get(key, 0)) + int(cost[key])
+	if command is TrainUnitCommand:
+		committed[&"__cola"] = int(committed.get(&"__cola", 0)) + 1
+		committed[&"__poblacion"] = pending_population + population
+	return true
+
+
+## Coste que la orden pagará al ejecutarse. Vacío si no gasta recursos.
+func _spend_cost(state: GameState, player: PlayerState, command: GameCommand) -> Dictionary:
+	if command is BuildCommand:
+		var building_def := GameData.building((command as BuildCommand).building_id)
+		return building_def.cost if building_def != null else {}
+	if command is TrainUnitCommand:
+		var unit_def := GameData.unit((command as TrainUnitCommand).unit_id)
+		if unit_def == null:
+			return {}
+		return state.modifiers_for(player_id).adjusted_unit_cost(unit_def.cost, unit_def.category)
+	if command is ResearchTechCommand:
+		var tech_def := GameData.tech((command as ResearchTechCommand).tech_id)
+		return tech_def.cost if tech_def != null else {}
+	if command is AdvanceEraCommand:
+		var era_def := GameData.era(player.era)
+		return era_def.advance_cost if era_def != null else {}
+	return {}
 
 
 func _collect_era_order(

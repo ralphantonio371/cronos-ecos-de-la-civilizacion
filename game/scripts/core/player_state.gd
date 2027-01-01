@@ -17,6 +17,9 @@ var display_name: String = ""
 var era: int = 1
 var alive: bool = true
 var resources: Dictionary = {}
+## Oro ganado por saqueo costero y por comercio marítimo (medición, no se guarda).
+var gold_from_loot: int = 0
+var gold_from_naval: int = 0
 var population_used: int = 0
 var population_capacity: int = 0
 

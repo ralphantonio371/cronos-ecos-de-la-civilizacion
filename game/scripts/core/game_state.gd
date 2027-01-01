@@ -129,6 +129,7 @@ func _coastal_loot(building: SimEntity, killer_owner: int) -> void:
 	var looter := get_player(killer_owner)
 	if looter != null:
 		looter.add_resource(&"gold", gold)
+		looter.gold_from_loot += gold
 
 
 func despawn_entity(entity_id: int) -> void:

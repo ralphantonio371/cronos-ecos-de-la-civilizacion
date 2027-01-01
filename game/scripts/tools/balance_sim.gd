@@ -65,7 +65,7 @@ func _init() -> void:
 	var started_match := 0
 	for index: int in range(_matches):
 		var seed_value := _base_seed + index * 7919
-		var civs := _pairing(index)
+		var civs := _pairing(seed_value)
 		started_match = Time.get_ticks_msec()
 		var result := BalanceMatch.run(
 			seed_value, civs[0], civs[1], _difficulty, _map_size, _ticks
@@ -94,14 +94,15 @@ func _init() -> void:
 	quit(0)
 
 
-## Cada partida enfrenta una pareja distinta de civilizaciones, rotando para que
-## todas aparezcan antes de repetir.
-func _pairing(index: int) -> Array:
+## La pareja sale de la semilla de la partida, no de su posición dentro del lote.
+## Antes se usaba el índice (0 a partidas-1) y con 8 partidas por semilla solo
+## aparecían las nueve primeras civilizaciones de la lista: las navales nunca
+## entraban en el banco. Ahora cada semilla reparte la pareja de forma distinta.
+func _pairing(seed_value: int) -> Array:
 	var size := _civs.size()
 	if size < 2:
 		return [CIVS[0], CIVS[1]]
-	var first := index % size
-	var second := (index + 1 + index / size) % size
-	if second == first:
-		second = (second + 1) % size
+	var first := posmod(seed_value, size)
+	var offset := 1 + posmod(seed_value / size, size - 1)
+	var second := (first + offset) % size
 	return [_civs[first], _civs[second]]
