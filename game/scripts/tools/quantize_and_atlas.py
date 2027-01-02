@@ -167,13 +167,30 @@ def main() -> None:
         metavar="ANIM=FPS",
         help="Ritmo de una animacion en fotogramas por segundo; repetible",
     )
+    parser.add_argument(
+        "--fps-archivo",
+        type=Path,
+        default=None,
+        help="JSON con el ritmo por animacion (por defecto, <entrada>/fps.json si existe)",
+    )
     args = parser.parse_args()
 
     datos = cargar_fotogramas(args.entrada)
     if not datos:
         raise SystemExit(f"No se encontraron fotogramas con el patron esperado en {args.entrada}")
 
-    ritmo_por_anim = ritmos(args.fps)
+    ruta_fps = args.fps_archivo if args.fps_archivo is not None else args.entrada / "fps.json"
+    ritmo_por_anim: dict[str, float] = {}
+    if ruta_fps.is_file():
+        manifiesto = json.loads(ruta_fps.read_text(encoding="utf-8"))
+        if not isinstance(manifiesto, dict):
+            raise SystemExit(f"{ruta_fps} debe contener un objeto con animacion -> fps")
+        for anim, valor in manifiesto.items():
+            fps = float(valor)
+            if fps <= 0:
+                raise SystemExit(f"fps de {anim} en {ruta_fps} tiene que ser mayor que cero")
+            ritmo_por_anim[str(anim)] = fps
+    ritmo_por_anim.update(ritmos(args.fps))
     desconocidas = sorted(set(ritmo_por_anim) - set(datos))
     if desconocidas:
         raise SystemExit(f"Hay --fps para animaciones que no existen: {', '.join(desconocidas)}")
