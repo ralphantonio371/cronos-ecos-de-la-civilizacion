@@ -178,3 +178,15 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
   decidir la partida: 1 victoria, 3 tablas por bajas y 12 tablas por tiempo. En mapas generados el
   resultado no cambia (8 de 8 victorias, mismas duraciones). El siguiente problema es el ataque tras
   el desembarco, no la exploración.
+- **El desembarco funciona: los barcos zarpan solo con una ruta de agua real y no se quedan esperando.**
+  Con la exploración corregida, la IA localizaba al rival pero casi nunca combatía. Cuatro causas
+  juntas: (a) el modo islas dejaba lagos del generador sin conexión con el canal; un puerto levantado
+  junto a uno producía barcos que no podían cruzar, así que ahora el agua que no llega al canal se
+  convierte en tierra en ese mapa de prueba; (b) el muelle de atraque podía ser una costa aislada (la
+  esquina del mapa), y el barco viajaba con la carga dentro sin moverse, así que el muelle exige ruta de
+  agua y, si no hay, la carga baja donde está; (c) la espera de embarque no tenía límite: tras 600
+  ticks sin subir nadie el barco zarpa con lo que lleve o suelta el objetivo; (d) el muelle se busca en
+  radio 12, no 3, para que el barco se acerque a sus tropas. Medido en islas (semillas 920001 y 920002,
+  16 partidas): hay combate real (10 tablas por bajas frente a 0 antes), 271 cargas y 72 descargas, y
+  una victoria. Mapas generados sin cambio (8 de 8 victorias, mismas duraciones). El siguiente problema
+  es que los dos ejércitos se destruyen entre sí y no queda tropa para rematar el centro urbano.

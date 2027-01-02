@@ -1472,6 +1472,10 @@ const FERRY_DOCK_SEARCH: int = 3
 const FERRY_TARGET_CHECKS: int = 4
 ## Si una misión no termina en este plazo se aborta y el ejército vuelve a atacar.
 const FERRY_TIMEOUT_TICKS: int = 2400
+## Tiempo máximo esperando a que suban tropas. Pasado, el barco zarpa con lo que
+## lleve; sin carga, suelta el objetivo y libera a las tropas. Antes la espera no
+## tenía límite y el barco y sus tropas quedaban parados para siempre.
+const FERRY_GATHER_TIMEOUT_TICKS: int = 600
 ## Celdas de agua que se prueban por decisión al explorar por mar.
 const FERRY_SCOUT_CHECKS: int = 60
 
@@ -1493,6 +1497,12 @@ func _collect_ferry_orders(
 		_ferry_target_id = 0
 	var cargo := state.cargo_count(ferry.id)
 	var target := _valid_ferry_target(state)
+	if target != null and cargo == 0 and state.tick - _ferry_started_tick > FERRY_GATHER_TIMEOUT_TICKS:
+		# Nadie ha subido en todo este tiempo: se olvida el objetivo y las tropas
+		# vuelven a atacar por tierra.
+		_ferry_target_id = 0
+		return
+	var waited := target != null and state.tick - _ferry_started_tick > FERRY_GATHER_TIMEOUT_TICKS
 	if target == null:
 		if cargo > 0:
 			# El objetivo cayó con tropas dentro: se bajan donde se pueda.
@@ -1516,7 +1526,7 @@ func _collect_ferry_orders(
 	if int(gather["issued"]) > 0:
 		# Las órdenes tardan unos ticks en ejecutarse: no se navega hasta verlas.
 		return
-	if int(gather["walking"]) > 0 and cargo < capacity:
+	if int(gather["walking"]) > 0 and cargo < capacity and not waited:
 		return
 	if cargo == 0:
 		_ferry_target_id = 0
@@ -1578,10 +1588,8 @@ func _order_sea_scout(state: GameState, ship: SimEntity, commands: Array) -> voi
 	if count <= 0:
 		return
 	var start := (state.tick * 37 + player_id * 101 + ship.id) % count
-	var from := state.map.cell_at_raw(ship.position.x.raw, ship.position.y.raw)
-	if from < 0 or state.pathfinder == null:
+	if state.pathfinder == null:
 		return
-	var passable := state.map.passable_mask(ship.domain)
 	var checks := 0
 	for step: int in range(count):
 		var cell := (start + step) % count
@@ -1595,7 +1603,7 @@ func _order_sea_scout(state: GameState, ship: SimEntity, commands: Array) -> voi
 		# MoveToCommand solo valida la celda destino. Un lago aislado o otra masa de
 		# agua pasaba la validación y el barco se quedaba parado para siempre: se
 		# exige una ruta real desde el barco.
-		if state.pathfinder.find_path(from, cell, Pathfinder.DEFAULT_MAX_EXPANSIONS, passable).is_empty():
+		if not _has_water_route(state, ship, cell):
 			continue
 		var move := MoveToCommand.new()
 		move.entity_id = ship.id
@@ -1715,7 +1723,7 @@ func _gather_for_ferry(
 	if int(result["issued"]) == 0 and int(result["walking"]) == 0 and not ferry.has_path():
 		# Nadie puede subir desde aquí: la nave se acerca a la costa de la tropa
 		# más próxima.
-		var dock := _shore_dock(state, _entity_cell(state, ordered[0]), FERRY_DOCK_SEARCH)
+		var dock := _reachable_shore_dock(state, ferry, _entity_cell(state, ordered[0]), FERRY_TARGET_REACH)
 		if dock >= 0 and dock != ferry_cell:
 			result["issued"] = int(result["issued"]) + _order_ferry_move(state, ferry, dock, commands)
 	return result
@@ -1724,18 +1732,36 @@ func _gather_for_ferry(
 ## Navega hasta el atracadero de costa más cercano al objetivo y descarga allí.
 func _sail_ferry(state: GameState, ferry: SimEntity, target: SimEntity, commands: Array) -> void:
 	var ferry_cell := _entity_cell(state, ferry)
-	var dock := _shore_dock(state, _entity_cell(state, target), FERRY_TARGET_REACH)
+	var dock := _reachable_shore_dock(state, ferry, _entity_cell(state, target), FERRY_TARGET_REACH)
 	if ferry_cell < 0 or dock < 0:
+		# Sin atracadero alcanzable, la carga baja donde está.
+		if ferry_cell >= 0 and state.cargo_count(ferry.id) > 0:
+			_order_unload(state, ferry, commands)
 		return
 	if ferry_cell == dock:
 		_order_unload(state, ferry, commands)
 		return
 	if ferry.has_path():
 		return
-	_order_ferry_move(state, ferry, dock, commands)
+	if _order_ferry_move(state, ferry, dock, commands) == 0:
+		# Ningún muelle alcanzable por agua: las tropas bajan donde estén en vez de
+		# viajar con la carga dentro para siempre.
+		_order_unload(state, ferry, commands)
+
+
+## Verdadero si el barco puede llegar navegando a `cell`. MoveToCommand solo valida
+## el destino; sin esta comprobación una celda aislada deja al barco parado.
+func _has_water_route(state: GameState, ship: SimEntity, cell: int) -> bool:
+	var from := _entity_cell(state, ship)
+	if from < 0 or cell < 0 or state.pathfinder == null:
+		return false
+	var passable := state.map.passable_mask(ship.domain)
+	return not state.pathfinder.find_path(from, cell, Pathfinder.DEFAULT_MAX_EXPANSIONS, passable).is_empty()
 
 
 func _order_ferry_move(state: GameState, ferry: SimEntity, cell: int, commands: Array) -> int:
+	if not _has_water_route(state, ferry, cell):
+		return 0
 	var command := MoveToCommand.new()
 	command.entity_id = ferry.id
 	command.target_cell = cell
@@ -1821,6 +1847,35 @@ func _shore_dock(state: GameState, origin_cell: int, radius: int) -> int:
 				if not map.in_bounds(x, y) or not map.is_water_xy(x, y):
 					continue
 				if _walkable_neighbor(map, x, y) >= 0:
+					return map.index(x, y)
+	return -1
+
+
+## Como _shore_dock, pero solo acepta un atracadero al que el barco llegue
+## navegando. Sin esta comprobación la búsqueda devolvía costas aisladas (por
+## ejemplo la esquina del mapa) y el barco quedaba parado con la carga dentro.
+func _reachable_shore_dock(state: GameState, ship: SimEntity, origin_cell: int, radius: int) -> int:
+	var map := state.map
+	if map == null or origin_cell < 0:
+		return -1
+	var checks := 0
+	var origin_x := map.cell_x(origin_cell)
+	var origin_y := map.cell_y(origin_cell)
+	for ring: int in range(0, radius + 1):
+		for offset_y: int in range(-ring, ring + 1):
+			for offset_x: int in range(-ring, ring + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != ring:
+					continue
+				var x := origin_x + offset_x
+				var y := origin_y + offset_y
+				if not map.in_bounds(x, y) or not map.is_water_xy(x, y):
+					continue
+				if _walkable_neighbor(map, x, y) < 0:
+					continue
+				checks += 1
+				if checks > FERRY_TARGET_CHECKS * 3:
+					return -1
+				if _has_water_route(state, ship, map.index(x, y)):
 					return map.index(x, y)
 	return -1
 

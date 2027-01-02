@@ -56,8 +56,39 @@ static func island_map(map_size: int, seed_value: int) -> MapDef:
 	for y: int in range(map_size):
 		for x: int in range(first, last + 1):
 			map.set_cell(x, y, MapDef.Terrain.AGUA, false)
+	_drop_isolated_water(map, first)
 	map.recompute_checksum()
 	return map
+
+
+## Convierte en tierra el agua que no llega al canal. Los lagos del generador
+## son agua aislada: un puerto levantado junto a uno produce barcos que nunca
+## pueden cruzar al otro lado, así que en el modo islas solo queda agua navegable.
+static func _drop_isolated_water(map: MapDef, channel_x: int) -> void:
+	var start := map.index(channel_x, 0)
+	var reached := PackedByteArray()
+	reached.resize(map.cell_count())
+	reached.fill(0)
+	reached[start] = 1
+	var stack := PackedInt32Array([start])
+	while not stack.is_empty():
+		var current: int = stack[stack.size() - 1]
+		stack.remove_at(stack.size() - 1)
+		var cx := map.cell_x(current)
+		var cy := map.cell_y(current)
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nx := cx + d.x
+			var ny := cy + d.y
+			if not map.in_bounds(nx, ny) or not map.is_water_xy(nx, ny):
+				continue
+			var neighbor := map.index(nx, ny)
+			if reached[neighbor] == 0:
+				reached[neighbor] = 1
+				stack.append(neighbor)
+	for y: int in range(map.height):
+		for x: int in range(map.width):
+			if map.is_water_xy(x, y) and reached[map.index(x, y)] == 0:
+				map.set_cell(x, y, MapDef.Terrain.HIERBA, true)
 
 
 static func run(
