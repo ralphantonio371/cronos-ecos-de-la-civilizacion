@@ -223,3 +223,23 @@ Manila 10 y portaaviones 6.
   este documento.
 - **Valores a confirmar**: naval contra naval (punto 5), valores de edificios
   únicos (punto 7) y capacidad y consumo de combustible (punto 9).
+
+### 12.2 Estado de calibración de los valores (revisión de la sesión de fase 13)
+
+Lo que está medido y lo que sigue sin confirmar. «Medido» significa que hay un
+banco o una prueba que lo ejercita; no significa que el valor sea el definitivo.
+
+| Valor | Dónde | Estado |
+|---|---|---|
+| Naval contra naval = 1,0 | punto 5 | Sin confirmar. Se ejercita en el banco de islas. |
+| Vida, tiempo de obra, costo y defensa de edificios únicos | punto 7 | Fórmula fija, `PROVISIONAL` en el catálogo. Sin calibrar. |
+| Oro y piedra neutrales de base (600 y 800, ×2 por base) | `MatchBuilder.NEUTRAL_PER_BASE` | Provisional. No calibrado en partidas. |
+| Oro y piedra neutrales del centro (600 y 800, ×2) | `MatchBuilder.NEUTRAL_CENTER` | Provisional. No calibrado en partidas. |
+| Oro y piedra neutrales en partida local (200 y 300) | `LocalMatchBuilder` | Provisional. |
+| Saqueo costero (20 de oro) y comercio marítimo (10 de oro por desembarco) | punto 12.1 | Cifras propuestas, sin medir. |
+| Capacidad y consumo de combustible | punto 9 | Sin confirmar. |
+| Reparto de recursos por paquetes (`RESOURCE_PLAN`) | `ResourceLayout` | Revisado contra el AoE II en la fase de distribución. Las cifras del reparto son del diseño, no de un banco. |
+
+Pendiente de medir en bancos de islas: el reparto de aldeanos ociosos en la fase
+tardía (ver `docs/decisiones.md`, entradas de la salida de producción y de los
+nodos), que no está resuelto en todas las semillas.
