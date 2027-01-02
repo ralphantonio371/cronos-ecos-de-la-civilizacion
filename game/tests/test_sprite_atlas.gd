@@ -16,6 +16,7 @@ static func run(t: TestContext) -> void:
 	_test_biblioteca(t)
 	_test_clave_unidad(t)
 	_test_auditoria_atlas(t)
+	_test_animaciones_reales(t)
 
 
 static func _test_rumbos(t: TestContext) -> void:
@@ -373,6 +374,60 @@ static func _imagen_auditoria(desplazamiento: int = 0, recorte_pies: int = 0) ->
 			for x: int in range(10 + turno, 25 + turno):
 				imagen.set_pixel(base + x, y, Color.WHITE)
 	return imagen
+
+
+static func _test_animaciones_reales(t: TestContext) -> void:
+	t.begin("Sprites: animaciones reales y ritmo del horneado")
+	const Baker := preload("res://scripts/tools/bake_sprites.gd")
+	var horneador := FileAccess.get_file_as_string("res://scripts/tools/bake_sprites.gd")
+	for token: String in ["--animacion", "fps.json", "rig_body", "pose_body", "_asentar_suelo"]:
+		t.ok(horneador.contains(token), "el horneador integra %s" % token)
+	var empaquetador := FileAccess.get_file_as_string("res://scripts/tools/quantize_and_atlas.py")
+	t.ok(empaquetador.contains("--fps-archivo") and empaquetador.contains("fps.json"),
+		"el empaquetador lee el ritmo horneado")
+
+	var duraciones := {
+		&"idle": 0.750,
+		&"walk": 0.600,
+		&"attack": 1.500,
+		&"death": 1.200,
+	}
+	for anim: StringName in duraciones.keys():
+		var fps := float(Baker.FPS_POR_ANIMACION[anim])
+		var fotogramas := int(Baker.FOTOGRAMAS_POR_ANIMACION[anim])
+		var duracion := float(fotogramas) / fps
+		t.ok(absf(duracion - float(duraciones[anim])) < 0.001,
+			"%s dura %.3f s, igual que la simulación" % [anim, duracion])
+		var datos := {
+			"animaciones": {anim: {"fps": fps, "rumbos": {"0": []}}},
+			"rumbos": [0],
+			"rects": {},
+		}
+		for i: int in fotogramas:
+			var clave := "%s_%03d" % [anim, i]
+			datos["animaciones"][anim]["rumbos"]["0"].append(clave)
+			datos["rects"][clave] = {"x": 0, "y": 0, "w": 8, "h": 8}
+		var textura := ImageTexture.create_from_image(_imagen_auditoria())
+		var resultado := AtlasAudit.auditar(SpriteAtlas.desde_datos(textura, datos), {
+			&"rumbos_esperados": 1,
+			&"duraciones": duraciones,
+			&"exigir_fps": true,
+			&"exigir_estabilidad": false,
+		})
+		t.ok(resultado["ok"], "la auditoría aprueba el ritmo de %s" % anim)
+
+	var medio := UnitAnimation.rig_pose(3, 3, true)
+	t.ok(absf(float(medio[&"leg_left"]) + float(medio[&"leg_right"])) < 0.0001,
+		"las piernas van en contrafase al caminar")
+	t.ok(float(medio[&"arm_left"]) * float(medio[&"leg_left"]) < 0.0,
+		"el brazo izquierdo contradice a la pierna izquierda")
+	var opuesto := UnitAnimation.rig_pose(3, 9, true)
+	t.ok(float(opuesto[&"leg_left"]) * float(medio[&"leg_left"]) < 0.0,
+		"la zancada invierte las piernas a mitad del ciclo")
+	var cuerpo := UnitAnimation.pose_body(&"infanteria", 3, 3, true)
+	var piezas: Dictionary = cuerpo.get(&"parts", {})
+	for nombre: StringName in [&"leg_left", &"leg_right", &"arm_left", &"arm_right"]:
+		t.ok(piezas.has(nombre), "el cuerpo articulado mueve %s" % nombre)
 
 
 static func _mascara_auditoria() -> Image:
