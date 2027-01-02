@@ -166,3 +166,15 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
   920002, 16 partidas): antes no había ninguna carga ni descarga; ahora hay 594 cargas, 253 descargas
   y 2.630 de oro naval. Las partidas siguen cerrándose poco: 1 victoria, 2 tablas por bajas y 13 tablas
   por tiempo, así que el siguiente paso es de ataque y no de transporte.
+- **Los barcos exploran por mar aunque haya enemigos a la vista, y solo por celdas con ruta real.**
+  Tres fallos impedían que la IA encontrara al rival en islas. El bucle de exploración se cortaba
+  cuando una unidad de tierra no tenía celda alcanzable, antes de llegar a los barcos. Con un enemigo
+  visible a través del canal se dejaba de explorar por completo. Y la orden de exploración solo
+  validaba la celda destino: un lago aislado o una masa de agua sin conexión pasaba la validación y el
+  barco se quedaba parado para siempre. Ahora los barcos se procesan primero, la vista enemiga solo
+  frena a las tropas de tierra, y cada destino exige una ruta de navegación. Medido en islas
+  (semillas 920001 y 920002, 16 partidas): la IA de ambos bandos explora (por ejemplo de 286 a 511
+  celdas de agua) y localiza el centro rival; hay 542 cargas y 256 descargas. Los combates siguen sin
+  decidir la partida: 1 victoria, 3 tablas por bajas y 12 tablas por tiempo. En mapas generados el
+  resultado no cambia (8 de 8 victorias, mismas duraciones). El siguiente problema es el ataque tras
+  el desembarco, no la exploración.

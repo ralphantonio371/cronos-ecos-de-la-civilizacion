@@ -1370,36 +1370,40 @@ func _collect_attack_orders(state: GameState, units: Array, commands: Array) -> 
 func _collect_scout_orders(state: GameState, units: Array, commands: Array) -> void:
 	if not scout_enabled:
 		return
-	# Mientras hay tropas embarcando, explorar las alejaría del transporte.
-	if not _ferry_ids.is_empty():
-		return
-	if _has_visible_enemy(state):
-		return
+	# Con un enemigo a la vista las tropas de tierra esperan, pero los barcos
+	# siguen explorando: en islas el rival se ve a través del canal y, antes, eso
+	# dejaba a todos los barcos parados.
+	var enemy_visible := _has_visible_enemy(state)
 	# Con ejército listo se explora en grupo: un explorador por decisión dejaba al
 	# resto esperando en casa y el ataque no llegaba a encontrar al rival.
 	var max_orders := MAX_SCOUT_ORDERS
 	if _count_role(state, units, false) >= attack_threshold:
 		max_orders = MAX_SCOUT_ORDERS_READY
 	var orders := 0
+	# Primero los barcos: las unidades de tierra casi nunca encuentran celdas
+	# sin explorar alcanzables a pie, y antes el bucle de tierra cortaba aquí y
+	# los barcos ociosos nunca recibían orden (medido: siempre en la misma celda).
 	for entity: SimEntity in units:
 		if orders >= max_orders:
-			return
-		if entity.task != SimEntity.Task.IDLE:
+			break
+		if entity.domain != Domains.NAVAL or entity.task != SimEntity.Task.IDLE:
 			continue
-		if entity.domain == Domains.NAVAL:
-			# Un barco ocioso explora por mar: las unidades de tierra no llegan al
-			# otro lado del agua.
-			if not _ferry_ids.has(entity.id):
-				var before := commands.size()
-				_order_sea_scout(state, entity, commands)
-				if commands.size() > before:
-					orders += 1
+		if _ferry_ids.has(entity.id):
 			continue
-		if entity.attack <= 0:
+		var before := commands.size()
+		_order_sea_scout(state, entity, commands)
+		if commands.size() > before:
+			orders += 1
+	for entity: SimEntity in units:
+		if orders >= max_orders:
+			break
+		if enemy_visible or not _ferry_ids.is_empty():
+			break
+		if entity.task != SimEntity.Task.IDLE or entity.domain == Domains.NAVAL or entity.attack <= 0:
 			continue
 		var cell := _nearest_unexplored_cell(state)
 		if cell < 0:
-			return
+			break
 		var command := MoveToCommand.new()
 		command.entity_id = entity.id
 		command.target_cell = cell
@@ -1574,6 +1578,10 @@ func _order_sea_scout(state: GameState, ship: SimEntity, commands: Array) -> voi
 	if count <= 0:
 		return
 	var start := (state.tick * 37 + player_id * 101 + ship.id) % count
+	var from := state.map.cell_at_raw(ship.position.x.raw, ship.position.y.raw)
+	if from < 0 or state.pathfinder == null:
+		return
+	var passable := state.map.passable_mask(ship.domain)
 	var checks := 0
 	for step: int in range(count):
 		var cell := (start + step) % count
@@ -1584,6 +1592,11 @@ func _order_sea_scout(state: GameState, ship: SimEntity, commands: Array) -> voi
 		checks += 1
 		if checks > FERRY_SCOUT_CHECKS:
 			return
+		# MoveToCommand solo valida la celda destino. Un lago aislado o otra masa de
+		# agua pasaba la validación y el barco se quedaba parado para siempre: se
+		# exige una ruta real desde el barco.
+		if state.pathfinder.find_path(from, cell, Pathfinder.DEFAULT_MAX_EXPANSIONS, passable).is_empty():
+			continue
 		var move := MoveToCommand.new()
 		move.entity_id = ship.id
 		move.target_cell = cell
