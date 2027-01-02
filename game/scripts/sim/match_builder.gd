@@ -85,8 +85,10 @@ static func build_on(config: MatchConfig, custom_map: MapDef) -> Dictionary:
 		var start_cell := _start_cell(map, index, total)
 		origins.append(start_cell)
 		_spawn_company(state, map, player_id, start_cell)
+	# Componentes medidos con las bases ya levantadas: sus huellas son las que
+	# dejan o cortan el paso de los aldeanos.
 	ResourceLayout.spawn_layout(
-		state, map, origins, RESOURCE_PLAN, NEUTRAL_PER_BASE, NEUTRAL_CENTER
+		state, map, ResourceLayout.component_labels(map), origins, RESOURCE_PLAN, NEUTRAL_PER_BASE, NEUTRAL_CENTER
 	)
 	return {&"state": state, &"map": map}
 

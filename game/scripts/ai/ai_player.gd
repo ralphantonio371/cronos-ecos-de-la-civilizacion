@@ -118,6 +118,11 @@ var _last_decision_tick: int = -1
 var _last_research_tick: int = -100000
 var _sequence: int = 0
 var _node_reach_checks: int = 0
+## Nodos sin ruta de acercamiento: tick en que fallaron. Sin esto, el nodo más
+## cercano (que no tenía ruta) se reintentaba en cada decisión y los aldeanos
+## quedaban ociosos para siempre: medido, la comida de una base quedó sin recolectar.
+var _unreachable_nodes: Dictionary = {}
+const NODE_BLACKLIST_TICKS: int = 600
 ## Último tick en que esta IA emitió gasto (construir, entrenar, investigar) y
 ## último en que emitió una orden de era. Sirven para no dejar la era sin pagar.
 var _last_spend_tick: int = -100000
@@ -377,15 +382,28 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 ## Verdadero si el aldeano tiene ruta hasta el nodo, con el mismo radio que usa
 ## el sistema de recolección para acercarse.
 func _can_reach_node(state: GameState, entity: SimEntity, node: SimEntity) -> bool:
+	if _node_blocked(state, node):
+		return false
 	# Tope por decisión: cada comprobación es una búsqueda de ruta, y un aldeano
 	# encerrado se comprobaba en cada decisión (medido: partidas de 5 veces más
-	# tiempo). Lo que no se comprueba espera a la siguiente decisión.
+	# tiempo). Lo que no se comprueba espera a la siguiente decisión, y no se
+	# marca como inalcanzable porque no se llegó a probar.
 	if _node_reach_checks >= MAX_NODE_REACH_CHECKS:
 		return false
 	_node_reach_checks += 1
-	return not PathHelper.approach_route(
+	var reachable := not PathHelper.approach_route(
 		state, entity, node, GatherSystem.ADJACENT_RAW, 3
 	).is_empty()
+	if not reachable:
+		_unreachable_nodes[node.id] = state.tick
+	return reachable
+
+
+## Verdadero mientras el nodo esté marcado como inalcanzable hace poco.
+func _node_blocked(state: GameState, node: SimEntity) -> bool:
+	if not _unreachable_nodes.has(node.id):
+		return false
+	return state.tick - int(_unreachable_nodes[node.id]) < NODE_BLACKLIST_TICKS
 
 
 ## Elige el recurso que más falta para el reparto deseado, en unidades de tanto
@@ -501,6 +519,8 @@ func _best_resource(
 			continue
 		if not unit_def.gather_kinds.has(node.resource_kind):
 			continue
+		if _node_blocked(state, node):
+			continue
 		var cell := _entity_cell(state, node)
 		if cell < 0 or not state.is_explored_by(player_id, cell):
 			continue
@@ -521,6 +541,8 @@ func _best_resource(
 		if not node.is_alive() or node.resource_kind == &"" or node.resource_amount <= 0:
 			continue
 		if not unit_def.gather_kinds.has(node.resource_kind):
+			continue
+		if _node_blocked(state, node):
 			continue
 		var is_fuel := node.resource_kind == &"coal" or node.resource_kind == &"oil"
 		if is_fuel and int(plan.get(node.resource_kind, 0)) <= 0:

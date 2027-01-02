@@ -39,17 +39,20 @@ const DIRECTIONS := [
 static func spawn_layout(
 	state: GameState,
 	map: MapDef,
+	labels: PackedInt32Array,
 	origins: PackedInt32Array,
 	package_plan: Array,
 	neutral_per_base: Array,
 	neutral_center: Array
 ) -> void:
-	var open := open_cells(map)
 	var occupied := PackedByteArray()
 	occupied.resize(map.cell_count())
 	occupied.fill(0)
 	var placed := PackedInt32Array()
 	for origin: int in origins:
+		# Cada base solo recibe recursos dentro de su propio componente de tierra:
+		# un paquete en una zona separada por terreno no lo puede recolectar nadie.
+		var open := _mask_for(labels, _home_label(map, labels, origin))
 		var clumps := _clumps(package_plan)
 		for index: int in range(clumps.size()):
 			var direction: Vector2i = DIRECTIONS[index % DIRECTIONS.size()]
@@ -58,33 +61,33 @@ static func spawn_layout(
 			var cells := _clump_cells(map, open, occupied, origin, direction, radius, clump[&"amounts"].size())
 			for position: int in range(cells.size()):
 				_place(state, map, occupied, placed, cells[position], clump[&"kind"], clump[&"amounts"][position])
+	var global_open := _mask_for(labels, -2)
 	for entry: Dictionary in neutral_per_base:
 		for origin: int in origins:
-			var cell := _neutral_cell(map, open, occupied, placed, origins, origin, entry[&"kind"])
+			var home_open := _mask_for(labels, _home_label(map, labels, origin))
+			var cell := _neutral_cell(map, home_open, occupied, placed, origins, origin, entry[&"kind"])
 			if cell >= 0:
 				_place(state, map, occupied, placed, cell, entry[&"kind"], int(entry[&"amount"]))
 	for entry: Dictionary in neutral_center:
-		var cell := _center_cell(map, open, occupied, placed, origins, entry[&"kind"])
+		var cell := _center_cell(map, global_open, occupied, placed, origins, entry[&"kind"])
 		if cell >= 0:
 			_place(state, map, occupied, placed, cell, entry[&"kind"], int(entry[&"amount"]))
 
 
-## Celdas transitables que pertenecen a un componente de al menos 40 celdas.
-## Los huecos que dejan los edificios al bloquear su huella quedan fuera.
-static func open_cells(map: MapDef) -> PackedByteArray:
-	var mask := PackedByteArray()
-	mask.resize(map.cell_count())
-	mask.fill(0)
-	var visited := PackedByteArray()
-	visited.resize(map.cell_count())
-	visited.fill(0)
+## Componente de tierra de cada celda transitable (-1 fuera de tierra o en
+## componentes de menos de 40 celdas: huecos de edificios, no zonas de juego).
+static func component_labels(map: MapDef) -> PackedInt32Array:
+	var labels := PackedInt32Array()
+	labels.resize(map.cell_count())
+	labels.fill(-1)
+	var next_label := 0
 	for y: int in range(map.height):
 		for x: int in range(map.width):
 			var start := map.index(x, y)
-			if visited[start] == 1 or not map.is_walkable_xy(x, y):
+			if labels[start] != -1 or not map.is_walkable_xy(x, y):
 				continue
 			var component := PackedInt32Array([start])
-			visited[start] = 1
+			labels[start] = -3
 			var cursor := 0
 			while cursor < component.size():
 				var current := component[cursor]
@@ -97,13 +100,57 @@ static func open_cells(map: MapDef) -> PackedByteArray:
 					if not map.is_walkable_xy(nx, ny):
 						continue
 					var neighbor := map.index(nx, ny)
-					if visited[neighbor] == 1:
+					if labels[neighbor] != -1:
 						continue
-					visited[neighbor] = 1
+					labels[neighbor] = -3
 					component.append(neighbor)
 			if component.size() >= 40:
 				for cell: int in component:
-					mask[cell] = 1
+					labels[cell] = next_label
+				next_label += 1
+			else:
+				for cell: int in component:
+					labels[cell] = -1
+	return labels
+
+
+## Componente de la base: la celda del centro urbano no es transitable, y su
+## entorno puede quedar partido en un trozo pequeño (un hueco entre edificios) y
+## el resto del terreno. Se toma el componente más grande de los que tocan el
+## origen, porque es el que los aldeanos pueden recorrer.
+static func _home_label(map: MapDef, labels: PackedInt32Array, origin: int) -> int:
+	var sizes := {}
+	for label: int in labels:
+		if label >= 0:
+			sizes[label] = int(sizes.get(label, 0)) + 1
+	var ox := map.cell_x(origin)
+	var oy := map.cell_y(origin)
+	var best := -1
+	var best_size := -1
+	for ring: int in range(0, 4):
+		for dy: int in range(-ring, ring + 1):
+			for dx: int in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dy)) != ring or not map.in_bounds(ox + dx, oy + dy):
+					continue
+				var label := labels[map.index(ox + dx, oy + dy)]
+				if label >= 0 and int(sizes[label]) > best_size:
+					best = label
+					best_size = int(sizes[label])
+	return best
+
+
+## Máscara de celdas que pertenecen a `label`. Con -2 son todas las celdas de
+## cualquier componente válido.
+static func _mask_for(labels: PackedInt32Array, label: int) -> PackedByteArray:
+	var mask := PackedByteArray()
+	mask.resize(labels.size())
+	for index: int in range(labels.size()):
+		if labels[index] < 0:
+			mask[index] = 0
+		elif label == -2 or labels[index] == label:
+			mask[index] = 1
+		else:
+			mask[index] = 0
 	return mask
 
 

@@ -198,3 +198,13 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
   torno al tick 14000. Mapas generados: 8 de 8 victorias, con una diferencia de 31 ticks en una partida.
   El problema dominante sigue siendo que los dos ejércitos se destruyen entre sí y la IA no repone la
   tropa perdida tras el desembarco.
+- **Nodos inalcanzables se descartan temporalmente y la colocación de recursos respeta componentes conectados.**
+  En el mapa de islas, la IA de una base (J1) no recolectaba comida: sus nodos de comida estaban en una
+  bolsa de terreno no conectada con la zona del aldeano, y la IA reintentaba la misma ruta en cada decisión.
+  Ahora un nodo sin ruta se marca y se ignora durante 600 ticks (`NODE_BLACKLIST_TICKS`), y la colocación de
+  recursos de base solo usa componentes caminables de al menos 40 celdas (`ResourceLayout.component_labels`).
+  Medido: la suite pasa (2750 comprobaciones, 0 fallos). Mapas generados (semilla 700001, 8 partidas):
+  8 de 8 victorias con las mismas duraciones que antes. Islas (semilla 920001, 8 partidas): 0 victorias,
+  4 tablas por bajas y 4 tablas; no es comparable con las 16 partidas anteriores (otras semillas), así que
+  no se afirma mejora. Queda abierto: J1 sigue sin comida en algunas semillas de isla porque la huella del
+  centro urbano parte la zona de recolección; la causa raíz no está resuelta.

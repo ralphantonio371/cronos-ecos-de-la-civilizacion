@@ -173,7 +173,7 @@ static func build(config: Dictionary) -> Dictionary:
 	_spawn_company(state, map, human_player, origins[0])
 	_spawn_company(state, map, rival_player, origins[1])
 	ResourceLayout.spawn_layout(
-		state, map, origins, RESOURCE_PLAN, NEUTRAL_PER_BASE, NEUTRAL_CENTER
+		state, map, ResourceLayout.component_labels(map), origins, RESOURCE_PLAN, NEUTRAL_PER_BASE, NEUTRAL_CENTER
 	)
 	return {&"state": state, &"map": map}
 
