@@ -227,3 +227,20 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
   (hasta 11 en la 920001 y la 927920 tras el tick 6000). En la semilla 927920 no aparece ningún aldeano
   encerrado hasta el tick 6000, así que esa ociosidad tiene otra causa que no está identificada. Queda
   pendiente: la IA sin objetivo de recolección en la fase tardía de las islas.
+- **La causa real de la economía parada de J1 era el punto de partida, no la IA.** El centro urbano caía
+  en un bolsillo de unas 32 celdas cerrado por el terreno. Su única celda de entrega estaba dentro del
+  bolsillo, así que ningún aldeano podía entregar comida: la comida de J1 se quedó en 48 (la inicial)
+  durante toda la partida, y los aldeanos se quedaban en estado RETURN con la carga llena (la
+  comprobación de ociosos no los contaba). `_start_cell` comprobaba que el corte no dejara fuera a
+  parte de la zona, pero no que la zona fuera grande. Ahora el punto de partida exige una zona de al menos
+  200 celdas (`MatchBuilder.MIN_START_REGION`). Medido en la semilla 920001: la comida de J1 sube de
+  forma continua (150 a 721 entre los ticks 500 y 2500), y al final del banco pasa de 48 a 585. Nueva
+  prueba en `test_salida_produccion.gd`. Mapas generados (semilla 700001, 8 partidas): resultados
+  idénticos a la medición anterior (8 de 8 victorias). Suite: 2755 comprobaciones, 0 fallos.
+- **Un intento que no sirvió, revertido.** Se filtró la búsqueda de celdas de aproximación a la zona de la
+  unidad (`PathHelper`). No cambió nada, porque el problema era el punto de partida, y añadía una
+  inundación por búsqueda. Se revirtió.
+- **Queda abierto: colapso económico tardío en islas.** En la semilla 935839 la economía de J1 funciona
+  hasta el tick 3000 (comida 797) y cae a 11 al final del banco, después de perder el ejército. La IA no
+  repone tropas tras la primera gran derrota. Es un problema de estrategia de la IA, no de geografía, y no
+  está resuelto. Los ociosos altos que muestran los bancos de islas al final de la partida vienen de ahí.

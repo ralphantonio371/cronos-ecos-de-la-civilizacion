@@ -15,6 +15,9 @@ const STARTING_GOLD: int = 50
 ## quede junto al centro urbano: sin una fuente de comida la economía se agota y
 ## la partida se queda sin salida, ni para la IA ni para un jugador humano.
 const MIN_OPEN_COMPONENT: int = 40
+## Zona mínima en la que debe caer el centro urbano inicial. Un centro dentro de un
+## bolsillo pequeño no tiene entrega: sus aldeanos nunca llevan nada al centro.
+const MIN_START_REGION: int = 200
 ## Oro y piedra neutrales: dos de cada por base (colocados por turnos entre
 ## bases, así todas reciben lo mismo) y dos de cada en el centro del mapa.
 const NEUTRAL_PER_BASE := [
@@ -111,9 +114,8 @@ static func _start_cell(map: MapDef, index: int, total: int) -> int:
 					continue
 				var x := ideal_x + offset_x
 				var y := ideal_y + offset_y
-				if map.is_walkable_xy(x, y) and not _footprint_cuts_region(
-					map, map.index(x, y), _start_footprint()
-				):
+				if map.is_walkable_xy(x, y) and _flood_count(map, map.index(x, y)) >= MIN_START_REGION \
+						and not _footprint_cuts_region(map, map.index(x, y), _start_footprint()):
 					return map.index(x, y)
 	return map.index(center_x, center_y)
 
