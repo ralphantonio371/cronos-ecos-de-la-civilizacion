@@ -27,11 +27,14 @@ static func spawn_unit(
 	if hp_percent > 0:
 		hp = hp * (100 + hp_percent) / 100
 	var entity := state.spawn_entity(
-		owner_id, unit_id, _free_spawn_position(state, position), FixedVec2.new(), hp
+		owner_id, unit_id, _free_spawn_position(state, position, unit_def.domain), FixedVec2.new(), hp
 	)
+	entity.domain = unit_def.domain
 	entity.radius_raw = unit_def.radius_raw
 	entity.speed_raw = unit_def.speed_raw
 	var speed_percent := modifiers.speed_bonus_percent(unit_def.category)
+	if unit_def.is_naval_transport():
+		speed_percent += modifiers.transport_speed_bonus_percent()
 	if speed_percent > 0:
 		entity.speed_raw = entity.speed_raw * (100 + speed_percent) / 100
 	entity.carry_capacity = unit_def.carry_capacity
@@ -40,6 +43,12 @@ static func spawn_unit(
 	entity.attack = unit_def.attack
 	entity.armor = unit_def.armor
 	entity.attack_range_raw = unit_def.attack_range_raw
+	entity.fuel_upkeep = unit_def.fuel_upkeep
+	entity.transport_capacity = unit_def.capacity
+	# Solo lo que ataca quema: un transporte sin ataque no recibe bonus de fuego.
+	if unit_def.attack > 0:
+		entity.burn_per_period = _burn_per_period(modifiers, unit_def.burn_damage, unit_def.category)
+	entity.burn_naval_only = unit_def.burn_naval_only
 	entity.attack_cooldown_ticks = unit_def.attack_cooldown_ticks
 	var attack_speed := modifiers.attack_speed_bonus_percent(unit_def.category)
 	if attack_speed > 0:
@@ -61,14 +70,25 @@ static func spawn_unit(
 ## edificio nace dentro de un obstáculo y no puede trazar ninguna ruta. Se busca
 ## el anillo más cercano con una celda transitable, en orden fijo para que el
 ## resultado sea determinista, y se coloca la unidad en su centro.
-static func _free_spawn_position(state: GameState, position: FixedVec2) -> FixedVec2:
+static func _free_spawn_position(state: GameState, position: FixedVec2, domain: StringName = &"tierra") -> FixedVec2:
 	if state.map == null:
 		return position
 	var cell := state.map.cell_at_raw(position.x.raw, position.y.raw)
-	if cell >= 0 and state.map.is_walkable_index(cell):
-		return position
 	if cell < 0:
 		return position
+	# Un aéreo nace sobre el edificio: no necesita celda libre.
+	if domain == Domains.AEREO:
+		return position
+	var mask := state.map.passable_mask(domain)
+	if mask[cell] == 1:
+		return position
+	if domain == Domains.NAVAL:
+		# Un naval nace en el agua más cercana al puerto (el puerto está en la costa).
+		var water := Domains.nearest_water_cell(state.map, cell, Domains.WATER_SPAWN_RADIUS)
+		if water < 0:
+			return position
+		var water_center := state.map.world_center_raw(water)
+		return FixedVec2.from_raw(water_center.x, water_center.y)
 	var origin_x := state.map.cell_x(cell)
 	var origin_y := state.map.cell_y(cell)
 	for radius: int in range(1, SPAWN_SEARCH_RADIUS + 1):
@@ -76,12 +96,24 @@ static func _free_spawn_position(state: GameState, position: FixedVec2) -> Fixed
 			for offset_x: int in range(-radius, radius + 1):
 				if maxi(absi(offset_x), absi(offset_y)) != radius:
 					continue
-				if not state.map.is_walkable_xy(origin_x + offset_x, origin_y + offset_y):
+				if not state.map.in_bounds(origin_x + offset_x, origin_y + offset_y):
 					continue
 				var free_cell := state.map.index(origin_x + offset_x, origin_y + offset_y)
+				if mask[free_cell] != 1:
+					continue
 				var center := state.map.world_center_raw(free_cell)
 				return FixedVec2.from_raw(center.x, center.y)
 	return position
+
+
+## Quemadura por periodo de un atacante: la base más los bonus plano y porcentual de
+## su categoría. Entero y sin acumular: el mismo estado da siempre el mismo valor.
+static func _burn_per_period(modifiers: ModifierSet, base: int, category: StringName) -> int:
+	var burn := base + modifiers.burn_add_bonus(category)
+	var percent := modifiers.burn_percent_bonus(category)
+	if burn > 0 and percent > 0:
+		burn = burn * (100 + percent) / 100
+	return maxi(0, burn)
 
 
 static func spawn_building(
@@ -100,6 +132,13 @@ static func spawn_building(
 	entity.immovable = true
 	entity.is_building = true
 	entity.sight_raw = building_def.sight_raw
+	entity.attack = building_def.attack
+	entity.attack_range_raw = building_def.attack_range_raw
+	entity.attack_cooldown_ticks = building_def.attack_cooldown_ticks
+	if building_def.attack > 0:
+		# Las torres de una civilización con fuego griego también queman (docs/03).
+		var building_modifiers := state.modifiers_for(owner_id)
+		entity.burn_per_period = _burn_per_period(building_modifiers, 0, &"torre")
 	if state.map != null:
 		var cell := state.map.cell_at_raw(position.x.raw, position.y.raw)
 		if cell >= 0:

@@ -20,7 +20,9 @@ func validate(state: GameState) -> bool:
 		return false
 	if state.map == null or state.pathfinder == null:
 		return false
-	return state.map.is_walkable_index(target_cell)
+	if not state.map.index_in_bounds(target_cell):
+		return false
+	return state.map.passable_mask(entity.domain)[target_cell] == 1
 
 
 func apply(state: GameState) -> void:
@@ -31,7 +33,9 @@ func apply(state: GameState) -> void:
 	if start_cell < 0:
 		entity.clear_path()
 		return
-	var path := state.pathfinder.find_path(start_cell, target_cell)
+	var path := state.pathfinder.find_path(
+		start_cell, target_cell, Pathfinder.DEFAULT_MAX_EXPANSIONS, state.map.passable_mask(entity.domain)
+	)
 	if path.is_empty():
 		entity.clear_path()
 		return

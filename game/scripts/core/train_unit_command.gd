@@ -30,6 +30,9 @@ func validate(state: GameState) -> bool:
 		return false
 	if player.production.size() >= MAX_QUEUE:
 		return false
+	if player.era < unit_def.era:
+		# La unidad de una era posterior no se entrena antes de llegar a ella.
+		return false
 	if unit_def.civilization != &"" and player.civilization != unit_def.civilization:
 		# Las unidades únicas solo las entrena su civilización.
 		return false
@@ -48,7 +51,15 @@ func apply(state: GameState) -> void:
 	var modifiers := state.modifiers_for(player_id)
 	if not player.pay(modifiers.adjusted_unit_cost(unit_def.cost, unit_def.category)):
 		return
-	player.production.append([building_id, unit_id, unit_def.build_ticks, unit_def.population_cost])
+	var ticks := unit_def.build_ticks
+	# building_id es el id de la entidad: su tipo dice qué edificio es.
+	var building_entity := state.get_entity(building_id)
+	var building_def: BuildingDef = null
+	if building_entity != null:
+		building_def = GameData.building(building_entity.type_id)
+	if building_def != null and building_def.train_speed_percent > 0:
+		ticks = maxi(1, ticks * 100 / (100 + building_def.train_speed_percent))
+	player.production.append([building_id, unit_id, ticks, unit_def.population_cost])
 
 
 func _serialize_payload(buffer: StreamPeerBuffer) -> void:

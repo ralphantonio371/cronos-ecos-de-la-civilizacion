@@ -39,7 +39,9 @@ static func run(t: TestContext) -> void:
 	var foreign := _command(&"romanos_castrum", 10, 10)
 	t.ok(not foreign.validate(state), "no se puede construir el edificio de otra civilización")
 	var own := _command(&"egipcios_cantera_real", 10, 10)
-	t.ok(own.validate(state), "el edificio propio de la civilización sí se puede construir")
+	t.ok(not own.validate(state), "la cantera real (era 3) no se puede construir en era 1")
+	state.get_player(1).era = 3
+	t.ok(own.validate(state), "el edificio propio de la civilización sí se puede construir en su era")
 	var poor := GameState.new()
 	poor.reset(7)
 	var poor_map := MapDef.new(48, 48)

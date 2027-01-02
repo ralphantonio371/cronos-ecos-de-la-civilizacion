@@ -113,6 +113,14 @@ static func _ensure_loaded() -> void:
 	_define_eras()
 	_define_techs()
 	_define_civilizations()
+	# Unidades del diseño que aún no tienen definición a mano (antes que edificios,
+	# porque los edificios las referencian en su lista de entrenamiento).
+	UnitCatalog.register(_units)
+	# Al final: los edificios ya definidos a mano conservan su versión.
+	BuildingCatalog.register(_buildings)
+	# Variantes navales y aéreas de civilización: van después del catálogo porque
+	# necesitan sus unidades genéricas y los edificios que las entrenan.
+	_define_naval_civ_units()
 
 
 static func _define_units() -> void:
@@ -126,7 +134,9 @@ static func _define_units() -> void:
 	aldeano.radius_raw = 300
 	aldeano.population_cost = 1
 	aldeano.can_gather = true
-	aldeano.gather_kinds = [&"food", &"wood", &"stone", &"gold"]
+	# Carbón y petróleo son recursos del mapa (docs/02): el aldeano los extrae igual que
+	# el resto. La IA solo los pide cuando tiene la central o la refinería.
+	aldeano.gather_kinds = [&"food", &"wood", &"stone", &"gold", &"coal", &"oil"]
 	# Recolección: 12 ticks por unidad y 12 de carga dan un ritmo que permite
 	# llegar a las eras altas dentro de una partida normal (antes 20 y 10, que
 	# dejaban la economía estancada).
@@ -226,6 +236,10 @@ static func _define_buildings() -> void:
 	centro.trains = [&"aldeano", &"explorador", &"guerrero", &"arquero", &"lancero"]
 	centro.population_provided = 10
 	centro.radius_raw = 1400
+	# Dispara flechas (docs/02). Valores provisionales: ataque 3, alcance de 6 celdas.
+	centro.attack = 3
+	centro.attack_range_raw = 6000
+	centro.attack_cooldown_ticks = 40
 	_buildings[centro.id] = centro
 
 	var casa := BuildingDef.new()
@@ -760,6 +774,106 @@ static func _make_civ_unit(
 	return def
 
 
+static func _define_naval_civ_units() -> void:
+	## Unidades navales y aéreas de civilización (docs/03). Cada una es una variante
+	## de una unidad genérica del mismo dominio, con los ajustes de su rasgo. Las
+	## cifras son de partida, como las de las unidades terrestres de civilización.
+	var variants: Array = [
+		# civilización, id, nombre, base genérica, era, ajustes, edificio que la entrena
+		[&"griegos", &"griegos_trirreme_ateniense", "Trirreme ateniense", &"galera", 4,
+			{&"speed": 20, &"range_cells": 1}, &"carena"],
+		[&"cartagineses", &"cartagineses_quinquerreme", "Quinquerreme", &"galera", 4,
+			{&"range_cells": 2, &"capacity": 8}, &"carena"],
+		[&"bizantinos", &"bizantinos_dromon_de_fuego_griego", "Dromon de fuego griego", &"dromon", 6,
+			{&"burn": 4, &"burn_naval_only": true}, &"carena"],
+		[&"vikingos", &"vikingos_drakar", "Drakar", &"carraca", 6,
+			{&"speed": 30, &"capacity": 12}, &"vikingos_astillero_vikingo"],
+		[&"arabes", &"arabes_dhow_incendiario", "Dhow incendiario", &"dromon", 6,
+			{&"burn": 4}, &"carena"],
+		[&"coreanos", &"coreanos_tortuga", "Tortuga", &"carraca", 8,
+			{&"hp": 50, &"capacity": 0}, &"puerto"],
+		[&"espanoles", &"espanoles_galeon_de_manila", "Galeón de Manila", &"galeon", 9,
+			{&"capacity_percent": 30}, &"puerto"],
+		[&"britanicos", &"britanicos_acorazado_dreadnought", "Acorazado Dreadnought", &"acorazado", 11,
+			{&"attack": 30, &"cost_percent": 50}, &"academia_naval"],
+		[&"estadounidenses", &"estadounidenses_bombardero_b17", "Bombardero B-17", &"bombardero", 12,
+			{&"building_bonus": 30}, &"base_aerea_moderna"],
+		# Lleva 4 aeronaves como base (como un helicóptero) y +50 % de capacidad.
+		[&"estadounidenses", &"estadounidenses_portaaviones", "Portaaviones", &"acorazado", 13,
+			{&"attack": -100, &"capacity": 6, &"cargo_domain": &"aereo"}, &"puerto_moderno"],
+		[&"estadounidenses", &"estadounidenses_caza_furtivo", "Caza furtivo", &"caza_furtivo", 14,
+			{&"hp": 30}, &"base_aerea_moderna"],
+	]
+	for variant: Array in variants:
+		_add_civ_variant(
+			variant[0], variant[1], variant[2], variant[3], variant[4], variant[5], variant[6]
+		)
+
+
+static func _add_civ_variant(
+	civ_id: StringName,
+	unit_id: StringName,
+	display_name: String,
+	base_id: StringName,
+	era: int,
+	mods: Dictionary,
+	trainer_id: StringName
+) -> void:
+	## Copia las estadísticas de la unidad genérica y aplica los ajustes. Los
+	## porcentajes son enteros sobre el valor de la base; el redondeo es hacia cero.
+	var base: UnitDef = _units.get(base_id, null)
+	if base == null:
+		push_error("GameData: la base %s de %s no existe" % [base_id, unit_id])
+		return
+	var def := UnitDef.new()
+	def.id = unit_id
+	def.display_name = display_name
+	def.civilization = civ_id
+	def.era = era
+	def.category = base.category
+	def.domain = base.domain
+	def.population_cost = base.population_cost
+	def.radius_raw = base.radius_raw
+	def.cost = base.cost.duplicate()
+	def.build_ticks = base.build_ticks
+	def.hp = base.hp
+	def.speed_raw = base.speed_raw
+	def.attack = base.attack
+	def.armor = base.armor
+	def.attack_range_raw = base.attack_range_raw
+	def.attack_cooldown_ticks = base.attack_cooldown_ticks
+	def.projectile_speed_raw = base.projectile_speed_raw
+	def.sight_raw = base.sight_raw
+	def.bonus_vs = base.bonus_vs.duplicate()
+	def.capacity = base.capacity
+	def.cargo_domain = base.cargo_domain
+	def.fuel_upkeep = base.fuel_upkeep
+	def.hp = def.hp * (100 + int(mods.get(&"hp", 0))) / 100
+	def.speed_raw = def.speed_raw * (100 + int(mods.get(&"speed", 0))) / 100
+	def.attack = def.attack * (100 + int(mods.get(&"attack", 0))) / 100
+	def.attack_range_raw += int(mods.get(&"range_cells", 0)) * MapDef.CELL_SIZE_RAW
+	if mods.has(&"capacity"):
+		def.capacity = int(mods[&"capacity"])
+	def.capacity = def.capacity * (100 + int(mods.get(&"capacity_percent", 0))) / 100
+	if mods.has(&"cargo_domain"):
+		def.cargo_domain = mods[&"cargo_domain"]
+	var cost_percent := int(mods.get(&"cost_percent", 0))
+	if cost_percent != 0:
+		for key: StringName in def.cost.keys():
+			def.cost[key] = maxi(1, int(def.cost[key]) * (100 + cost_percent) / 100)
+	if mods.has(&"building_bonus"):
+		def.bonus_vs[&"edificio"] = int(def.bonus_vs.get(&"edificio", 0)) + int(mods[&"building_bonus"])
+	def.burn_damage = int(mods.get(&"burn", 0))
+	def.burn_naval_only = bool(mods.get(&"burn_naval_only", false))
+	_units[unit_id] = def
+	var trainer: BuildingDef = _buildings.get(trainer_id, null)
+	if trainer != null and not trainer.trains.has(unit_id):
+		trainer.trains.append(unit_id)
+	var civ: CivilizationDef = _civilizations.get(civ_id, null)
+	if civ != null and not civ.unique_units.has(unit_id):
+		civ.unique_units.append(unit_id)
+
+
 static func _make_civ_building(
 	civ_id: StringName,
 	building_id: StringName,
@@ -923,7 +1037,7 @@ static func _define_civilizations() -> void:
 	civ_cartagineses.special_rule = "Los cartagineses pueden construir puertos en la era 3, antes que nadie, y sus unidades navales pueden transportar más tropas. En mapas sin agua pierden su ventaja principal: es una civilización de mapa, no universal."
 	civ_cartagineses.bonuses = [
 		{&"id": &"astilleros_de_tiro", &"name": "Astilleros de Tiro", &"description": "los buques cuestan un 20 % menos de madera.", &"effects": [{&"kind": &"unit_cost", &"target": &"any", &"percent": 20}]},
-		{&"id": &"comercio_maritimo", &"name": "Comercio marítimo", &"description": "+25 % de oro de rutas navales.", &"pending": true, &"effects": []},
+		{&"id": &"comercio_maritimo", &"name": "Comercio marítimo", &"description": "cada unidad desembarcada desde un transporte naval da 10 de oro.", &"effects": [{&"kind": &"naval_gold", &"target": &"any", &"add": 10}]},
 		{&"id": &"elefantes", &"name": "Elefantes", &"description": "los elefantes cuestan un 15 % menos.", &"effects": [{&"kind": &"unit_cost", &"target": &"any", &"percent": 15}]},
 	]
 	_civilizations[civ_cartagineses.id] = civ_cartagineses
@@ -1116,7 +1230,18 @@ static func _define_civilizations() -> void:
 	civ_bizantinos.end_era = 8
 	civ_bizantinos.unique_units = [&"bizantinos_catafracto_bizantino"]
 	civ_bizantinos.unique_buildings = [&"bizantinos_muralla_de_tres_capas"]
-	civ_bizantinos.unique_techs = []
+	# Docs/03: «Fuego griego refinado» (era 7), +30 % de quemadura. Solo la investiga
+	# su civilización (TechDef.civilization).
+	var bizantinos_tech := TechDef.new()
+	bizantinos_tech.id = &"bizantinos_fuego_griego_refinado"
+	bizantinos_tech.display_name = "Fuego griego refinado"
+	bizantinos_tech.era = 7
+	bizantinos_tech.cost = {&"food": 280, &"wood": 140, &"gold": 70, &"knowledge": 175}
+	bizantinos_tech.research_ticks = 580
+	bizantinos_tech.civilization = &"bizantinos"
+	bizantinos_tech.effects = [{&"kind": &"burn", &"target": &"any", &"percent": 30}]
+	_techs[bizantinos_tech.id] = bizantinos_tech
+	civ_bizantinos.unique_techs = [&"bizantinos_fuego_griego_refinado"]
 	civ_bizantinos.legacy_unit = &"bizantinos_legado_guardia_de_constantino"
 	civ_bizantinos.legacy_description = "**Unidad de élite:** Guardia de Constantino, infantería con +30 % de vida y resistencia a asedio. **Tecnología de legado:** «Fuego eterno», que hace que las torres y murallas quemen a los atacantes."
 	civ_bizantinos.legacy_effects = [
@@ -1126,7 +1251,7 @@ static func _define_civilizations() -> void:
 	civ_bizantinos.special_rule = "Los bizantinos obtienen una bonificación defensiva creciente: cada muralla y torre adicional en su base otorga un 2 % de reducción de daño a los edificios cercanos, hasta un 10 %. Son la civilización más difícil de asediar del juego medio."
 	civ_bizantinos.bonuses = [
 		{&"id": &"murallas_de_teodosio", &"name": "Murallas de Teodosio", &"description": "las murallas y torres tienen +30 % de vida.", &"effects": [{&"kind": &"unit_hp", &"target": &"any", &"percent": 30}]},
-		{&"id": &"fuego_griego", &"name": "Fuego griego", &"description": "los buques y torres causan daño en el tiempo.", &"pending": true, &"effects": []},
+		{&"id": &"fuego_griego", &"name": "Fuego griego", &"description": "los buques y torres causan daño en el tiempo.", &"effects": [{&"kind": &"burn_add", &"target": &"naval", &"add": 2}, {&"kind": &"burn_add", &"target": &"torre", &"add": 2}]},
 		{&"id": &"diplomacia", &"name": "Diplomacia", &"description": "las alianzas y tributos cuestan un 25 % menos.", &"effects": [{&"kind": &"unit_cost", &"target": &"any", &"percent": 25}]},
 	]
 	_civilizations[civ_bizantinos.id] = civ_bizantinos
@@ -1136,6 +1261,10 @@ static func _define_civilizations() -> void:
 	var vikingos_legacy := _make_civ_unit(&"vikingos", &"vikingos_legado_jarl_del_norte", "Jarl del Norte", &"infanteria", 5, 35, 35)
 	_units[vikingos_legacy.id] = vikingos_legacy
 	var vikingos_building := _make_civ_building(&"vikingos", &"vikingos_astillero_vikingo", "Astillero vikingo", 3)
+	# Docs/03: astillero vikingo de 5×5, era 6; produce drakares más rápido.
+	vikingos_building.footprint = 5
+	vikingos_building.era = 6
+	vikingos_building.train_speed_percent = 30
 	_buildings[vikingos_building.id] = vikingos_building
 	var civ_vikingos := CivilizationDef.new()
 	civ_vikingos.id = &"vikingos"
@@ -1154,8 +1283,8 @@ static func _define_civilizations() -> void:
 	]
 	civ_vikingos.special_rule = "Los vikingos obtienen recursos al saquear costas y pueden desembarcar tropas sin penalización, lo que les permite atacar donde el enemigo no espera. En mapas sin agua pierden gran parte de su identidad: es una civilización de mapa, no universal."
 	civ_vikingos.bonuses = [
-		{&"id": &"drakares", &"name": "Drakares", &"description": "los transportes navales son un 30 % más rápidos y llevan más tropas.", &"pending": true, &"effects": []},
-		{&"id": &"saqueo_costero", &"name": "Saqueo costero", &"description": "destruir edificios enemigos cerca de la costa otorga oro.", &"pending": true, &"effects": []},
+		{&"id": &"drakares", &"name": "Drakares", &"description": "los transportes navales son un 30 % más rápidos y llevan más tropas.", &"effects": [{&"kind": &"unit_speed", &"target": &"transporte_naval", &"percent": 30}, {&"kind": &"transport_capacity", &"target": &"transporte_naval", &"percent": 30}]},
+		{&"id": &"saqueo_costero", &"name": "Saqueo costero", &"description": "destruir un edificio enemigo a 3 celdas o menos del agua otorga 20 de oro.", &"effects": [{&"kind": &"coastal_loot", &"target": &"any", &"add": 20}]},
 		{&"id": &"infanteria_berserker", &"name": "Infantería berserker", &"description": "la infantería tiene +15 % de velocidad de ataque.", &"effects": [{&"kind": &"attack_speed", &"target": &"infanteria", &"percent": 15}]},
 	]
 	_civilizations[civ_vikingos.id] = civ_vikingos

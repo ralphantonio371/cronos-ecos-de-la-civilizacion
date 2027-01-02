@@ -144,3 +144,109 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
 - **La campaña no toca el multijugador.** La escena y el controlador nuevos son locales y la lógica
   de red, escaramuza, LAN y online sigue por el mismo camino. No se detectó ni se introdujo una
   regresión atribuible a este trabajo.
+- **El reparto de recursos se hace por yacimientos y en número igual por base, como en Age of Empires II.**
+  El reparto anterior tenía dos defectos. Cada base colocaba sus nodos en el primer hueco de un anillo
+  cuadrado entre radio 5 y 16, así que la comida, la madera y el oro quedaban esparcidos. Y los bloques
+  de oro, roca y bosque del generador eran solo terreno: no creaban nodos, de modo que no había oro ni
+  piedra neutrales fuera de las bases. El juego de referencia reparte un paquete fijo y cercano para
+  cada jugador (yacimientos, no nodos sueltos), y coloca los minerales neutrales con el mismo número
+  para cada base y algunos en el centro. `ResourceLayout` aplica esa idea: los nodos del paquete forman
+  grupos a 4–7 celdas del centro urbano, y cada base recibe dos de oro y dos de piedra a 9–14 celdas,
+  colocados por turnos, más dos de cada en el centro. Lo usan ambos constructores (`MatchBuilder` para
+  red y banco, y `LocalMatchBuilder` para la partida local). Las cantidades por nodo no cambian: oro 600
+  y piedra 800 en la partida normal, 200 y 300 en la rápida. Por eso el oro disponible sube, y hay que
+  medirlo en el banco antes de darlo por cerrado. Cambia el hash de las partidas con la misma semilla,
+  así que las repeticiones guardadas con el reparto anterior dejan de reproducirse.
+- **La IA levanta el puerto primitivo cuando necesita un barco de transporte.** El puerto primitivo
+  es el único edificio que entrena canoas, y la canoa no ataca, así que no contaba como militar: la
+  IA nunca lo construía y nunca tenía barcos de transporte, ni en islas ni en otros mapas con costa.
+  Ahora es candidato cuando hay ejército listo y o no hay rival conocido o el rival conocido no se
+  alcanza por tierra. Además, la búsqueda de celda de los edificios de agua prueba todas las celdas
+  cercanas cuando el muestreo por anillos no encuentra costa libre. Medido en islas (semillas 920001 y
+  920002, 16 partidas): antes no había ninguna carga ni descarga; ahora hay 594 cargas, 253 descargas
+  y 2.630 de oro naval. Las partidas siguen cerrándose poco: 1 victoria, 2 tablas por bajas y 13 tablas
+  por tiempo, así que el siguiente paso es de ataque y no de transporte.
+- **Los barcos exploran por mar aunque haya enemigos a la vista, y solo por celdas con ruta real.**
+  Tres fallos impedían que la IA encontrara al rival en islas. El bucle de exploración se cortaba
+  cuando una unidad de tierra no tenía celda alcanzable, antes de llegar a los barcos. Con un enemigo
+  visible a través del canal se dejaba de explorar por completo. Y la orden de exploración solo
+  validaba la celda destino: un lago aislado o una masa de agua sin conexión pasaba la validación y el
+  barco se quedaba parado para siempre. Ahora los barcos se procesan primero, la vista enemiga solo
+  frena a las tropas de tierra, y cada destino exige una ruta de navegación. Medido en islas
+  (semillas 920001 y 920002, 16 partidas): la IA de ambos bandos explora (por ejemplo de 286 a 511
+  celdas de agua) y localiza el centro rival; hay 542 cargas y 256 descargas. Los combates siguen sin
+  decidir la partida: 1 victoria, 3 tablas por bajas y 12 tablas por tiempo. En mapas generados el
+  resultado no cambia (8 de 8 victorias, mismas duraciones). El siguiente problema es el ataque tras
+  el desembarco, no la exploración.
+- **El desembarco funciona: los barcos zarpan solo con una ruta de agua real y no se quedan esperando.**
+  Con la exploración corregida, la IA localizaba al rival pero casi nunca combatía. Cuatro causas
+  juntas: (a) el modo islas dejaba lagos del generador sin conexión con el canal; un puerto levantado
+  junto a uno producía barcos que no podían cruzar, así que ahora el agua que no llega al canal se
+  convierte en tierra en ese mapa de prueba; (b) el muelle de atraque podía ser una costa aislada (la
+  esquina del mapa), y el barco viajaba con la carga dentro sin moverse, así que el muelle exige ruta de
+  agua y, si no hay, la carga baja donde está; (c) la espera de embarque no tenía límite: tras 600
+  ticks sin subir nadie el barco zarpa con lo que lleve o suelta el objetivo; (d) el muelle se busca en
+  radio 12, no 3, para que el barco se acerque a sus tropas. Medido en islas (semillas 920001 y 920002,
+  16 partidas): hay combate real (10 tablas por bajas frente a 0 antes), 271 cargas y 72 descargas, y
+  una victoria. Mapas generados sin cambio (8 de 8 victorias, mismas duraciones). El siguiente problema
+  es que los dos ejércitos se destruyen entre sí y no queda tropa para rematar el centro urbano.
+- **Una unidad sin objetivo visible ya no anula el ataque del resto del ejército.** El bucle de ataque
+  hacía `return` en cuanto una unidad no veía ningún enemigo, así que el resto del ejército se quedaba
+  sin orden aunque tuviera objetivos a la vista. Ahora esa unidad se salta y el resto sigue. Medido en
+  islas (semillas 920001 y 920002, 16 partidas): 1 victoria, 11 tablas por bajas y 4 por tiempo, casi
+  igual que antes; el efecto mayor se ve en la partida de diagnóstico, donde el centro rival cae en
+  torno al tick 14000. Mapas generados: 8 de 8 victorias, con una diferencia de 31 ticks en una partida.
+  El problema dominante sigue siendo que los dos ejércitos se destruyen entre sí y la IA no repone la
+  tropa perdida tras el desembarco.
+- **Nodos inalcanzables se descartan temporalmente y la colocación de recursos respeta componentes conectados.**
+  En el mapa de islas, la IA de una base (J1) no recolectaba comida: sus nodos de comida estaban en una
+  bolsa de terreno no conectada con la zona del aldeano, y la IA reintentaba la misma ruta en cada decisión.
+  Ahora un nodo sin ruta se marca y se ignora durante 600 ticks (`NODE_BLACKLIST_TICKS`), y la colocación de
+  recursos de base solo usa componentes caminables de al menos 40 celdas (`ResourceLayout.component_labels`).
+  Medido: la suite pasa (2750 comprobaciones, 0 fallos). Mapas generados (semilla 700001, 8 partidas):
+  8 de 8 victorias con las mismas duraciones que antes. Islas (semilla 920001, 8 partidas): 0 victorias,
+  4 tablas por bajas y 4 tablas; no es comparable con las 16 partidas anteriores (otras semillas), así que
+  no se afirma mejora. Queda abierto: J1 sigue sin comida en algunas semillas de isla porque la huella del
+  centro urbano parte la zona de recolección; la causa raíz no está resuelta.
+- **Las unidades entrenadas salen a una zona transitable, no al centro del edificio.** La causa de la
+  economía parada de la base J1 en islas estaba en la salida de producción: cada aldeano nuevo nacía
+  en el centro del centro urbano y la separación de colisiones lo empujaba al primer hueco libre, que
+  en ese mapa era un bolsillo de 16 celdas sin salida (medido: cada 240 ticks, siempre en (17,13)). Los
+  aldeanos atrapados no recolectaban y la IA no los reasignaba. Ahora la salida es una celda transitable
+  junto al edificio que pertenece a una zona de al menos 200 celdas (`ProductionSystem._exit_position`).
+  Medido en la semilla 920001: los ociosos máximos de J1 bajan de 6 a 1 en 6000 ticks, y no aparece ningún
+  aldeano encerrado. Nueva prueba `test_salida_produccion.gd`. Suite: 2754 comprobaciones, 0 fallos.
+  Mapas generados (semilla 700001, 8 partidas): 8 de 8 victorias, duraciones iguales salvo una (8070 →
+  7705 ticks).
+- **La IA prueba varios nodos antes de dejar parado a un aldeano sin objetivo.** Si el nodo más cercano
+  no tenía ruta, el aldeano se quedaba sin orden hasta la siguiente decisión. Ahora busca hasta cuatro
+  alternativas; las inalcanzables quedan marcadas con la lista negra existente. Este cambio por sí solo no
+  movió la medida de la semilla 920001, así que se conserva como mejora lógica, no como causa del arreglo.
+- **Medido en islas, no se afirma una mejora general.** Semilla 920001 (8 partidas): 0 victorias, 6 tablas
+  por bajas y 2 tablas, frente a 4 y 4 antes. Los aldeanos ociosos máximos siguen altos en otras semillas
+  (hasta 11 en la 920001 y la 927920 tras el tick 6000). En la semilla 927920 no aparece ningún aldeano
+  encerrado hasta el tick 6000, así que esa ociosidad tiene otra causa que no está identificada. Queda
+  pendiente: la IA sin objetivo de recolección en la fase tardía de las islas.
+- **La causa real de la economía parada de J1 era el punto de partida, no la IA.** El centro urbano caía
+  en un bolsillo de unas 32 celdas cerrado por el terreno. Su única celda de entrega estaba dentro del
+  bolsillo, así que ningún aldeano podía entregar comida: la comida de J1 se quedó en 48 (la inicial)
+  durante toda la partida, y los aldeanos se quedaban en estado RETURN con la carga llena (la
+  comprobación de ociosos no los contaba). `_start_cell` comprobaba que el corte no dejara fuera a
+  parte de la zona, pero no que la zona fuera grande. Ahora el punto de partida exige una zona de al menos
+  200 celdas (`MatchBuilder.MIN_START_REGION`). Medido en la semilla 920001: la comida de J1 sube de
+  forma continua (150 a 721 entre los ticks 500 y 2500), y al final del banco pasa de 48 a 585. Nueva
+  prueba en `test_salida_produccion.gd`. Mapas generados (semilla 700001, 8 partidas): resultados
+  idénticos a la medición anterior (8 de 8 victorias). Suite: 2755 comprobaciones, 0 fallos.
+- **Un intento que no sirvió, revertido.** Se filtró la búsqueda de celdas de aproximación a la zona de la
+  unidad (`PathHelper`). No cambió nada, porque el problema era el punto de partida, y añadía una
+  inundación por búsqueda. Se revirtió.
+- **Corrección: en islas el problema dominante es el estancamiento, no el colapso.** Con el banco
+  posterior al arreglo de punto de partida (8 partidas, semilla 920001): en la mayoría de partidas ninguno
+  de los dos bandos cae. Al final, J1 tiene 21 a 36 unidades y entre 1600 y 7000 de recursos sin gastar, sin
+  rechazos de entrenamiento y con pocas bajas; las partidas acaban empatadas por tiempo. Es decir, la IA
+  acumula recursos y no los convierte en ataques decisivos. Esto es la prioridad real para el balance en
+  islas: decidir cuándo atacar y en qué gastar el excedente, no la geografía.
+- **Queda abierto: colapso económico tardío en islas (caso puntual).** En la semilla 935839 la economía de J1 funciona
+  hasta el tick 3000 (comida 797) y cae a 11 al final del banco, después de perder el ejército. La IA no
+  repone tropas tras la primera gran derrota. Es un problema de estrategia de la IA, no de geografía, y no
+  está resuelto. Los ociosos altos que muestran los bancos de islas al final de la partida vienen de ahí.

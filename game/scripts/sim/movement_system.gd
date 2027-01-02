@@ -43,7 +43,7 @@ func _follow_paths(state: GameState) -> void:
 	var map := state.map
 	for entity_id: int in state.sorted_entity_ids():
 		var entity: SimEntity = state.entities[entity_id]
-		if not entity.is_alive() or not entity.has_path():
+		if not entity.is_alive() or not entity.has_path() or not state.is_operative(entity):
 			continue
 		var target_cell := entity.path[entity.path_index]
 		var center := map.world_center_raw(target_cell)
@@ -167,16 +167,18 @@ func _push(state: GameState, entity: SimEntity, delta_x: int, delta_y: int) -> v
 	var new_x := entity.position.x.raw + delta_x
 	var new_y := entity.position.y.raw + delta_y
 	if state.map != null:
+		# Cada dominio tiene sus celdas: el agua no empuja a tierra ni al revés.
+		var mask := state.map.passable_mask(entity.domain)
 		var cell := state.map.cell_at_raw(new_x, new_y)
-		if cell < 0 or not state.map.is_walkable_index(cell):
+		if cell < 0 or mask[cell] != 1:
 			# Empujar contra un obstáculo no debe meter unidades en la pared:
 			# se intenta deslizar por cada eje antes de rendirse.
 			var slide_x := state.map.cell_at_raw(new_x, entity.position.y.raw)
-			if slide_x >= 0 and state.map.is_walkable_index(slide_x):
+			if slide_x >= 0 and mask[slide_x] == 1:
 				entity.position.x.raw = new_x
 				return
 			var slide_y := state.map.cell_at_raw(entity.position.x.raw, new_y)
-			if slide_y >= 0 and state.map.is_walkable_index(slide_y):
+			if slide_y >= 0 and mask[slide_y] == 1:
 				entity.position.y.raw = new_y
 			return
 	entity.position.x.raw = new_x

@@ -11,10 +11,16 @@ const TICK_DELTA_MS: int = 50
 
 var state: GameState
 var command_queue: CommandQueue
+## Comandos rechazados al ejecutarse, contados por tipo. Sirve para medir
+## órdenes que la IA emite y que nunca llegan a aplicarse.
+var rejected_by_type: Dictionary = {}
+## Igual que rejected_by_type, pero por jugador: clave "jugador:tipo".
+var rejected_by_player: Dictionary = {}
 
 var _accumulator_ms: int = 0
 var _realtime_accumulator_ms: float = 0.0
 var _systems: Array = []
+var _fuel := FuelSystem.new()
 
 
 func _init() -> void:
@@ -67,7 +73,15 @@ func _advance_tick() -> void:
 		if command.validate(state):
 			command.apply(state)
 		else:
-			push_warning("Comando rechazado en tick %d: tipo %d, jugador %d" % [state.tick, command.type, command.player_id])
+			rejected_by_type[command.type] = int(rejected_by_type.get(command.type, 0)) + 1
+			var player_key := "%d:%d" % [command.player_id, command.type]
+			rejected_by_player[player_key] = int(rejected_by_player.get(player_key, 0)) + 1
+			var detail := ""
+			if command is BuildCommand:
+				var build := command as BuildCommand
+				detail = ", edificio %s en (%d,%d)" % [build.building_id, build.cell_x, build.cell_y]
+			push_warning("Comando rechazado en tick %d: tipo %d, jugador %d%s" % [state.tick, command.type, command.player_id, detail])
+	_fuel.step(state)
 	for system: RefCounted in _systems:
 		system.step(state)
 	state.tick += 1

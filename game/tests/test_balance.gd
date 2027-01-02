@@ -55,21 +55,27 @@ static func _test_metrics(t: TestContext) -> void:
 
 
 static func _test_military_building_data(t: TestContext) -> void:
-	t.begin("Balance: no hay edificio militar en los datos")
-	## La métrica "primer edificio militar" solo puede ser distinta de cero si
-	## algún edificio entrena unidades con ataque. Hoy los datos no definen
-	## ninguno, así que la prueba lo deja registrado: si algún día se añade, esta
-	## comprobación falla y obliga a revisar el informe de balance.
+	t.begin("Balance: los edificios militares tienen era y unidades válidas")
+	## Los edificios militares son parte del diseño (docs/02). Su era de
+	## construcción y las unidades que entrenan deben existir en los datos.
 	var military: Array[String] = []
+	var broken: Array[String] = []
 	for building_id: StringName in GameData.buildings().keys():
 		var definition := GameData.building(building_id)
 		if definition == null or definition.trains.is_empty():
 			continue
 		if building_id == BalanceMatch.TOWN_CENTER:
 			continue
+		var has_attack := false
 		for unit_id: StringName in definition.trains:
 			var unit := GameData.unit(unit_id)
-			if unit != null and unit.attack > 0:
-				military.append(str(building_id))
-				break
-	t.eq(military.size(), 0, "ningún edificio distinto del centro urbano entrena unidades de ataque")
+			if unit == null:
+				broken.append("%s→%s" % [building_id, unit_id])
+			elif unit.attack > 0:
+				has_attack = true
+		if has_attack:
+			military.append(str(building_id))
+			if definition.era < 1 or definition.era > 15:
+				broken.append("%s:era" % building_id)
+	t.ok(military.size() > 0, "hay edificios militares en los datos")
+	t.eq(broken, [], "cada edificio militar tiene era válida y unidades existentes")

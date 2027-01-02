@@ -15,8 +15,18 @@ const EFFECT_KINDS := [
 	&"gather",
 	&"research_speed",
 	&"vision",
+	&"burn_add",
+	&"burn",
+	&"transport_capacity",
+	&"coastal_loot",
+	&"naval_gold",
 ]
-const UNIT_CATEGORIES := [&"infanteria", &"caballeria", &"arquero", &"asedio", &"civil"]
+## Categorías con las que un efecto puede apuntar. `naval` y `torre` son las del fuego
+## griego (docs/03); `transporte_naval` solo cubre a los transportes navales.
+const UNIT_CATEGORIES := [
+	&"infanteria", &"caballeria", &"arquero", &"asedio", &"civil",
+	&"naval", &"torre", &"transporte_naval",
+]
 const ANY_TARGET := &"any"
 
 var id: StringName = &""
@@ -24,6 +34,8 @@ var display_name: String = ""
 var era: int = 1
 var cost: Dictionary = {}
 var research_ticks: int = 100
+## Tecnología única: solo la investiga su civilización. Vacío si es general.
+var civilization: StringName = &""
 ## Tecnologías que deben estar aprendidas antes que esta.
 var requires: Array = []
 ## Cada efecto es {kind, target, add, percent}. `add` es plano y `percent` es

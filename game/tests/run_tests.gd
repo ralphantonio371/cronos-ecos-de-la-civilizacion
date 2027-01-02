@@ -21,7 +21,20 @@ const TEST_SCRIPTS := [
 	preload("res://tests/test_reconnect.gd"),
 	preload("res://tests/test_ai.gd"),
 	preload("res://tests/test_ai_army.gd"),
+	preload("res://tests/test_ai_edificios_era.gd"),
+	preload("res://tests/test_torres.gd"),
+	preload("res://tests/test_dominios.gd"),
+	preload("res://tests/test_combustible.gd"),
+	preload("res://tests/test_transporte.gd"),
+	preload("res://tests/test_civ_navales.gd"),
+	preload("res://tests/test_ai_combustible.gd"),
+	preload("res://tests/test_civ_efectos_navales.gd"),
+	preload("res://tests/test_ai_transporte.gd"),
+	preload("res://tests/test_saqueo_comercio.gd"),
 	preload("res://tests/test_combat_approach.gd"),
+	preload("res://tests/test_combat_unreachable.gd"),
+	preload("res://tests/test_economia_atascos.gd"),
+	preload("res://tests/test_salida_produccion.gd"),
 	preload("res://tests/test_online.gd"),
 	preload("res://tests/test_connectivity.gd"),
 	preload("res://tests/test_relay.gd"),
@@ -56,8 +69,26 @@ const TEST_SCRIPTS := [
 ]
 
 
+static func _has_run(script: GDScript) -> bool:
+	for method: Dictionary in script.get_script_method_list():
+		if method.get("name", "") == "run":
+			return true
+	return false
+
+
 func _initialize() -> void:
 	var started := Time.get_ticks_msec()
+	# Una suite que no compila deja el runner colgado sin llegar a quit(). Se
+	# comprueba antes de ejecutar nada para fallar al instante, con el archivo.
+	for script: GDScript in TEST_SCRIPTS:
+		if not script.can_instantiate():
+			printerr("ERROR: la suite no compila: %s" % script.resource_path)
+			quit(1)
+			return
+		if not _has_run(script):
+			printerr("ERROR: la suite no expone run(): %s" % script.resource_path)
+			quit(1)
+			return
 	var context := TestContext.new()
 	print("== CRONOS — pruebas del núcleo ==")
 	for script: GDScript in TEST_SCRIPTS:

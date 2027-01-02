@@ -14,6 +14,9 @@ var players: Dictionary = {}
 var visibility: Dictionary = {}
 var explored: Dictionary = {}
 var entities: Dictionary = {}
+## Unidades dentro de un transporte (docs/31 §8). No están en el mapa: no se mueven,
+## no combaten y no son objetivo. Cada una guarda en embarked_in el id de su transporte.
+var embarked: Dictionary = {}
 var map: MapDef = null
 var pathfinder: Pathfinder = null
 var next_entity_id: int = 1
@@ -28,6 +31,7 @@ func reset(p_seed: int) -> void:
 	seed = p_seed
 	players.clear()
 	entities.clear()
+	embarked.clear()
 	visibility.clear()
 	explored.clear()
 	map = null
@@ -97,6 +101,8 @@ func kill_entity(entity_id: int, killer_id: int = 0) -> void:
 	var killer: SimEntity = entities.get(killer_id, null)
 	if killer != null and killer.id != entity_id:
 		killer.kills += 1
+	if entity.is_building and killer != null and killer.owner_id != entity.owner_id:
+		_coastal_loot(entity, killer.owner_id)
 	if not entity.is_building:
 		var owner_player := get_player(entity.owner_id)
 		var unit_def := GameData.unit(entity.type_id)
@@ -105,6 +111,25 @@ func kill_entity(entity_id: int, killer_id: int = 0) -> void:
 				0, owner_player.population_used - unit_def.population_cost
 			)
 	despawn_entity(entity_id)
+
+
+## Distancia máxima, en celdas, desde un edificio al agua para contar como costero.
+const COASTAL_LOOT_RANGE: int = 3
+
+
+## Saqueo costero (docs/03): destruir un edificio enemigo junto al agua da oro al
+## atacante, si su civilización lo tiene.
+func _coastal_loot(building: SimEntity, killer_owner: int) -> void:
+	var gold := modifiers_for(killer_owner).coastal_loot_gold()
+	if gold <= 0 or map == null:
+		return
+	var cell := map.cell_at_raw(building.position.x.raw, building.position.y.raw)
+	if cell < 0 or Domains.nearest_water_cell(map, cell, COASTAL_LOOT_RANGE) < 0:
+		return
+	var looter := get_player(killer_owner)
+	if looter != null:
+		looter.add_resource(&"gold", gold)
+		looter.gold_from_loot += gold
 
 
 func despawn_entity(entity_id: int) -> void:
@@ -121,6 +146,72 @@ func despawn_entity(entity_id: int) -> void:
 				0, owner_player.population_capacity - building_def.population_provided
 			)
 	entities.erase(entity_id)
+	_destroy_cargo_of(entity_id)
+
+
+## Sube una unidad a un transporte: sale del mapa y queda guardada en embarked.
+func embark_entity(entity_id: int, transport_id: int) -> void:
+	var entity: SimEntity = entities.get(entity_id, null)
+	if entity == null:
+		return
+	entities.erase(entity_id)
+	entity.embarked_in = transport_id
+	embarked[entity_id] = entity
+
+
+## Baja una unidad a una celda libre, en su centro. La celda la elige
+## TransportRules.plan_unload, que ya comprobó que está libre y es tierra firme.
+func disembark_entity(entity_id: int, cell: int) -> void:
+	var entity: SimEntity = embarked.get(entity_id, null)
+	if entity == null or map == null:
+		return
+	embarked.erase(entity_id)
+	var center := map.world_center_raw(cell)
+	entity.embarked_in = 0
+	entity.position = FixedVec2.from_raw(center.x, center.y)
+	entity.velocity = FixedVec2.new()
+	entities[entity_id] = entity
+
+
+## Ids de las unidades que van dentro de un transporte, en orden.
+func cargo_of(transport_id: int) -> Array:
+	var ids: Array = []
+	for cargo_id: int in embarked.keys():
+		var cargo: SimEntity = embarked[cargo_id]
+		if cargo.embarked_in == transport_id:
+			ids.append(cargo_id)
+	ids.sort()
+	return ids
+
+
+func cargo_count(transport_id: int) -> int:
+	return cargo_of(transport_id).size()
+
+
+## Si el transporte muere, muere lo que lleva dentro: cada unidad sale de la
+## población igual que en una baja normal.
+func _destroy_cargo_of(transport_id: int) -> void:
+	for cargo_id: int in cargo_of(transport_id):
+		var cargo: SimEntity = embarked[cargo_id]
+		embarked.erase(cargo_id)
+		cargo.embarked_in = 0
+		cargo.hp = 0
+		cargo.alive = false
+		var owner_player := get_player(cargo.owner_id)
+		var unit_def := GameData.unit(cargo.type_id)
+		if owner_player != null and unit_def != null:
+			owner_player.population_used = maxi(
+				0, owner_player.population_used - unit_def.population_cost
+			)
+
+
+## Una unidad que usa combustible solo opera mientras su dueño tenga combustible
+## (FuelSystem). Las demás operan siempre.
+func is_operative(entity: SimEntity) -> bool:
+	if entity.fuel_upkeep <= 0:
+		return true
+	var player: PlayerState = players.get(entity.owner_id, null)
+	return player == null or player.fuel_ok
 
 
 func sorted_entity_ids() -> Array:
@@ -187,6 +278,10 @@ func alive_entity_count() -> int:
 		var entity: SimEntity = entities[entity_id]
 		if entity.is_alive():
 			count += 1
+	for cargo_id: int in embarked.keys():
+		var cargo: SimEntity = embarked[cargo_id]
+		if cargo.is_alive():
+			count += 1
 	return count
 
 
@@ -230,6 +325,7 @@ func compute_hash() -> int:
 		for key: StringName in resource_keys:
 			buffer.put_utf8_string(String(key))
 			buffer.put_64(int(player.resources[key]))
+		buffer.put_8(1 if player.fuel_ok else 0)
 
 	var entity_ids := sorted_entity_ids()
 	buffer.put_32(entity_ids.size())
@@ -252,6 +348,7 @@ func compute_hash() -> int:
 		# puntero y la celda final, que es lo que delata una desincronización.
 		buffer.put_32(entity.path.size())
 		buffer.put_32(entity.path_index)
+		buffer.put_32(entity.route_retry_tick)
 		buffer.put_32(entity.current_target_cell())
 		buffer.put_8(1 if entity.is_building else 0)
 		buffer.put_utf8_string(String(entity.resource_kind))
@@ -266,6 +363,23 @@ func compute_hash() -> int:
 		buffer.put_32(entity.attack_target_id)
 		buffer.put_32(entity.attack_cooldown_remaining)
 		buffer.put_32(entity.kills)
+		buffer.put_8(1 if entity.burn_naval_only else 0)
+		buffer.put_32(entity.burn_per_period)
+		buffer.put_32(entity.burn_received)
+		buffer.put_32(entity.burn_ticks_left)
+		buffer.put_32(entity.burn_source)
+
+	var cargo_ids: Array = embarked.keys()
+	cargo_ids.sort()
+	buffer.put_32(cargo_ids.size())
+	for cargo_id: int in cargo_ids:
+		var cargo: SimEntity = embarked[cargo_id]
+		buffer.put_32(cargo.id)
+		buffer.put_32(cargo.owner_id)
+		buffer.put_utf8_string(String(cargo.type_id))
+		buffer.put_32(cargo.embarked_in)
+		buffer.put_32(cargo.hp)
+		buffer.put_32(cargo.kills)
 
 	for player_id: int in sorted_player_ids():
 		var visible: PackedByteArray = visibility.get(player_id, PackedByteArray())

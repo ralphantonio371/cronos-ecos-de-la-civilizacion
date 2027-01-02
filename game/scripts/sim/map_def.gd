@@ -24,6 +24,10 @@ var height: int = 0
 var terrain: PackedByteArray = PackedByteArray()
 var walkable: PackedByteArray = PackedByteArray()
 var checksum: int = 0
+## Máscaras de celdas por dominio, calculadas bajo demanda y reiniciadas al
+## cambiar el terreno. Agua: solo las celdas de agua. Aéreo: todas.
+var _water_mask: PackedByteArray = PackedByteArray()
+var _open_mask: PackedByteArray = PackedByteArray()
 
 
 func _init(p_width: int = 0, p_height: int = 0) -> void:
@@ -40,6 +44,8 @@ func resize(p_width: int, p_height: int) -> void:
 	walkable.resize(cell_count)
 	walkable.fill(1)
 	checksum = 0
+	_water_mask = PackedByteArray()
+	_open_mask = PackedByteArray()
 
 
 func cell_count() -> int:
@@ -90,6 +96,33 @@ func set_cell(x: int, y: int, terrain_type: int, is_walkable: bool) -> void:
 	var cell := index(x, y)
 	terrain[cell] = terrain_type
 	walkable[cell] = 1 if is_walkable else 0
+	_water_mask = PackedByteArray()
+
+
+## Celdas transitables para un dominio: tierra usa `walkable` (con los edificios
+## ya ocupados); naval solo el agua; aéreo todo el mapa, porque vuela por encima
+## del terreno y de los edificios.
+func passable_mask(domain: StringName) -> PackedByteArray:
+	if domain == &"naval":
+		if _water_mask.size() != terrain.size():
+			_water_mask = PackedByteArray()
+			_water_mask.resize(terrain.size())
+			for cell: int in terrain.size():
+				_water_mask[cell] = 1 if terrain[cell] == Terrain.AGUA else 0
+		return _water_mask
+	if domain == &"aereo":
+		if _open_mask.size() != cell_count():
+			_open_mask = PackedByteArray()
+			_open_mask.resize(cell_count())
+			_open_mask.fill(1)
+		return _open_mask
+	return walkable
+
+
+func is_water_xy(x: int, y: int) -> bool:
+	if not in_bounds(x, y):
+		return false
+	return terrain[index(x, y)] == Terrain.AGUA
 
 
 func count_walkable() -> int:

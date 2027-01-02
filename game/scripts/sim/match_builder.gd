@@ -15,6 +15,23 @@ const STARTING_GOLD: int = 50
 ## quede junto al centro urbano: sin una fuente de comida la economía se agota y
 ## la partida se queda sin salida, ni para la IA ni para un jugador humano.
 const MIN_OPEN_COMPONENT: int = 40
+## Zona mínima en la que debe caer el centro urbano inicial. Un centro dentro de un
+## bolsillo pequeño no tiene entrega: sus aldeanos nunca llevan nada al centro.
+const MIN_START_REGION: int = 200
+## Oro y piedra neutrales: dos de cada por base (colocados por turnos entre
+## bases, así todas reciben lo mismo) y dos de cada en el centro del mapa.
+const NEUTRAL_PER_BASE := [
+	{&"kind": &"gold", &"amount": 600},
+	{&"kind": &"stone", &"amount": 800},
+	{&"kind": &"gold", &"amount": 600},
+	{&"kind": &"stone", &"amount": 800},
+]
+const NEUTRAL_CENTER := [
+	{&"kind": &"gold", &"amount": 600},
+	{&"kind": &"gold", &"amount": 600},
+	{&"kind": &"stone", &"amount": 800},
+	{&"kind": &"stone", &"amount": 800},
+]
 const RESOURCE_PLAN := [
 	{&"kind": &"food", &"amount": 2000},
 	{&"kind": &"food", &"amount": 2000},
@@ -23,6 +40,14 @@ const RESOURCE_PLAN := [
 	{&"kind": &"wood", &"amount": 1200},
 	{&"kind": &"stone", &"amount": 800},
 	{&"kind": &"gold", &"amount": 600},
+	# Madera extra al final del plan: los nodos anteriores conservan su celda.
+	# Medido en el banco: con solo tres árboles por base la IA se quedaba sin
+	# madera para la era 2 en la semilla 715838 y ninguna partida avanzaba.
+	{&"kind": &"wood", &"amount": 1200},
+	{&"kind": &"wood", &"amount": 1200},
+	# Carbón y petróleo (docs/02): la central de carbón y la refinería los convierten.
+	{&"kind": &"coal", &"amount": 1200},
+	{&"kind": &"oil", &"amount": 1200},
 ]
 ## Posiciones relativas alrededor del centro del mapa. Se usan enteros y una
 ## tabla fija para que el reparto sea idéntico en cualquier plataforma.
@@ -33,14 +58,23 @@ const START_OFFSETS := [
 
 
 static func build(config: MatchConfig) -> Dictionary:
+	return build_on(config, null)
+
+
+## Igual que build, pero con un mapa ya hecho (el banco lo usa para mapas con
+## islas). Sin mapa, genera el del juego.
+static func build_on(config: MatchConfig, custom_map: MapDef) -> Dictionary:
 	if config == null or not config.validate().is_empty():
 		return {}
 	var state := GameState.new()
 	state.reset(config.seed_value)
-	var map := MapGenerator.generate(config.map_width, config.map_height, config.seed_value)
+	var map := custom_map
+	if map == null:
+		map = MapGenerator.generate(config.map_width, config.map_height, config.seed_value)
 	state.set_map(map)
 	var ids := config.player_ids()
 	var total := ids.size()
+	var origins := PackedInt32Array()
 	for index: int in range(total):
 		var player_id: int = ids[index]
 		var player := state.add_player(player_id, "Jugador %d" % player_id)
@@ -52,7 +86,13 @@ static func build(config: MatchConfig) -> Dictionary:
 		player.set_resource(&"stone", STARTING_STONE)
 		player.set_resource(&"gold", STARTING_GOLD)
 		var start_cell := _start_cell(map, index, total)
+		origins.append(start_cell)
 		_spawn_company(state, map, player_id, start_cell)
+	# Componentes medidos con las bases ya levantadas: sus huellas son las que
+	# dejan o cortan el paso de los aldeanos.
+	ResourceLayout.spawn_layout(
+		state, map, ResourceLayout.component_labels(map), origins, RESOURCE_PLAN, NEUTRAL_PER_BASE, NEUTRAL_CENTER
+	)
 	return {&"state": state, &"map": map}
 
 
@@ -74,9 +114,80 @@ static func _start_cell(map: MapDef, index: int, total: int) -> int:
 					continue
 				var x := ideal_x + offset_x
 				var y := ideal_y + offset_y
-				if map.is_walkable_xy(x, y):
+				if map.is_walkable_xy(x, y) and _flood_count(map, map.index(x, y)) >= MIN_START_REGION \
+						and not _footprint_cuts_region(map, map.index(x, y), _start_footprint()):
 					return map.index(x, y)
 	return map.index(center_x, center_y)
+
+
+static func _start_footprint() -> int:
+	var def := GameData.building(&"centro_urbano")
+	return 4 if def == null else def.footprint
+
+
+## Verdadero si el edificio inicial, al ocupar su huella, deja fuera de su propia
+## región a parte de lo que alcanza con la huella abierta. Medido con la semilla
+## 807919: el centro quedaba en el único paso de una sala sin recursos, y esa
+## base nunca consiguió comida (la partida quedaba en tablas).
+static func _footprint_cuts_region(map: MapDef, center_cell: int, footprint: int) -> bool:
+	var half := footprint / 2
+	var footprint_cells := PackedInt32Array()
+	for offset_y: int in range(-half, footprint - half):
+		for offset_x: int in range(-half, footprint - half):
+			var x := map.cell_x(center_cell) + offset_x
+			var y := map.cell_y(center_cell) + offset_y
+			if not map.in_bounds(x, y) or not map.is_walkable_xy(x, y):
+				return true
+			footprint_cells.append(map.index(x, y))
+	var open_count := _flood_count(map, center_cell)
+	var ring_cell := -1
+	for cell: int in footprint_cells:
+		for direction: int in range(4):
+			var nx := map.cell_x(cell) + (1 if direction == 0 else (-1 if direction == 1 else 0))
+			var ny := map.cell_y(cell) + (1 if direction == 2 else (-1 if direction == 3 else 0))
+			if not map.in_bounds(nx, ny):
+				continue
+			var neighbor := map.index(nx, ny)
+			if not footprint_cells.has(neighbor) and map.is_walkable_index(neighbor):
+				ring_cell = neighbor
+				break
+		if ring_cell >= 0:
+			break
+	if ring_cell < 0:
+		return true
+	var saved := PackedByteArray()
+	for cell: int in footprint_cells:
+		saved.append(map.walkable[cell])
+		map.walkable[cell] = 0
+	var blocked_count := _flood_count(map, ring_cell)
+	for index: int in range(footprint_cells.size()):
+		map.walkable[footprint_cells[index]] = saved[index]
+	return blocked_count < open_count - footprint_cells.size()
+
+
+## Número de celdas transitables alcanzables desde `start` (4 direcciones).
+static func _flood_count(map: MapDef, start: int) -> int:
+	var seen := PackedByteArray()
+	seen.resize(map.cell_count())
+	seen.fill(0)
+	var stack := PackedInt32Array([start])
+	seen[start] = 1
+	var count := 0
+	while not stack.is_empty():
+		var current := stack[stack.size() - 1]
+		stack.remove_at(stack.size() - 1)
+		count += 1
+		for direction: int in range(4):
+			var nx := map.cell_x(current) + (1 if direction == 0 else (-1 if direction == 1 else 0))
+			var ny := map.cell_y(current) + (1 if direction == 2 else (-1 if direction == 3 else 0))
+			if not map.in_bounds(nx, ny):
+				continue
+			var neighbor := map.index(nx, ny)
+			if seen[neighbor] == 1 or not map.is_walkable_index(neighbor):
+				continue
+			seen[neighbor] = 1
+			stack.append(neighbor)
+	return count
 
 
 static func _spawn_company(state: GameState, map: MapDef, player_id: int, origin_cell: int) -> void:
@@ -94,31 +205,6 @@ static func _spawn_company(state: GameState, map: MapDef, player_id: int, origin
 		var spawn_center := map.world_center_raw(cells[index])
 		Spawner.spawn_unit(
 			state, player_id, &"aldeano", FixedVec2.from_raw(spawn_center.x, spawn_center.y)
-		)
-	_spawn_resource_cluster(state, map, origin_cell)
-
-
-static func _spawn_resource_cluster(state: GameState, map: MapDef, origin_cell: int) -> void:
-	var cells: Array = []
-	var radius := 5
-	while cells.size() < RESOURCE_PLAN.size() and radius <= 16:
-		for offset_y: int in range(-radius, radius + 1):
-			for offset_x: int in range(-radius, radius + 1):
-				if maxi(absi(offset_x), absi(offset_y)) != radius:
-					continue
-				var x := map.cell_x(origin_cell) + offset_x
-				var y := map.cell_y(origin_cell) + offset_y
-				if not map.is_walkable_xy(x, y):
-					continue
-				cells.append(map.index(x, y))
-				if cells.size() >= RESOURCE_PLAN.size():
-					break
-		radius += 1
-	for index: int in range(mini(cells.size(), RESOURCE_PLAN.size())):
-		var plan: Dictionary = RESOURCE_PLAN[index]
-		var node_center := map.world_center_raw(cells[index])
-		Spawner.spawn_resource_node(
-			state, plan[&"kind"], FixedVec2.from_raw(node_center.x, node_center.y), plan[&"amount"]
 		)
 
 

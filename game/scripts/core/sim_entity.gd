@@ -45,9 +45,14 @@ var gather_ticks_per_unit: int = 20
 var gather_target_id: int = 0
 var gather_progress: int = 0
 var task: int = Task.IDLE
+## Tick antes del que no se vuelve a buscar ruta de entrega. Evita un A* por tick
+## cuando el punto de entrega no tiene camino.
+var route_retry_tick: int = 0
 
 ## Combate (Fase 4).
 var category: StringName = &"civil"
+## Dominio de movimiento (tierra, naval o aereo); ver Domains.
+var domain: StringName = &"tierra"
 var attack: int = 0
 var armor: int = 0
 var attack_range_raw: int = 900
@@ -57,6 +62,19 @@ var attack_target_id: int = 0
 var projectiles_enabled: bool = false
 var sight_raw: int = 6000
 var kills: int = 0
+## Combustible que consume por periodo (FuelSystem). 0 si no usa combustible.
+var fuel_upkeep: int = 0
+## Plazas de transporte (0 si no transporta). Ver docs/31 §6.
+var transport_capacity: int = 0
+## Id del transporte que lleva a esta unidad a bordo; 0 si no está embarcada.
+var embarked_in: int = 0
+## Quemadura (docs/03: dromón de fuego y dhow). `burn_per_period` es lo que aplica
+## al golpear; `burn_received`, `burn_ticks_left` y `burn_source` es lo que sufre.
+var burn_per_period: int = 0
+var burn_naval_only: bool = false
+var burn_received: int = 0
+var burn_ticks_left: int = 0
+var burn_source: int = 0
 
 
 func _init() -> void:

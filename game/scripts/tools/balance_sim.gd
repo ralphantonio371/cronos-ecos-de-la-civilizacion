@@ -16,14 +16,14 @@ extends SceneTree
 ## cualquier diferencia de resultado sale de la civilización y de la semilla, no
 ## de una ventaja de dificultad.
 
-const CIVS := [
-	&"egipcios", &"romanos", &"griegos", &"chinos",
-	&"mayas", &"mongoles", &"japoneses", &"zulues",
-	&"persas", &"celtas", &"coreanos", &"aztecas",
-	&"otomanos", &"rusos", &"britanicos", &"franceses",
-	&"alemanes", &"espanoles", &"portugueses", &"holandeses",
-	&"italianos", &"estadounidenses", &"brasilenos", &"australianos",
-]
+## Civilizaciones del juego, leídas del catálogo. Una lista escrita a mano se
+## desincronizó: seis nombres no existían y esas partidas no se construían.
+static func _all_civs() -> Array:
+	var names: Array = []
+	for civ_id: StringName in GameData.civilizations().keys():
+		names.append(civ_id)
+	names.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	return names
 
 var _matches: int = 4
 var _ticks: int = BalanceMatch.DEFAULT_TICKS
@@ -31,7 +31,9 @@ var _map_size: int = BalanceMatch.DEFAULT_MAP_SIZE
 var _difficulty: StringName = &"normal"
 var _output: String = ""
 var _base_seed: int = 700000
-var _civs: Array = CIVS.duplicate()
+var _civs: Array = _all_civs()
+## Mapas con dos islas y canal, para medir el transporte naval de la IA.
+var _islands: bool = false
 
 
 func _init() -> void:
@@ -49,10 +51,17 @@ func _init() -> void:
 			_output = arg.trim_prefix("salida=")
 		elif arg.begins_with("semilla="):
 			_base_seed = int(arg.trim_prefix("semilla="))
+		elif arg.begins_with("islas="):
+			_islands = arg.trim_prefix("islas=") == "1"
 		elif arg.begins_with("civs="):
 			var list: Array = []
 			for name: String in arg.trim_prefix("civs=").split(",", false):
-				list.append(StringName(name.strip_edges()))
+				var civ_id := StringName(name.strip_edges())
+				if GameData.civilization(civ_id) == null:
+					print("ERROR: la civilización %s no existe" % civ_id)
+					quit(1)
+					return
+				list.append(civ_id)
 			if not list.is_empty():
 				_civs = list
 	print(
@@ -63,23 +72,28 @@ func _init() -> void:
 	var rows: Array[String] = []
 	rows.append(",".join(BalanceMatch.COLUMNS))
 	var started_match := 0
+	var skipped := 0
 	for index: int in range(_matches):
 		var seed_value := _base_seed + index * 7919
-		var civs := _pairing(index)
+		var civs := _pairing(seed_value)
 		started_match = Time.get_ticks_msec()
 		var result := BalanceMatch.run(
-			seed_value, civs[0], civs[1], _difficulty, _map_size, _ticks
+			seed_value, civs[0], civs[1], _difficulty, _map_size, _ticks, _islands
 		)
 		if result.is_empty():
-			print("ERROR: la partida con semilla %d no se pudo construir" % seed_value)
-			quit(1)
-			return
+			# Una partida que no se construye no debe tirar el lote entero: se
+			# omite y queda anotada.
+			skipped += 1
+			print("OMITIDA: la partida con semilla %d (%s contra %s) no se pudo construir" % [seed_value, civs[0], civs[1]])
+			continue
 		var row := BalanceMatch.to_row(result)
 		rows.append(row)
 		print(
 			"  partida %d/%d semilla %d en %d ms: %s"
 			% [index + 1, _matches, seed_value, Time.get_ticks_msec() - started_match, row]
 		)
+	if skipped > 0:
+		print("Partidas omitidas: %d de %d" % [skipped, _matches])
 	if _output != "":
 		var file := FileAccess.open(_output, FileAccess.WRITE)
 		if file == null:
@@ -94,14 +108,15 @@ func _init() -> void:
 	quit(0)
 
 
-## Cada partida enfrenta una pareja distinta de civilizaciones, rotando para que
-## todas aparezcan antes de repetir.
-func _pairing(index: int) -> Array:
+## La pareja sale de la semilla de la partida, no de su posición dentro del lote.
+## Antes se usaba el índice (0 a partidas-1) y con 8 partidas por semilla solo
+## aparecían las nueve primeras civilizaciones de la lista: las navales nunca
+## entraban en el banco. Ahora cada semilla reparte la pareja de forma distinta.
+func _pairing(seed_value: int) -> Array:
 	var size := _civs.size()
 	if size < 2:
-		return [CIVS[0], CIVS[1]]
-	var first := index % size
-	var second := (index + 1 + index / size) % size
-	if second == first:
-		second = (second + 1) % size
+		return [_civs[0], _civs[0]]
+	var first := posmod(seed_value, size)
+	var offset := 1 + posmod(seed_value / size, size - 1)
+	var second := (first + offset) % size
 	return [_civs[first], _civs[second]]

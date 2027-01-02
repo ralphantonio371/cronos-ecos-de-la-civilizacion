@@ -28,8 +28,67 @@ const COLUMNS: Array[String] = [
 	"unidades_1", "unidades_2", "edificios_1", "edificios_2",
 	"bajas_1", "bajas_2", "recursos_1", "recursos_2",
 	"tecnologias_1", "tecnologias_2", "comida_1", "comida_2",
-	"madera_1", "madera_2", "oro_1", "oro_2", "hash",
+	"madera_1", "madera_2", "oro_1", "oro_2",
+	"rechazos_entrenar_1", "rechazos_entrenar_2",
+	"rechazos_construir_1", "rechazos_construir_2",
+	"rechazos_ataque_1", "rechazos_ataque_2",
+	"cargas_1", "cargas_2", "descargas_1", "descargas_2",
+	"saqueo_oro_1", "saqueo_oro_2", "naval_oro_1", "naval_oro_2",
+	"hash",
 ]
+
+
+## Mapa de dos islas separadas por un canal de agua de lado a lado. El generador
+## del juego conecta toda la tierra, así que en sus mapas nunca hay un enemigo
+## inalcanzable por tierra y el transporte naval de la IA no se activa. El banco
+## usa este mapa para medir ese caso. Los jugadores caen a cada lado del canal
+## (ver MatchBuilder._start_cell).
+const CHANNEL_FIRST_X: int = 20
+const CHANNEL_LAST_X: int = 23
+
+
+## Se parte del mapa del juego (mismos bosques, rocas y oro) y se talla el canal
+## encima: sin recursos la IA se queda esperando oro para avanzar de era.
+static func island_map(map_size: int, seed_value: int) -> MapDef:
+	var map := MapGenerator.generate(map_size, map_size, seed_value)
+	var first := map_size * 5 / 12
+	var last := first + (CHANNEL_LAST_X - CHANNEL_FIRST_X)
+	for y: int in range(map_size):
+		for x: int in range(first, last + 1):
+			map.set_cell(x, y, MapDef.Terrain.AGUA, false)
+	_drop_isolated_water(map, first)
+	map.recompute_checksum()
+	return map
+
+
+## Convierte en tierra el agua que no llega al canal. Los lagos del generador
+## son agua aislada: un puerto levantado junto a uno produce barcos que nunca
+## pueden cruzar al otro lado, así que en el modo islas solo queda agua navegable.
+static func _drop_isolated_water(map: MapDef, channel_x: int) -> void:
+	var start := map.index(channel_x, 0)
+	var reached := PackedByteArray()
+	reached.resize(map.cell_count())
+	reached.fill(0)
+	reached[start] = 1
+	var stack := PackedInt32Array([start])
+	while not stack.is_empty():
+		var current: int = stack[stack.size() - 1]
+		stack.remove_at(stack.size() - 1)
+		var cx := map.cell_x(current)
+		var cy := map.cell_y(current)
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nx := cx + d.x
+			var ny := cy + d.y
+			if not map.in_bounds(nx, ny) or not map.is_water_xy(nx, ny):
+				continue
+			var neighbor := map.index(nx, ny)
+			if reached[neighbor] == 0:
+				reached[neighbor] = 1
+				stack.append(neighbor)
+	for y: int in range(map.height):
+		for x: int in range(map.width):
+			if map.is_water_xy(x, y) and reached[map.index(x, y)] == 0:
+				map.set_cell(x, y, MapDef.Terrain.HIERBA, true)
 
 
 static func run(
@@ -38,7 +97,8 @@ static func run(
 	civ_b: StringName,
 	difficulty: StringName = &"normal",
 	map_size: int = DEFAULT_MAP_SIZE,
-	ticks: int = DEFAULT_TICKS
+	ticks: int = DEFAULT_TICKS,
+	islands: bool = false
 ) -> Dictionary:
 	var config := MatchConfig.new()
 	config.seed_value = seed_value
@@ -46,7 +106,7 @@ static func run(
 	config.map_height = map_size
 	config.add_player(1, "IA 1", civ_a, true, difficulty)
 	config.add_player(2, "IA 2", civ_b, true, difficulty)
-	var built := MatchBuilder.build(config)
+	var built := MatchBuilder.build_on(config, island_map(map_size, seed_value) if islands else null)
 	if built.is_empty():
 		return {}
 	var state: GameState = built[&"state"]
@@ -65,6 +125,8 @@ static func run(
 		brain.setup(player_id, difficulty)
 		brains[player_id] = brain
 	var stats := {1: _empty_stats(), 2: _empty_stats()}
+	# Órdenes que la IA emite y pasan la validación de la decisión, por tipo.
+	var issued := {1: {}, 2: {}}
 	var ended_at := 0
 	for tick: int in range(ticks):
 		for player_id: int in brains.keys():
@@ -74,6 +136,7 @@ static func run(
 			for command: GameCommand in brain.think(state):
 				if command.validate(state):
 					loop.command_queue.schedule(command, command.tick)
+					issued[player_id][command.type] = int(issued[player_id].get(command.type, 0)) + 1
 		loop.advance_ticks(1)
 		if tick % SAMPLE_TICKS == 0:
 			_sample(state, stats)
@@ -93,6 +156,7 @@ static func run(
 		&"resultado": outcome[0],
 		&"ganador": outcome[1],
 		&"ticks": ended_at,
+		&"rechazos_avance_era": int(loop.rejected_by_type.get(GameCommand.Type.ADVANCE_ERA, 0)),
 		&"era_1": state.get_player(1).era,
 		&"era_2": state.get_player(2).era,
 		&"tick_era_2_1": int(stats[1][&"tick_era"]),
@@ -121,6 +185,20 @@ static func run(
 		&"madera_2": state.get_player(2).get_resource(&"wood"),
 		&"oro_1": state.get_player(1).get_resource(&"gold"),
 		&"oro_2": state.get_player(2).get_resource(&"gold"),
+		&"rechazos_entrenar_1": _rejected(loop, 1, GameCommand.Type.TRAIN_UNIT),
+		&"rechazos_entrenar_2": _rejected(loop, 2, GameCommand.Type.TRAIN_UNIT),
+		&"rechazos_construir_1": _rejected(loop, 1, GameCommand.Type.BUILD),
+		&"rechazos_construir_2": _rejected(loop, 2, GameCommand.Type.BUILD),
+		&"rechazos_ataque_1": _rejected(loop, 1, GameCommand.Type.ATTACK),
+		&"rechazos_ataque_2": _rejected(loop, 2, GameCommand.Type.ATTACK),
+		&"cargas_1": _count(issued, 1, GameCommand.Type.LOAD_UNIT),
+		&"cargas_2": _count(issued, 2, GameCommand.Type.LOAD_UNIT),
+		&"descargas_1": _count(issued, 1, GameCommand.Type.UNLOAD_UNIT),
+		&"descargas_2": _count(issued, 2, GameCommand.Type.UNLOAD_UNIT),
+		&"saqueo_oro_1": state.get_player(1).gold_from_loot,
+		&"saqueo_oro_2": state.get_player(2).gold_from_loot,
+		&"naval_oro_1": state.get_player(1).gold_from_naval,
+		&"naval_oro_2": state.get_player(2).gold_from_naval,
 		&"hash": state.last_hash,
 	}
 
@@ -134,11 +212,20 @@ static func to_row(result: Dictionary) -> String:
 	return ",".join(values)
 
 
+static func _rejected(loop: GameLoop, player_id: int, type: int) -> int:
+	return int(loop.rejected_by_player.get("%d:%d" % [player_id, type], 0))
+
+
+static func _count(issued: Dictionary, player_id: int, type: int) -> int:
+	return int(issued[player_id].get(type, 0))
+
+
 static func _empty_stats() -> Dictionary:
 	return {
-		&"first_attack": 0,
-		&"first_military": 0,
-		&"tick_era": 0,
+		# -1 significa «nunca»: el tick 0 también es un tick válido.
+		&"first_attack": -1,
+		&"first_military": -1,
+		&"tick_era": -1,
 		&"villagers": 0,
 		&"units": 0,
 		&"buildings": 0,
@@ -178,11 +265,11 @@ static func _sample(state: GameState, stats: Dictionary) -> void:
 					idle += 1
 			if entity.attack_target_id != 0:
 				attacking = true
-		if int(record[&"first_attack"]) == 0 and attacking:
+		if int(record[&"first_attack"]) < 0 and attacking:
 			record[&"first_attack"] = state.tick
-		if int(record[&"first_military"]) == 0 and military_building:
+		if int(record[&"first_military"]) < 0 and military_building:
 			record[&"first_military"] = state.tick
-		if player.era >= 2 and int(record[&"tick_era"]) == 0:
+		if player.era >= 2 and int(record[&"tick_era"]) < 0:
 			record[&"tick_era"] = state.tick
 		record[&"villagers"] = villagers
 		record[&"units"] = units

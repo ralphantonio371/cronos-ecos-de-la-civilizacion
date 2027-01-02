@@ -7,12 +7,19 @@ const RESOURCE_KEYS := [
 	&"food", &"wood", &"stone", &"gold", &"knowledge",
 	&"faith", &"energy", &"fuel", &"data",
 ]
+## Recursos que se recolectan como nodo y se convierten al entregarse (docs/02, eras
+## 9 y 12): carbón en una central da energía; petróleo en una refinería, combustible.
+const RAW_KINDS := [&"coal", &"oil"]
+const CONVERSIONS := {&"coal": &"energy", &"oil": &"fuel"}
 
 var id: int = 0
 var display_name: String = ""
 var era: int = 1
 var alive: bool = true
 var resources: Dictionary = {}
+## Oro ganado por saqueo costero y por comercio marítimo (medición, no se guarda).
+var gold_from_loot: int = 0
+var gold_from_naval: int = 0
 var population_used: int = 0
 var population_capacity: int = 0
 
@@ -29,6 +36,9 @@ var advance_paid: Dictionary = {}
 ## cada tecnología nueva y sirve para invalidar la caché de modificadores.
 var civilization: StringName = &""
 var legacy_active: bool = false
+## Si el último cobro de combustible se pudo pagar (FuelSystem). Sin combustible,
+## las unidades que lo usan no operan.
+var fuel_ok: bool = true
 var techs: Array = []
 var tech_version: int = 0
 var researching_id: StringName = &""
@@ -52,6 +62,23 @@ func set_resource(key: StringName, amount: int) -> void:
 
 func add_resource(key: StringName, amount: int) -> void:
 	set_resource(key, get_resource(key) + amount)
+
+
+static func is_gather_kind(kind: StringName) -> bool:
+	return RESOURCE_KEYS.has(kind) or RAW_KINDS.has(kind)
+
+
+## Entrega de un recurso recolectado. Carbón y petróleo se convierten en energía
+## y combustible. El combustible no pasa de la capacidad del almacén: el excedente
+## se pierde, como en cualquier entrega que no cabe.
+func deposit(kind: StringName, amount: int, fuel_capacity: int) -> void:
+	if amount <= 0:
+		return
+	var target: StringName = CONVERSIONS.get(kind, kind)
+	var added := amount
+	if target == &"fuel":
+		added = clampi(fuel_capacity - get_resource(&"fuel"), 0, amount)
+	add_resource(target, added)
 
 
 func population_free() -> int:
