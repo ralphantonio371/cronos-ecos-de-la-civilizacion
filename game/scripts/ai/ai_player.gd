@@ -362,14 +362,20 @@ func _collect_gather_orders(state: GameState, units: Array, commands: Array) -> 
 				orders += 1
 			continue
 		var wanted := _pick_resource_kind(plan, kind_counts, villager_total)
-		var target := _best_resource(state, entity, unit_def, wanted, plan)
-		if target != null and not _can_reach_node(state, entity, target):
-			# Un nodo sin ruta dejaba al aldeano parado con la orden: se busca otro.
-			target = null
-		if target != null:
-			kind_counts[wanted] = int(kind_counts.get(wanted, 0)) + 1
+		# Un nodo sin ruta se marca como inalcanzable y la búsqueda vuelve a
+		# elegir, así que el aldeano prueba los siguientes en vez de quedarse
+		# parado hasta la próxima decisión (medido: seis ociosos junto al centro).
+		var target: SimEntity = null
+		for _attempt: int in range(MAX_NODE_REACH_CHECKS):
+			var candidate := _best_resource(state, entity, unit_def, wanted, plan)
+			if candidate == null or _node_reach_checks >= MAX_NODE_REACH_CHECKS:
+				break
+			if _can_reach_node(state, entity, candidate):
+				target = candidate
+				break
 		if target == null:
 			continue
+		kind_counts[target.resource_kind] = int(kind_counts.get(target.resource_kind, 0)) + 1
 		var command := GatherCommand.new()
 		command.entity_id = entity.id
 		command.target_id = target.id

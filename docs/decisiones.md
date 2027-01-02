@@ -208,3 +208,22 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
   4 tablas por bajas y 4 tablas; no es comparable con las 16 partidas anteriores (otras semillas), así que
   no se afirma mejora. Queda abierto: J1 sigue sin comida en algunas semillas de isla porque la huella del
   centro urbano parte la zona de recolección; la causa raíz no está resuelta.
+- **Las unidades entrenadas salen a una zona transitable, no al centro del edificio.** La causa de la
+  economía parada de la base J1 en islas estaba en la salida de producción: cada aldeano nuevo nacía
+  en el centro del centro urbano y la separación de colisiones lo empujaba al primer hueco libre, que
+  en ese mapa era un bolsillo de 16 celdas sin salida (medido: cada 240 ticks, siempre en (17,13)). Los
+  aldeanos atrapados no recolectaban y la IA no los reasignaba. Ahora la salida es una celda transitable
+  junto al edificio que pertenece a una zona de al menos 200 celdas (`ProductionSystem._exit_position`).
+  Medido en la semilla 920001: los ociosos máximos de J1 bajan de 6 a 1 en 6000 ticks, y no aparece ningún
+  aldeano encerrado. Nueva prueba `test_salida_produccion.gd`. Suite: 2754 comprobaciones, 0 fallos.
+  Mapas generados (semilla 700001, 8 partidas): 8 de 8 victorias, duraciones iguales salvo una (8070 →
+  7705 ticks).
+- **La IA prueba varios nodos antes de dejar parado a un aldeano sin objetivo.** Si el nodo más cercano
+  no tenía ruta, el aldeano se quedaba sin orden hasta la siguiente decisión. Ahora busca hasta cuatro
+  alternativas; las inalcanzables quedan marcadas con la lista negra existente. Este cambio por sí solo no
+  movió la medida de la semilla 920001, así que se conserva como mejora lógica, no como causa del arreglo.
+- **Medido en islas, no se afirma una mejora general.** Semilla 920001 (8 partidas): 0 victorias, 6 tablas
+  por bajas y 2 tablas, frente a 4 y 4 antes. Los aldeanos ociosos máximos siguen altos en otras semillas
+  (hasta 11 en la 920001 y la 927920 tras el tick 6000). En la semilla 927920 no aparece ningún aldeano
+  encerrado hasta el tick 6000, así que esa ociosidad tiene otra causa que no está identificada. Queda
+  pendiente: la IA sin objetivo de recolección en la fase tardía de las islas.
