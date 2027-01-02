@@ -15,6 +15,7 @@ static func run(t: TestContext) -> void:
 	_test_tinte_luz(t)
 	_test_biblioteca(t)
 	_test_clave_unidad(t)
+	_test_auditoria_atlas(t)
 
 
 static func _test_rumbos(t: TestContext) -> void:
@@ -255,3 +256,131 @@ static func _test_clave_unidad(t: TestContext) -> void:
 		"la llamada sin identificador sigue funcionando")
 	t.ok(SpriteLibrary.hay_arte(3, &"", &"infanteria"), "el atlas de ejemplo se sigue encontrando")
 	SpriteLibrary.limpiar_cache()
+
+
+static func _test_auditoria_atlas(t: TestContext) -> void:
+	t.begin("Sprites: auditoría automática de atlas")
+	## El atlas horneado de ejemplo es legacy: informa medidas reales y avisa
+	## de la deuda de ancla que resolverá P3, sin fallar la suite.
+	var ejemplo := SpriteAtlas.cargar("res://assets/sprites/unidad_infanteria_era3/atlas.json")
+	t.ok(ejemplo != null, "el atlas de ejemplo se carga para la auditoría")
+	if ejemplo != null:
+		var real := AtlasAudit.auditar(ejemplo, {
+			&"ruta_json": "res://assets/sprites/unidad_infanteria_era3/atlas.json",
+		})
+		t.ok(real["ok"], "la auditoría aprueba el atlas de ejemplo con avisos: %s" % str(real["errores"]))
+		var reales: Dictionary = real["medidas"]
+		t.eq(int(reales["ancho"]), 1120, "informa el ancho real del atlas de ejemplo")
+		t.eq(int(reales["alto"]), 3488, "informa el alto real del atlas de ejemplo")
+		t.eq(int(reales["rumbos"]), 16, "informa los 16 rumbos reales")
+		t.ok(float(reales["max_desplazamiento_pies"]) > 0.0,
+			"mide y reporta el balanceo heredado del ancla de pies")
+		t.ok(not real["avisos"].is_empty(), "avisa de la deuda del horneador anterior")
+
+	var opciones := {
+		&"rumbos_esperados": 1,
+		&"duraciones": {&"walk": 0.2},
+	}
+	var datos_sanos := _datos_auditoria()
+	var sano := SpriteAtlas.desde_datos(
+		ImageTexture.create_from_image(_imagen_auditoria()), datos_sanos)
+	var mascara_sana := _mascara_auditoria()
+	opciones[&"mascara"] = mascara_sana
+	var resultado := AtlasAudit.auditar(sano, opciones)
+	t.ok(resultado["ok"], "un atlas bien formado pasa la auditoría: %s" % str(resultado["errores"]))
+	var medidas: Dictionary = resultado["medidas"]
+	t.eq(int(medidas["ancho"]), 64, "informa el ancho real")
+	t.eq(int(medidas["alto"]), 64, "informa el alto real")
+	t.eq(int(medidas["max_desplazamiento_pies"]), 0, "el ancla de pies no se mueve")
+	t.ok(float(medidas["cobertura_mascara"]) > 0.08
+		and float(medidas["cobertura_mascara"]) < 0.20, "informa cobertura real de la máscara")
+	t.ok(absf(float(medidas["duracion_walk"]) - 0.2) < 0.001, "informa la duración real del ritmo")
+
+	# Cada defecto se inyecta a propósito sobre una copia del atlas sano.
+	var sin_celda := _datos_auditoria()
+	sin_celda["rects"].erase("f1")
+	var r := AtlasAudit.auditar(SpriteAtlas.desde_datos(sano.textura, sin_celda), opciones)
+	t.ok(not r["ok"] and _tiene_error(r, "celda declarada sin recorte"),
+		"falla cuando una celda declarada no tiene recorte")
+
+	var fuera := _datos_auditoria()
+	fuera["rects"]["f1"]["x"] = 60
+	r = AtlasAudit.auditar(SpriteAtlas.desde_datos(sano.textura, fuera), opciones)
+	t.ok(not r["ok"] and _tiene_error(r, "recorte fuera de la textura"),
+		"falla cuando un recorte se sale de la textura")
+
+	var pie_movido := SpriteAtlas.desde_datos(
+		ImageTexture.create_from_image(_imagen_auditoria(0, 4)), datos_sanos)
+	r = AtlasAudit.auditar(pie_movido, opciones)
+	t.ok(not r["ok"] and _tiene_error(r, "ancla de pies inestable"),
+		"falla cuando el ancla de pies se mueve más de dos píxeles")
+
+	var centro_tiembla := SpriteAtlas.desde_datos(
+		ImageTexture.create_from_image(_imagen_auditoria(5, 0)), datos_sanos)
+	r = AtlasAudit.auditar(centro_tiembla, opciones)
+	t.ok(not r["ok"] and _tiene_error(r, "centro horizontal inestable"),
+		"falla cuando el centro del paso tiembla más de tres píxeles")
+
+	var ritmo_roto := _datos_auditoria()
+	ritmo_roto["animaciones"]["walk"]["fps"] = 20.0
+	r = AtlasAudit.auditar(SpriteAtlas.desde_datos(sano.textura, ritmo_roto), opciones)
+	t.ok(not r["ok"] and _tiene_error(r, "ritmo de walk"),
+		"falla cuando el fps no coincide con la duración esperada")
+
+	var mascara_llena := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	mascara_llena.fill(Color.WHITE)
+	var opciones_mascara := opciones.duplicate()
+	opciones_mascara[&"mascara"] = mascara_llena
+	r = AtlasAudit.auditar(sano, opciones_mascara)
+	t.ok(not r["ok"] and _tiene_error(r, "máscara de jugador cubre"),
+		"falla cuando la máscara cubre más del 20 % de los píxeles opacos")
+
+	var mascara_chica := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	mascara_chica.fill(Color(0, 0, 0, 0))
+	opciones_mascara[&"mascara"] = mascara_chica
+	r = AtlasAudit.auditar(sano, opciones_mascara)
+	t.ok(not r["ok"] and _tiene_error(r, "la máscara mide"),
+		"falla cuando la máscara no tiene las mismas dimensiones")
+
+
+static func _tiene_error(resultado: Dictionary, fragmento: String) -> bool:
+	for error: String in resultado["errores"]:
+		if error.contains(fragmento):
+			return true
+	return false
+
+
+static func _datos_auditoria() -> Dictionary:
+	return {
+		"animaciones": {
+			"walk": {"fps": 10.0, "rumbos": {"0": ["f0", "f1"]}},
+		},
+		"rumbos": [0],
+		"rects": {
+			"f0": {"x": 0, "y": 0, "w": 32, "h": 32},
+			"f1": {"x": 32, "y": 0, "w": 32, "h": 32},
+		},
+	}
+
+
+static func _imagen_auditoria(desplazamiento: int = 0, recorte_pies: int = 0) -> Image:
+	var imagen := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	imagen.fill(Color(0, 0, 0, 0))
+	for fotograma: int in 2:
+		var base := fotograma * 32
+		var turno := desplazamiento if fotograma == 1 else 0
+		for y: int in range(8, 32 - recorte_pies):
+			for x: int in range(10 + turno, 25 + turno):
+				imagen.set_pixel(base + x, y, Color.WHITE)
+	return imagen
+
+
+static func _mascara_auditoria() -> Image:
+	var mascara := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	mascara.fill(Color(0, 0, 0, 0))
+	for fotograma: int in 2:
+		var base := fotograma * 32
+		for y: int in range(10, 15):
+			for x: int in range(12, 22):
+				mascara.set_pixel(base + x, y, Color.WHITE)
+	return mascara
