@@ -240,7 +240,13 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
 - **Un intento que no sirvió, revertido.** Se filtró la búsqueda de celdas de aproximación a la zona de la
   unidad (`PathHelper`). No cambió nada, porque el problema era el punto de partida, y añadía una
   inundación por búsqueda. Se revirtió.
-- **Queda abierto: colapso económico tardío en islas.** En la semilla 935839 la economía de J1 funciona
+- **Corrección: en islas el problema dominante es el estancamiento, no el colapso.** Con el banco
+  posterior al arreglo de punto de partida (8 partidas, semilla 920001): en la mayoría de partidas ninguno
+  de los dos bandos cae. Al final, J1 tiene 21 a 36 unidades y entre 1600 y 7000 de recursos sin gastar, sin
+  rechazos de entrenamiento y con pocas bajas; las partidas acaban empatadas por tiempo. Es decir, la IA
+  acumula recursos y no los convierte en ataques decisivos. Esto es la prioridad real para el balance en
+  islas: decidir cuándo atacar y en qué gastar el excedente, no la geografía.
+- **Queda abierto: colapso económico tardío en islas (caso puntual).** En la semilla 935839 la economía de J1 funciona
   hasta el tick 3000 (comida 797) y cae a 11 al final del banco, después de perder el ejército. La IA no
   repone tropas tras la primera gran derrota. Es un problema de estrategia de la IA, no de geografía, y no
   está resuelto. Los ociosos altos que muestran los bancos de islas al final de la partida vienen de ahí.
