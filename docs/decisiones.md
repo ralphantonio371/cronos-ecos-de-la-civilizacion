@@ -157,3 +157,12 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
   y piedra 800 en la partida normal, 200 y 300 en la rápida. Por eso el oro disponible sube, y hay que
   medirlo en el banco antes de darlo por cerrado. Cambia el hash de las partidas con la misma semilla,
   así que las repeticiones guardadas con el reparto anterior dejan de reproducirse.
+- **La IA levanta el puerto primitivo cuando necesita un barco de transporte.** El puerto primitivo
+  es el único edificio que entrena canoas, y la canoa no ataca, así que no contaba como militar: la
+  IA nunca lo construía y nunca tenía barcos de transporte, ni en islas ni en otros mapas con costa.
+  Ahora es candidato cuando hay ejército listo y o no hay rival conocido o el rival conocido no se
+  alcanza por tierra. Además, la búsqueda de celda de los edificios de agua prueba todas las celdas
+  cercanas cuando el muestreo por anillos no encuentra costa libre. Medido en islas (semillas 920001 y
+  920002, 16 partidas): antes no había ninguna carga ni descarga; ahora hay 594 cargas, 253 descargas
+  y 2.630 de oro naval. Las partidas siguen cerrándose poco: 1 victoria, 2 tablas por bajas y 13 tablas
+  por tiempo, así que el siguiente paso es de ataque y no de transporte.

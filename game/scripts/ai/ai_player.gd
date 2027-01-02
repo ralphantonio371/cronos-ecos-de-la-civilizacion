@@ -759,6 +759,7 @@ func _military_building_candidates(state: GameState, player: PlayerState) -> Arr
 		if entity.is_building and entity.owner_id == player_id:
 			owned[entity.type_id] = true
 	var coast := _coast_near_base(state)
+	var ferry_wanted := _ferry_wanted(state)
 	var found: Array = []
 	var ids: Array = GameData.buildings().keys()
 	ids.sort_custom(func(a: StringName, b: StringName) -> bool:
@@ -768,7 +769,10 @@ func _military_building_candidates(state: GameState, player: PlayerState) -> Arr
 	)
 	for building_id: StringName in ids:
 		var def := GameData.building(building_id)
-		if not _is_military_building(def) or owned.has(building_id):
+		# El puerto primitivo entrena canoas de transporte, que no atacan y por eso no
+		# cuentan como militares. Solo se levanta cuando hace falta un barco.
+		var transport_port := _is_transport_building(def) and ferry_wanted
+		if not (_is_military_building(def) or transport_port) or owned.has(building_id):
 			continue
 		if def.era > player.era:
 			continue
@@ -778,6 +782,33 @@ func _military_building_candidates(state: GameState, player: PlayerState) -> Arr
 			continue
 		found.append(building_id)
 	return found
+
+
+## Edificio que entrena algún barco de transporte.
+static func _is_transport_building(definition: BuildingDef) -> bool:
+	if definition == null:
+		return false
+	for unit_id: StringName in definition.trains:
+		var unit := GameData.unit(unit_id)
+		if unit != null and unit.is_naval_transport():
+			return true
+	return false
+
+
+## Verdadero si la IA necesita un barco ahora: hay ejército listo y, o no conoce
+## ningún edificio rival, o el que conoce no lo alcanza por tierra.
+func _ferry_wanted(state: GameState) -> bool:
+	var units: Array = []
+	for entity_id: int in state.sorted_entity_ids():
+		var entity: SimEntity = state.entities[entity_id]
+		if not entity.is_building and entity.is_alive() and entity.owner_id == player_id:
+			units.append(entity)
+	var army := _ferry_army(units)
+	if army.size() < attack_threshold:
+		return false
+	if not _enemy_known(state):
+		return true
+	return _unreachable_enemy(state, army[0]) != null
 
 
 ## ¿Hay agua a menos de 12 celdas de algún edificio propio?
@@ -803,6 +834,7 @@ func _find_build_cell(state: GameState, origin: int, building_id: StringName, fo
 	probe.building_id = building_id
 	probe.player_id = player_id
 	var min_radius := maxi(HOUSE_MIN_RADIUS, footprint + 1)
+	var needs_water := GameData.building(building_id) != null and GameData.building(building_id).requires_water
 	for radius: int in range(min_radius, HOUSE_SEARCH_RADIUS + 1):
 		var step: int = maxi(1, (radius * 8) / HOUSE_CELLS_PER_RING)
 		for offset: int in range(-radius, radius + 1, step):
@@ -827,6 +859,33 @@ func _find_build_cell(state: GameState, origin: int, building_id: StringName, fo
 					for cell: int in cells:
 						_decision_reserved[cell] = true
 					return candidate
+	if needs_water:
+		return _find_coastal_cell(state, origin_x, origin_y, probe, footprint)
+	return Vector2i(-1, -1)
+
+
+## Búsqueda exhaustiva para edificios de agua. Los anillos con muestreo pueden
+## saltarse la franja de costa libre donde cabe un puerto; aquí se prueban todas
+## las celdas cercanas, en orden fijo.
+func _find_coastal_cell(
+	state: GameState, origin_x: int, origin_y: int, probe: BuildCommand, footprint: int
+) -> Vector2i:
+	var reach := HOUSE_SEARCH_RADIUS + 4
+	for offset_y: int in range(-reach, reach + 1):
+		for offset_x: int in range(-reach, reach + 1):
+			var x := origin_x + offset_x
+			var y := origin_y + offset_y
+			if x < 0 or y < 0 or x >= state.map.width or y >= state.map.height:
+				continue
+			var cells := _footprint_cells(state, x, y, footprint)
+			if _touches_reserved(cells) or _unit_near_footprint(state, x, y, footprint):
+				continue
+			probe.cell_x = x
+			probe.cell_y = y
+			if probe.validate(state):
+				for cell: int in cells:
+					_decision_reserved[cell] = true
+				return Vector2i(x, y)
 	return Vector2i(-1, -1)
 
 
