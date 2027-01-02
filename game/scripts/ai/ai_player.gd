@@ -1357,7 +1357,9 @@ func _collect_attack_orders(state: GameState, units: Array, commands: Array) -> 
 				continue
 		var target := _visible_enemy(state, entity)
 		if target == null:
-			return
+			# Una unidad sin objetivo a la vista no debe dejar sin orden al resto
+			# del ejército: antes este return paralizaba todo el ataque.
+			continue
 		var command := AttackCommand.new()
 		command.entity_id = entity.id
 		command.target_id = target.id

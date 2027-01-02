@@ -190,3 +190,11 @@ Registro de decisiones tomadas durante el desarrollo autónomo, con su motivo y 
   16 partidas): hay combate real (10 tablas por bajas frente a 0 antes), 271 cargas y 72 descargas, y
   una victoria. Mapas generados sin cambio (8 de 8 victorias, mismas duraciones). El siguiente problema
   es que los dos ejércitos se destruyen entre sí y no queda tropa para rematar el centro urbano.
+- **Una unidad sin objetivo visible ya no anula el ataque del resto del ejército.** El bucle de ataque
+  hacía `return` en cuanto una unidad no veía ningún enemigo, así que el resto del ejército se quedaba
+  sin orden aunque tuviera objetivos a la vista. Ahora esa unidad se salta y el resto sigue. Medido en
+  islas (semillas 920001 y 920002, 16 partidas): 1 victoria, 11 tablas por bajas y 4 por tiempo, casi
+  igual que antes; el efecto mayor se ve en la partida de diagnóstico, donde el centro rival cae en
+  torno al tick 14000. Mapas generados: 8 de 8 victorias, con una diferencia de 31 ticks en una partida.
+  El problema dominante sigue siendo que los dos ejércitos se destruyen entre sí y la IA no repone la
+  tropa perdida tras el desembarco.
